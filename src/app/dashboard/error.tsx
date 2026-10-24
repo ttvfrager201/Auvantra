@@ -1,0 +1,3 @@
+'use client';
+import {AlertCircle,ArrowRight,RotateCcw} from 'lucide-react';
+export default function ErrorView({reset}:{reset:()=>void}){return <div className="os-root os-route-error"><span><AlertCircle size={26}/></span><h1>Something interrupted the flow.</h1><p>We couldn’t display this workspace. Try again, or explore the sample interface while your workspace is unavailable.</p><div><button className="os-button os-button-primary" onClick={reset}><RotateCcw size={14}/>Try again</button><a className="os-button os-button-secondary" href="/design">Open UI preview<ArrowRight size={14}/></a></div></div>;}

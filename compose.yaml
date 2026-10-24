@@ -1,0 +1,14 @@
+services:
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env.local
+    environment:
+      AGENTOS_DATA_DIR: /data
+    volumes:
+      - agentos_data:/data
+    restart: unless-stopped
+volumes:
+  agentos_data:
