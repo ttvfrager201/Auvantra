@@ -1,7 +1,6 @@
-import { redirect, notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 import { identity, viewer } from "@/lib/auth";
 import { loadWorkspace } from "@/lib/workspace";
-import { limits, usage } from "@/lib/workflow";
 import { Dashboard } from "@/components/dashboard";
 export const dynamic = "force-dynamic";
 export default async function Page({
@@ -13,30 +12,16 @@ export default async function Page({
   if (!user) redirect((await identity()) ? "/onboarding" : "/login");
   const parts = (await params).section || [];
   const section = parts[0] || "overview";
-  if (
-    parts.length > 1 ||
-    ![
-      "overview",
-      "agents",
-      "tasks",
-      "approvals",
-      "integrations",
-      "knowledge",
-      "billing",
-      "activity",
-    ].includes(section)
-  )
-    notFound();
+  if (parts.length > 1 || !["overview", "agents"].includes(section))
+    redirect("/dashboard");
   const w = await loadWorkspace(user);
   return (
     <Dashboard
       initial={{
-        ...w,
+        agents: w.agents,
+        business: w.business,
         viewer: user,
-        mode: "demo",
         geminiEnabled: process.env.ENABLE_GEMINI === "true",
-        limits: limits[w.plan],
-        usage: usage(w),
       }}
       section={section}
     />

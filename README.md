@@ -52,22 +52,27 @@ The image uses runtime Supabase configuration, and Compose mounts the simulator 
 
 See [deployment and moving hosts](docs/DEPLOYMENT.md) for configuration, backups, and restore steps. This is a Node backend, not a static HTML export. SQLite currently requires one app instance with persistent storage; ephemeral/serverless hosts and multiple replicas need the remaining application data moved to PostgreSQL first.
 
-## Try the workflow
+## Current dashboard: P0 / Week 2
 
-1. Add services, prices, hours, and a time zone in **Knowledge base**.
-2. Edit your supervisor's instructions and limits in **AI employees**.
-3. Connect the Gmail and Calendar **simulators** in Integrations.
-4. Create a task with a synthetic customer email and an optional future booking time.
-5. Inspect the exact account, recipient, message, and event in **Approvals**.
-6. Approve or reject. The simulator records receipts without sending email or creating an external event.
-7. Review the timeline, metrics, and activity log. Billing offers simulated plan changes only.
+Week 1 authentication and workspace isolation are in place. The dashboard now focuses on agent creation and Gemini chat with structured output:
+
+1. Open **Agents** to create an agent with a name, role, and instructions. Owners can edit or pause agents.
+2. Open **Agent chat**, select an active agent, and describe a goal or ask a question. Follow-up messages include a bounded recent conversation history.
+3. Read the response and expand **Validated JSON** to inspect its server-validated `decision` (`respond` or `clarify`) and `message` fields.
+4. On **Agents**, click **Ask AI** or an agent’s **Open chat** button for a contextual side panel. The list and editor remain available while you chat.
+
+Gemini credentials stay on the server. The UI shows whether Gemini is enabled or the fixed template is being used. Conversations stay in browser memory for the current page session and are not saved to the database. The assistant suggests settings but cannot change them or execute actions. The older email-draft sandbox endpoint still validates `subject` and `body`.
+
+Tasks, approvals, integrations, knowledge editing, activity, and simulated billing are outside the current dashboard scope. Their simulator backend remains in the repository for later milestones.
+
+Agent Chat now streams real Gemini replies and saves private conversations in Supabase. Apply the chat migration and configure the server API key as described in [Gemini chat setup](docs/GEMINI-CHAT.md). Chat uses `GEMINI_API_KEY` and `GEMINI_MODEL` directly; `ENABLE_GEMINI` applies only to the existing task simulator.
 
 Drafts use a fixed business-aware template by default. Optional Gemini uses the official server SDK with structured validation, bounded output, and a timeout:
 
 ```dotenv
 ENABLE_GEMINI=true
 GEMINI_API_KEY=your-key
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.1-flash-lite
 ```
 
 Restart after changes. When enabled, inquiries, employee instructions, and business knowledge are sent to Google. Use synthetic data until you have verified provider terms and customer consent. The model cannot choose recipients or bypass owner approval.

@@ -1,0 +1,422 @@
+/* Motion stays local to the workspace and never delays a network request. */
+.week-two {
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-quick: 180ms;
+  --motion-panel: 360ms;
+  interpolate-size: allow-keywords;
+}
+.week-two
+  :is(
+    .button,
+    .icon-button,
+    .nav-link,
+    .ac-launcher,
+    .ac-send,
+    .ac-suggestion
+  ) {
+  transition:
+    background-color var(--motion-quick) ease,
+    border-color var(--motion-quick) ease,
+    color var(--motion-quick) ease,
+    box-shadow var(--motion-quick) ease,
+    transform var(--motion-quick) var(--motion-ease),
+    opacity var(--motion-quick) ease;
+}
+.week-two
+  :is(.button, .icon-button, .ac-launcher, .ac-send, .ac-suggestion):active:not(
+    :disabled
+  ) {
+  transform: scale(0.96);
+}
+.week-two .nav-link:active {
+  transform: translateX(2px) scale(0.98);
+}
+.week-two .nav-link > svg {
+  transition: transform 240ms var(--motion-ease);
+}
+.week-two .nav-link:hover > svg {
+  transform: translateY(-2px);
+}
+.week-two .icon-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+.week-two
+  .icon-button[aria-label="New conversation"]:hover:not(:disabled)
+  > svg {
+  transform: rotate(-45deg);
+}
+.week-two .icon-button[aria-label="Close assistant"]:hover > svg {
+  transform: rotate(90deg);
+}
+.week-two .icon-button > svg {
+  transition: transform 220ms var(--motion-ease);
+}
+.week-two .main-content {
+  animation: motion-page 380ms var(--motion-ease) both;
+  transition: padding var(--motion-panel) var(--motion-ease);
+}
+.week-two .w-agents tbody tr {
+  animation: motion-row 380ms var(--motion-ease) backwards;
+  transition: background-color 180ms ease;
+}
+.week-two .w-agent-avatar {
+  transition:
+    transform 220ms var(--motion-ease),
+    border-color 180ms ease;
+}
+.week-two tr:hover .w-agent-avatar {
+  transform: translateY(-2px) rotate(-4deg);
+  border-color: #78558e;
+}
+.week-two .ac-launcher {
+  animation: motion-launcher 350ms var(--motion-ease) backwards;
+  overflow: visible;
+}
+.week-two .ac-launcher::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border: 1px solid #ad83ec40;
+  border-radius: 18px;
+  opacity: 0;
+  pointer-events: none;
+}
+.week-two .ac-launcher:hover::before {
+  animation: motion-ring 1.6s ease-out infinite;
+}
+.week-two .ac-launcher > svg {
+  transition: transform 280ms var(--motion-ease);
+}
+.week-two .ac-launcher:hover > svg {
+  transform: rotate(-14deg) scale(1.15);
+}
+/* Keep the assistant mounted so closing can animate without losing its chat. */
+.week-two .agent-assistant {
+  opacity: 1;
+  transform: translateX(0);
+  transition:
+    width var(--motion-panel) var(--motion-ease),
+    padding var(--motion-panel) var(--motion-ease),
+    opacity 220ms ease,
+    transform var(--motion-panel) var(--motion-ease),
+    display var(--motion-panel) allow-discrete;
+}
+.week-two .agent-assistant > .agent-chat {
+  min-width: 334px;
+}
+.week-two .agent-assistant[hidden] {
+  display: none;
+  width: 0;
+  padding-right: 0;
+  opacity: 0;
+  transform: translateX(18px);
+  pointer-events: none;
+}
+@starting-style {
+  .week-two .agent-assistant:not([hidden]) {
+    width: 0;
+    padding-right: 0;
+    opacity: 0;
+    transform: translateX(18px);
+  }
+}
+.week-two .w-editor {
+  display: block;
+  height: auto;
+  opacity: 1;
+  transform: translateY(0);
+  animation: none;
+  transition:
+    height var(--motion-panel) var(--motion-ease),
+    margin-bottom var(--motion-panel) var(--motion-ease),
+    opacity 200ms ease,
+    transform 250ms var(--motion-ease),
+    display var(--motion-panel) allow-discrete;
+}
+.week-two .w-editor[hidden] {
+  display: none;
+  height: 0;
+  margin-bottom: 0;
+  opacity: 0;
+  transform: translateY(-8px);
+  pointer-events: none;
+}
+@starting-style {
+  .week-two .w-editor:not([hidden]) {
+    height: 0;
+    margin-bottom: 0;
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+.week-two .ac-body {
+  animation: motion-fade 220ms ease-out;
+}
+.week-two .ac-welcome-icon {
+  animation: motion-icon 500ms var(--motion-ease) both;
+}
+.week-two .ac-welcome h3 {
+  animation: motion-rise 400ms 60ms var(--motion-ease) both;
+}
+.week-two .ac-welcome > p {
+  animation: motion-rise 400ms 110ms var(--motion-ease) both;
+}
+.week-two .ac-welcome .ac-suggestion {
+  animation: motion-rise 400ms 150ms var(--motion-ease) both;
+}
+.week-two .ac-suggestion > svg {
+  transition: transform 180ms var(--motion-ease);
+}
+.week-two .ac-suggestion:hover > svg {
+  transform: translateX(3px);
+}
+.week-two .ac-message {
+  animation: motion-message 320ms var(--motion-ease) both;
+}
+.week-two .ac-message-user {
+  animation-name: motion-message-user;
+}
+.week-two .ac-message[role="status"] {
+  animation: motion-fade 180ms ease-out;
+}
+.week-two .ac-send-arrow {
+  animation: motion-send-icon 220ms var(--motion-ease);
+}
+.week-two .ac-send:hover:not(:disabled) .ac-send-arrow {
+  transform: translateY(-2px);
+  transition: transform 180ms var(--motion-ease);
+}
+.week-two .ac-error,
+.week-two .info-strip {
+  animation: motion-rise 220ms var(--motion-ease);
+}
+.week-two .ac-thinking {
+  position: relative;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 27px;
+  animation: motion-rise 220ms var(--motion-ease);
+}
+.ac-thinking-icon {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  background: #342647;
+  border: 1px solid #61417d;
+  border-radius: 9px;
+  color: #c8a7f8;
+  animation: motion-think 1.8s ease-in-out infinite;
+}
+.ac-thinking-track {
+  position: relative;
+  flex-basis: 100%;
+  height: 2px;
+  max-width: 190px;
+  margin-left: 35px;
+  background: #382b46;
+  border-radius: 2px;
+  overflow: hidden;
+}
+.ac-thinking-track > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, #b68bea, transparent);
+  animation: motion-progress 1.7s ease-in-out infinite;
+}
+.week-two .agent-chat[aria-busy="true"] .ac-composer {
+  animation: motion-composer 2s ease-in-out infinite;
+}
+.week-two .agent-chat[aria-busy="true"] .ac-send {
+  opacity: 0.8;
+}
+.week-two details[open] :is(pre, .ac-model) {
+  animation: motion-rise 220ms var(--motion-ease);
+}
+.week-two details::details-content {
+  transition:
+    height 220ms var(--motion-ease),
+    content-visibility 220ms allow-discrete;
+  height: 0;
+  overflow: clip;
+}
+.week-two details[open]::details-content {
+  height: auto;
+}
+.week-two .w-loading-frame {
+  animation: motion-fade 240ms ease-out;
+}
+@keyframes motion-page {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes motion-row {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes motion-launcher {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes motion-ring {
+  from {
+    opacity: 0.65;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.13);
+  }
+}
+@keyframes motion-icon {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.8) rotate(-12deg);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0);
+  }
+}
+@keyframes motion-rise {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes motion-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes motion-message {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes motion-message-user {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes motion-send-icon {
+  from {
+    opacity: 0;
+    transform: translateY(5px) scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes motion-think {
+  50% {
+    transform: scale(1.07);
+    box-shadow: 0 0 14px #b78be72c;
+  }
+}
+@keyframes motion-progress {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(360%);
+  }
+}
+@keyframes motion-composer {
+  50% {
+    border-color: #8d64b7;
+    box-shadow: 0 0 14px #9c6ce512;
+  }
+}
+@media (max-width: 1200px) {
+  .week-two .w-workspace-body {
+    flex-direction: column;
+  }
+  .week-two .agent-assistant {
+    width: auto;
+    height: 550px;
+    opacity: 1;
+    transform: translateY(0);
+    transition:
+      height var(--motion-panel) var(--motion-ease),
+      padding var(--motion-panel) var(--motion-ease),
+      opacity 220ms ease,
+      transform var(--motion-panel) var(--motion-ease),
+      display var(--motion-panel) allow-discrete;
+  }
+  .week-two .agent-assistant > .agent-chat {
+    min-width: 0;
+  }
+  .week-two .agent-assistant[hidden] {
+    width: auto;
+    height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  @starting-style {
+    .week-two .agent-assistant:not([hidden]) {
+      height: 0;
+      padding-top: 0;
+      padding-bottom: 0;
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+}
+@media (max-width: 700px) {
+  .week-two .agent-assistant {
+    height: 510px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .week-two {
+    interpolate-size: numeric-only;
+  }
+  .week-two *,
+  .week-two *::before,
+  .week-two *::after,
+  .week-two details::details-content {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

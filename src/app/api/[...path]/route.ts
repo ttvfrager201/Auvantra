@@ -177,6 +177,13 @@ async function handle(
       mutate(user, (w) => audit(w, "Employee created: " + agent.name, user));
       return NextResponse.json(agent, { status: 201 });
     }
+    const chatMatch = path.match(/^agents\/([^/]+)\/chat$/);
+    if (chatMatch && method === "POST") {
+      throw new AppError(
+        "Use /api/chat with a conversation and request ID.",
+        410,
+      );
+    }
     const agentMatch = path.match(/^agents\/([^/]+)(\/test)?$/);
     if (agentMatch && method === "PATCH" && !agentMatch[2]) {
       await requireViewer(true);
