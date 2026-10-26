@@ -1,0 +1,139 @@
+.ai-usage {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 28px;
+  color: #e4dced;
+  font-size: 14px;
+}
+.ai-usage > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.ai-usage h1 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 25px;
+}
+.ai-usage h2 {
+  font-size: 16px;
+  margin: 0 0 8px;
+}
+.ai-usage p {
+  color: #ada1bd;
+  line-height: 1.6;
+}
+.ai-usage-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.ai-usage-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  background: #231c2d;
+  border: 1px solid #3e324b;
+  border-radius: 12px;
+  min-width: 0;
+}
+.ai-usage-stats span {
+  font-size: 12px;
+  color: #b4a2c7;
+}
+.ai-usage-stats strong {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.ai-usage-project,
+.ai-usage-events {
+  margin-bottom: 24px;
+  min-width: 0;
+}
+.ai-usage-project > p {
+  font-size: 12px;
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
+}
+.ai-usage-table {
+  overflow-x: auto;
+  border: 1px solid #3e324b;
+  border-radius: 10px;
+}
+.ai-usage table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.ai-usage th,
+.ai-usage td {
+  padding: 12px;
+  border-bottom: 1px solid #342a40;
+}
+.ai-usage th {
+  font-weight: 500;
+  color: #d2b9ed;
+}
+.ai-usage td small {
+  display: block;
+  color: #9d8dad;
+  font-size: 10px;
+}
+.ai-available {
+  color: #9bd4b7;
+}
+.ai-unavailable {
+  color: #e9b295;
+}
+.ai-usage-events ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ai-usage-events li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid #342a40;
+  font-size: 12px;
+}
+.ai-usage-events time {
+  color: #a393b4;
+}
+.ai-usage-events strong {
+  font-weight: 500;
+}
+.ai-usage-error {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  background: #482634;
+  border-radius: 8px;
+  padding: 12px;
+  color: #f3b1c6 !important;
+}
+.ai-usage-note {
+  font-size: 12px;
+}
+@media (max-width: 700px) {
+  .ai-usage {
+    padding: 18px 12px;
+  }
+  .ai-usage > header {
+    flex-wrap: wrap;
+  }
+  .ai-usage-stats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .ai-usage h1 {
+    font-size: 22px;
+  }
+}

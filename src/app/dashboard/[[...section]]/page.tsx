@@ -12,7 +12,10 @@ export default async function Page({
   if (!user) redirect((await identity()) ? "/onboarding" : "/login");
   const parts = (await params).section || [];
   const section = parts[0] || "overview";
-  if (parts.length > 1 || !["overview", "agents"].includes(section))
+  if (
+    parts.length > 1 ||
+    !["overview", "agents", "integrations"].includes(section)
+  )
     redirect("/dashboard");
   const w = await loadWorkspace(user);
   return (

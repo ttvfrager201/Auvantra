@@ -9,6 +9,7 @@ test("Gemini errors identify model access, credentials, configuration, quotas an
     [403, "rejected access"],
     [400, "request configuration"],
     [429, "limit was reached"],
+    [503, "high demand"],
   ] as const) {
     const result = geminiError({ status, message: "secret provider response" });
     assert.ok(result.message.includes(text));

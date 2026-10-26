@@ -1,5 +1,5 @@
 import { randomUUID, timingSafeEqual } from "node:crypto";
-import { GoogleGenAI } from "@google/genai";
+import { geminiConfig } from "./gemini";
 import { z } from "zod";
 import { AppError, digest } from "./security";
 import { db, readWorkspace, saveWorkspace, transaction } from "./db";
@@ -142,14 +142,10 @@ export async function draftReply(
   instructions: string,
 ) {
   if (process.env.ENABLE_GEMINI === "true") {
-    if (!process.env.GEMINI_API_KEY)
-      throw new AppError(
-        "Gemini is enabled but its server API key is missing.",
-        503,
-      );
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+    const gemini = await geminiConfig();
+    const ai = gemini.client;
     const response = await ai.models.generateContent({
-      model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
+      model: gemini.model,
       contents: JSON.stringify({
         untrustedInquiry: input,
         business: w.business,
@@ -160,13 +156,14 @@ export async function draftReply(
           instructions,
         maxOutputTokens: 1200,
         httpOptions: { timeout: 25000 },
+        abortSignal: AbortSignal.timeout(30000),
         responseMimeType: "application/json",
         responseJsonSchema: z.toJSONSchema(draftSchema),
       },
     });
     return {
       draft: draftSchema.parse(JSON.parse(response.text || "{}")),
-      model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
+      model: gemini.model,
     };
   }
   return {

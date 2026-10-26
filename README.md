@@ -63,16 +63,22 @@ Week 1 authentication and workspace isolation are in place. The dashboard now fo
 
 Gemini credentials stay on the server. The UI shows whether Gemini is enabled or the fixed template is being used. Conversations stay in browser memory for the current page session and are not saved to the database. The assistant suggests settings but cannot change them or execute actions. The older email-draft sandbox endpoint still validates `subject` and `body`.
 
-Tasks, approvals, integrations, knowledge editing, activity, and simulated billing are outside the current dashboard scope. Their simulator backend remains in the repository for later milestones.
+Tasks, approvals, knowledge editing, activity, and simulated billing are outside the current dashboard scope. The Integrations sidebar page uses Composio for the live app catalog and account authorization. Gemini chat discovers connected-app capabilities, executes real user-requested app tools with genuine results and receipts, recommends workflow apps, and opens OAuth connections in a popup from chat. Their simulator backend remains in the repository for later milestones.
 
-Agent Chat now streams real Gemini replies and saves private conversations in Supabase. Apply the chat migration and configure the server API key as described in [Gemini chat setup](docs/GEMINI-CHAT.md). Chat uses `GEMINI_API_KEY` and `GEMINI_MODEL` directly; `ENABLE_GEMINI` applies only to the existing task simulator.
+Agent Chat now streams real Gemini replies and saves private conversations in Supabase. Apply the chat migration and configure the server API key as described in [Gemini chat setup](docs/GEMINI-CHAT.md). Chat uses the shared [Gemini quota scheduler](docs/GEMINI-CAPACITY.md), supporting numbered keys and the legacy `GEMINI_API_KEY`; `ENABLE_GEMINI` applies only to the existing task simulator.
 
 Drafts use a fixed business-aware template by default. Optional Gemini uses the official server SDK with structured validation, bounded output, and a timeout:
 
 ```dotenv
 ENABLE_GEMINI=true
 GEMINI_API_KEY=your-key
-GEMINI_MODEL=gemini-3.1-flash-lite
+GEMINI_API_KEY_1=
+GEMINI_API_KEY_2=
+GEMINI_MODEL_PRIORITY=gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.8-flash,gemini-3-flash-preview,gemini-2.5-flash,gemini-2.5-flash-lite
+# See docs/GEMINI-CAPACITY.md for verified project mappings and distributed Redis setup.
+GEMINI_LIMITER_BACKEND=sqlite
+GEMINI_QUOTA_SAFETY=0.8
+GEMINI_REQUEST_TIMEOUT_MS=12000
 ```
 
 Restart after changes. When enabled, inquiries, employee instructions, and business knowledge are sent to Google. Use synthetic data until you have verified provider terms and customer consent. The model cannot choose recipients or bypass owner approval.
@@ -112,3 +118,7 @@ Local Auth has email confirmation disabled for automated tests. Production confi
 ## Remaining roadmap
 
 Move the remaining simulator records to PostgreSQL, add durable Inngest jobs, implement vetted Composio OAuth/execution and receipt reconciliation, add Stripe test Checkout/webhooks, and complete live security/model evaluations and customer pilots. The initial schema is a foundation; its normalized task tables are not yet used by the current simulator runtime. No live external actions or payments are enabled.
+
+## Composio
+
+The official `@composio/core` SDK is installed. See [Composio setup](docs/COMPOSIO.md) to configure the API key and verify connectivity with `npm run composio:check`.

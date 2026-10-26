@@ -11,7 +11,8 @@ export async function chatWithAgent(
   workspace: Workspace,
   agent: Agent,
 ) {
-  const { client: ai, model } = geminiConfig();
+  const gemini = await geminiConfig();
+  const { client: ai, model } = gemini;
   const response = await ai.models.generateContent({
     model,
     contents: JSON.stringify({
@@ -31,12 +32,13 @@ export async function chatWithAgent(
       responseJsonSchema: z.toJSONSchema(chatDecisionSchema),
       maxOutputTokens: 1200,
       httpOptions: { timeout: 25000 },
+      abortSignal: AbortSignal.timeout(30000),
     },
   });
   try {
     return {
       decision: chatDecisionSchema.parse(JSON.parse(response.text || "{}")),
-      model,
+      model: gemini.model,
     };
   } catch {
     throw new AppError(

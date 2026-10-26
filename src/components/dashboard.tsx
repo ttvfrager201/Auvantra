@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
   Bot,
+  Settings,
+  Plug,
   Layers3,
   LogOut,
   Plus,
@@ -17,6 +19,8 @@ import {
 import type { Agent, Snapshot } from "@/lib/types";
 
 import { AgentChat } from "./agent-chat";
+import { AIUsage } from "./ai-usage";
+import { Integrations } from "./integrations";
 
 export function Dashboard({
   initial,
@@ -133,6 +137,24 @@ export function Dashboard({
             <Users size={18} />
             Agents <span className="w-count">{agents.length}</span>
           </Link>
+          <Link
+            href="/dashboard/integrations"
+            aria-current={section === "integrations" ? "page" : undefined}
+            className={`nav-link ${section === "integrations" ? "selected" : ""}`}
+          >
+            <Plug size={18} />
+            Integrations
+          </Link>
+          {owner && (
+            <Link
+              href="/dashboard/settings"
+              aria-current={section === "settings" ? "page" : undefined}
+              className={`nav-link ${section === "settings" ? "selected" : ""}`}
+            >
+              <Settings size={18} />
+              Settings
+            </Link>
+          )}
         </nav>
         <div className="sidebar-bottom">
           <div className="w-sidebar-note">
@@ -173,7 +195,15 @@ export function Dashboard({
           <div className="w-breadcrumb">
             <span>Workspace</span>
             <ChevronRight size={13} />
-            <strong>{section === "agents" ? "Agents" : "Agent chat"}</strong>
+            <strong>
+              {section === "settings"
+                ? "Settings"
+                : section === "integrations"
+                  ? "Integrations"
+                  : section === "agents"
+                    ? "Agents"
+                    : "Agent chat"}
+            </strong>
           </div>
           <nav className="w-mobile-nav" aria-label="Workspace pages">
             <Link
@@ -188,6 +218,20 @@ export function Dashboard({
             >
               Agents
             </Link>
+            <Link
+              href="/dashboard/integrations"
+              aria-current={section === "integrations" ? "page" : undefined}
+            >
+              Integrations
+            </Link>
+            {owner && (
+              <Link
+                href="/dashboard/settings"
+                aria-current={section === "settings" ? "page" : undefined}
+              >
+                Settings
+              </Link>
+            )}
           </nav>
           <span
             className={`w-provider ${initial.geminiEnabled ? "is-live" : ""}`}
@@ -408,6 +452,14 @@ export function Dashboard({
                   </div>
                 )}
               </section>
+            ) : section === "settings" ? (
+              owner ? (
+                <AIUsage />
+              ) : (
+                <p>AI Usage is available to workspace owners.</p>
+              )
+            ) : section === "integrations" ? (
+              <Integrations />
             ) : (
               <AgentChat
                 agents={agents}

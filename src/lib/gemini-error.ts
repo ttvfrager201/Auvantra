@@ -22,8 +22,13 @@ export function geminiError(error: unknown) {
     );
   if (status === 429)
     return new AppError(
-      "Gemini's free-tier limit was reached. Wait a moment and retry.",
+      "Gemini's quota or rate limit was reached. Retry later, or ask your administrator to check the project quota and configured fallback keys/models.",
       429,
+    );
+  if (status === 503)
+    return new AppError(
+      "Gemini is experiencing high demand. Please retry shortly.",
+      503,
     );
   if (
     error instanceof Error &&

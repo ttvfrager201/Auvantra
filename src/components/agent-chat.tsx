@@ -1,19 +1,34 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   ArrowUp,
+  Check,
   Bot,
   ChevronRight,
   Code2,
   Loader2,
   Plus,
+  Plug,
   RotateCcw,
   Sparkles,
   SquareSplitHorizontal,
+  Square,
   X,
 } from "lucide-react";
+import { abortable } from "@/lib/abort";
+import { consumeChatStream, CHAT_RESPONSE_TIMEOUT_MS } from "@/lib/chat-stream";
 import type { Agent } from "@/lib/types";
+import {
+  chatAppsSchema,
+  chatReceiptSchema,
+  type ChatApp,
+  type ChatReceipt,
+} from "@/lib/chat-apps";
+import { AppLogo, ChatIntegrations } from "./chat-integrations";
+import { MarkdownMessage } from "./markdown-message";
+import { ChatConversations } from "./chat-conversations";
+import { UniversalToolResult } from "./universal-tool-result";
 import {
   type ChatMessage,
   type ChatResult,
@@ -24,6 +39,8 @@ type Message = ChatMessage & {
   id: string;
   request_id?: string;
   result?: ChatResult;
+  apps?: ChatApp[];
+  receipts?: ChatReceipt[];
 };
 type Conversation = {
   id: string;
@@ -38,6 +55,11 @@ const blank = (): Conversation => ({
   input: "",
   error: "",
 });
+
+function chatFetch(url: string, init: RequestInit = {}) {
+  const signal = init.signal || AbortSignal.timeout(20000);
+  return abortable(fetch(url, { ...init, signal }), signal);
+}
 
 function restored(id: string, messages: Message[]): Conversation {
   const last = messages.at(-1);
@@ -82,6 +104,46 @@ export function AgentChat({
     Record<string, Conversation>
   >({});
   const [pending, setPending] = useState(false);
+  const [activity, setActivity] = useState("");
+  const [stopping, setStopping] = useState(false);
+  const [stopError, setStopError] = useState("");
+  const stopOperation = useRef<Promise<void> | null>(null);
+  const activeTurn = useRef<{
+    input: string;
+    agentId: string;
+    conversationId: string;
+    requestId: string;
+  } | null>(null);
+  const stopInFlight = useRef(false);
+  const [appsOpen, setAppsOpen] = useState(false);
+  const [appSelection, setAppSelection] = useState<ChatApp | null>(null);
+  const [connectionNotice, setConnectionNotice] = useState("");
+  const handleConnected = useCallback((slug: string, name: string) => {
+    setConnectionNotice(
+      `${name} connected. Ask your agent to explore its capabilities.`,
+    );
+    setConversations((previous) =>
+      Object.fromEntries(
+        Object.entries(previous).map(([key, conversation]) => [
+          key,
+          {
+            ...conversation,
+            messages: conversation.messages.map((message) => ({
+              ...message,
+              apps: message.apps?.map((app) =>
+                app.slug === slug ? { ...app, connected: true } : app,
+              ),
+            })),
+          },
+        ]),
+      ),
+    );
+  }, []);
+  useEffect(() => {
+    if (!connectionNotice) return;
+    const timer = window.setTimeout(() => setConnectionNotice(""), 7000);
+    return () => window.clearTimeout(timer);
+  }, [connectionNotice]);
   const [saved, setSaved] = useState<SavedConversation[]>([]);
   const [loading, setLoading] = useState(true);
   const [conversationVersion, setConversationVersion] = useState(0);
@@ -95,11 +157,23 @@ export function AgentChat({
   const conversation = conversations[key] || empty.current;
   const end = useRef<HTMLDivElement>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const field = textarea.current;
+    if (!field) return;
+    field.style.height = "0px";
+    field.style.height = `${Math.min(field.scrollHeight, 112)}px`;
+  }, [conversation.input, key]);
   const inFlight = useRef(false);
+  const requestController = useRef<AbortController | null>(null);
+  useEffect(() => () => requestController.current?.abort(), []);
   const inputId = useId();
   const hasMessages = conversation.messages.length > 0;
   const canSend =
-    !!selected && selected.status === "active" && !pending && !loading;
+    !!selected &&
+    selected.status === "active" &&
+    !pending &&
+    !loading &&
+    !stopping;
 
   function update(patch: Partial<Conversation>, target = key) {
     setConversations((previous) => ({
@@ -118,7 +192,7 @@ export function AgentChat({
   }, [key, conversation.messages, pending]);
 
   async function refreshSaved() {
-    const response = await fetch("/api/chat");
+    const response = await chatFetch("/api/chat");
     const data = await response.json();
     if (!response.ok)
       throw new Error(data.error || "Could not load conversations.");
@@ -126,7 +200,7 @@ export function AgentChat({
     return data.conversations as SavedConversation[];
   }
   async function resume(id: string, target = key) {
-    const response = await fetch(`/api/chat?conversationId=${id}`);
+    const response = await chatFetch(`/api/chat?conversationId=${id}`);
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Could not load messages.");
     update(restored(id, data.messages), target);
@@ -141,7 +215,7 @@ export function AgentChat({
         if (!conversations[key]) {
           const latest = list.find((c) => c.agent_id === key);
           if (latest) {
-            const response = await fetch(
+            const response = await chatFetch(
               `/api/chat?conversationId=${latest.id}`,
             );
             const data = await response.json();
@@ -166,43 +240,105 @@ export function AgentChat({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  async function manage(operation: "rename" | "delete") {
+  function newConversation() {
+    update(blank());
+    setConversationVersion((version) => version + 1);
+    textarea.current?.focus();
+  }
+  async function openConversation(savedConversation: SavedConversation) {
     if (inFlight.current) return;
-    const title =
-      operation === "rename"
-        ? window.prompt(
-            "Conversation name",
-            saved.find((c) => c.id === conversation.id)?.title ||
-              "New conversation",
-          )
-        : undefined;
-    if (operation === "rename" && !title?.trim()) return;
+    inFlight.current = true;
+    setLoading(true);
+    try {
+      await resume(savedConversation.id, savedConversation.agent_id);
+      setSelectedId(savedConversation.agent_id);
+      onAgentChange?.(savedConversation.agent_id);
+      setConversationVersion((version) => version + 1);
+    } finally {
+      inFlight.current = false;
+      setLoading(false);
+    }
+  }
+  async function manage(
+    savedConversation: SavedConversation,
+    operation: "rename" | "delete",
+    title?: string,
+  ) {
+    if (inFlight.current)
+      throw new Error("Wait for the current operation to finish.");
     inFlight.current = true;
     setPending(true);
     try {
-      const r = await fetch("/api/chat", {
+      const response = await chatFetch("/api/chat", {
         method: operation === "rename" ? "PATCH" : "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          id: conversation.id,
-          ...(title ? { title } : {}),
+          id: savedConversation.id,
+          ...(operation === "rename" ? { title } : {}),
         }),
       });
-      const data = await r.json();
-      if (!r.ok) throw new Error(data.error);
-      if (operation === "delete") update(blank());
-      await refreshSaved();
-    } catch (e) {
-      update({
-        error:
-          e instanceof Error ? e.message : "Could not update conversation.",
-      });
+      const data = await response.json();
+      if (!response.ok)
+        throw new Error(data.error || "Could not update conversation.");
+      if (operation === "delete") {
+        setSaved((previous) =>
+          previous.filter((c) => c.id !== savedConversation.id),
+        );
+        setConversations((previous) =>
+          Object.fromEntries(
+            Object.entries(previous).map(([agentKey, value]) => [
+              agentKey,
+              value.id === savedConversation.id ? blank() : value,
+            ]),
+          ),
+        );
+      } else
+        setSaved((previous) =>
+          previous.map((c) =>
+            c.id === savedConversation.id ? { ...c, title: title! } : c,
+          ),
+        );
     } finally {
       inFlight.current = false;
       setPending(false);
     }
   }
 
+  function stopResponse() {
+    const turn = activeTurn.current;
+    if (!turn || stopInFlight.current) return;
+    stopInFlight.current = true;
+    setStopping(true);
+    setStopError("");
+    setActivity("Stopping response");
+    // Confirm release on the server before allowing another message.
+    stopOperation.current = (async () => {
+      try {
+        const response = await chatFetch("/api/chat/stop", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(turn),
+        });
+        const data = await response.json();
+        if (!response.ok)
+          throw new Error(data.error || "Could not stop the response.");
+        setStopping(false);
+        activeTurn.current = null;
+        void refreshSaved().catch(() => {});
+      } catch (error) {
+        setStopError(
+          error instanceof Error
+            ? error.message
+            : "Could not stop the response. Retry stopping.",
+        );
+      } finally {
+        stopInFlight.current = false;
+      }
+    })();
+    requestController.current?.abort(
+      new DOMException("Response stopped.", "AbortError"),
+    );
+  }
   async function send(retry = false) {
     const input = retry ? conversation.retry?.input : conversation.input.trim();
     if (!canSend || !input || inFlight.current) return;
@@ -221,11 +357,29 @@ export function AgentChat({
       role: "assistant",
       content: "",
     };
+    const controller = new AbortController();
+    const signal = AbortSignal.any([
+      controller.signal,
+      AbortSignal.timeout(CHAT_RESPONSE_TIMEOUT_MS),
+    ]);
+    requestController.current = controller;
+    activeTurn.current = {
+      input,
+      agentId: selected.id,
+      conversationId: conversation.id,
+      requestId,
+    };
+    stopOperation.current = null;
     update({ messages, input: "", error: "", retry: undefined }, target);
     inFlight.current = true;
     setPending(true);
+    setActivity("Sending message");
+    const currentMessages = () =>
+      assistant.content || assistant.apps?.length || assistant.receipts?.length
+        ? [...messages, { ...assistant }]
+        : messages;
     try {
-      const response = await fetch("/api/chat", {
+      const response = await chatFetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -234,58 +388,68 @@ export function AgentChat({
           conversationId: conversation.id,
           requestId,
         }),
+        signal,
       });
       if (!response.ok) {
-        const data = await response.json();
+        const data = await abortable(response.json(), signal);
         throw new Error(data.error || "Could not get a response.");
       }
       if (!response.body)
         throw new Error("Streaming is unavailable. Please retry.");
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let completed = false;
-      try {
-        while (true) {
-          const { value, done } = await reader.read();
-          buffer += decoder.decode(value, { stream: !done });
-          const lines = buffer.split("\n");
-          buffer = lines.pop() || "";
-          for (const line of lines) {
-            if (!line.trim()) continue;
-            const event = JSON.parse(line);
-            if (event.type === "error") throw new Error(event.error);
-            if (event.type === "delta") {
-              assistant.content += event.text;
-              update({ messages: [...messages, { ...assistant }] }, target);
-            }
-            if (event.type === "done") completed = true;
-          }
-          if (done) break;
+      await consumeChatStream(response.body, signal, (event) => {
+        if (event.type === "delta") {
+          assistant.content += event.text;
+          setActivity("Writing response");
+          update({ messages: currentMessages() }, target);
         }
-      } finally {
-        reader.releaseLock();
-      }
-      if (!completed)
-        throw new Error(
-          "The connection ended before the reply was saved. Retry to recover it.",
-        );
-      await refreshSaved();
+        if (event.type === "apps") {
+          assistant.apps = chatAppsSchema.parse(event.apps);
+          update({ messages: currentMessages() }, target);
+        }
+        if (event.type === "tool_result") {
+          assistant.receipts = [
+            ...(assistant.receipts || []),
+            chatReceiptSchema.parse(event.receipt),
+          ].slice(-12);
+          update({ messages: currentMessages() }, target);
+        }
+        if (event.type === "activity")
+          setActivity(String(event.text).slice(0, 100));
+      });
+      // Updating the history sidebar must never hold the completed reply open.
+      void refreshSaved().catch(() => {});
     } catch (error) {
-      update(
-        {
-          messages,
-          retry: { input, requestId },
-          error:
-            error instanceof Error
-              ? error.message
-              : "Could not get a response. Please retry.",
-        },
-        target,
-      );
+      if (controller.signal.aborted) {
+        assistant.content = assistant.content
+          ? `${assistant.content}\n\nResponse stopped.`
+          : "Response stopped.";
+        update(
+          { messages: currentMessages(), error: "", retry: undefined },
+          target,
+        );
+      } else {
+        update(
+          {
+            messages: currentMessages(),
+            retry: { input, requestId },
+            error: signal.aborted
+              ? "The AI response timed out. Please retry."
+              : error instanceof Error
+                ? error.message
+                : "Could not get a response. Please retry.",
+          },
+          target,
+        );
+      }
     } finally {
+      if (controller.signal.aborted && stopOperation.current)
+        await stopOperation.current;
+      if (!controller.signal.aborted) activeTurn.current = null;
+      if (requestController.current === controller)
+        requestController.current = null;
       inFlight.current = false;
       setPending(false);
+      setActivity("");
       textarea.current?.focus();
     }
   }
@@ -308,15 +472,22 @@ export function AgentChat({
         <div className="ac-header-actions">
           <button
             type="button"
+            className="ac-apps-button"
+            onClick={() => {
+              setAppSelection(null);
+              setAppsOpen(true);
+            }}
+            aria-label="Open apps and connections"
+          >
+            <Plug size={14} /> Apps
+          </button>
+          <button
+            type="button"
             className="icon-button"
             aria-label="New conversation"
             title="New conversation"
             disabled={pending || loading || !hasMessages}
-            onClick={() => {
-              update(blank());
-              setConversationVersion((version) => version + 1);
-              textarea.current?.focus();
-            }}
+            onClick={newConversation}
           >
             <RotateCcw size={15} />
           </button>
@@ -353,64 +524,15 @@ export function AgentChat({
             </option>
           ))}
         </select>
-        <select
-          className="ac-session-note"
-          aria-label="Saved conversations"
-          value={
-            saved.some((c) => c.id === conversation.id) ? conversation.id : ""
-          }
+        <ChatConversations
+          saved={saved}
+          agents={agents}
+          currentId={conversation.id}
           disabled={pending || loading}
-          onChange={async (e) => {
-            const id = e.target.value;
-            if (!id) return;
-            setLoading(true);
-            try {
-              await resume(id);
-            } catch (e) {
-              update({
-                error:
-                  e instanceof Error
-                    ? e.message
-                    : "Could not load conversation.",
-              });
-            } finally {
-              setLoading(false);
-            }
-          }}
-        >
-          <option value="">New conversation</option>
-          {saved
-            .filter((c) => c.agent_id === key)
-            .map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.title}
-              </option>
-            ))}
-        </select>
-        {saved.some((c) => c.id === conversation.id) && (
-          <>
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="Rename conversation"
-              title="Rename conversation"
-              disabled={pending || loading}
-              onClick={() => void manage("rename")}
-            >
-              ✎
-            </button>
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="Delete conversation"
-              title="Delete conversation"
-              disabled={pending || loading}
-              onClick={() => void manage("delete")}
-            >
-              <X size={13} />
-            </button>
-          </>
-        )}
+          onSelect={openConversation}
+          onManage={manage}
+          onNew={newConversation}
+        />
       </div>
       <div
         key={`${key}-${conversationVersion}`}
@@ -478,7 +600,56 @@ export function AgentChat({
                     "You"
                   )}
                 </div>
-                <p>{message.content}</p>
+                <MarkdownMessage text={message.content} />
+                {!!message.receipts?.length && (
+                  <div className="ac-tool-results">
+                    {message.receipts.map((receipt, index) => (
+                      <UniversalToolResult
+                        key={`${receipt.tool}-${index}`}
+                        receipt={receipt}
+                      />
+                    ))}
+                  </div>
+                )}
+                {!!message.apps?.length && (
+                  <div
+                    className="ac-app-cards"
+                    aria-label="Recommended app connections"
+                  >
+                    {message.apps.map((app) => (
+                      <button
+                        type="button"
+                        className="ac-app-card"
+                        key={app.slug}
+                        onClick={() => {
+                          setAppSelection(app);
+                          setAppsOpen(true);
+                        }}
+                        aria-label={`${app.connected ? "View" : "Connect"} ${app.name}`}
+                      >
+                        <AppLogo logo={app.logo} />
+                        <span className="ac-app-card-copy">
+                          <strong>{app.name}</strong>
+                          <span>{app.reason || app.description}</span>
+                          <small>
+                            {app.connected ? (
+                              <>
+                                <Check size={12} /> Connected
+                              </>
+                            ) : app.noAuth ? (
+                              "Explore app"
+                            ) : (
+                              <>
+                                <Plug size={12} /> Connect app
+                              </>
+                            )}
+                          </small>
+                        </span>
+                        <ChevronRight size={15} />
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {message.result && (
                   <details>
                     <summary>
@@ -501,7 +672,9 @@ export function AgentChat({
             <span className="ac-thinking-icon">
               <Sparkles size={14} />
             </span>
-            <span>{loading ? "Loading conversation" : "Thinking"}</span>
+            <span>
+              {loading ? "Loading conversation" : activity || "Thinking"}
+            </span>
             <span className="w-dots">
               <i />
               <i />
@@ -514,6 +687,20 @@ export function AgentChat({
         )}
         <div ref={end} />
       </div>
+      {connectionNotice && (
+        <div className="ac-connection-notice" role="status">
+          <Check size={16} />
+          {connectionNotice}
+        </div>
+      )}
+      {stopError && (
+        <div className="ac-error" role="alert">
+          {stopError}
+          <button type="button" className="button" onClick={stopResponse}>
+            Retry stop
+          </button>
+        </div>
+      )}
       {conversation.error && (
         <div className="ac-error" role="alert">
           {conversation.error}
@@ -542,7 +729,7 @@ export function AgentChat({
         <textarea
           ref={textarea}
           id={inputId}
-          rows={2}
+          rows={1}
           maxLength={3000}
           value={conversation.input}
           disabled={!selected || selected.status !== "active"}
@@ -572,25 +759,39 @@ export function AgentChat({
                 <Plus size={17} />
               </button>
             )}
-            <span>Gemini</span>
+            <span>Gemini · Apps with Composio</span>
           </div>
-          <button
-            className="ac-send"
-            type="submit"
-            aria-label="Send message"
-            disabled={!canSend || !conversation.input.trim()}
-          >
-            {pending ? (
-              <Loader2 size={17} className="w-spin" />
-            ) : (
-              <ArrowUp key="send" size={17} className="ac-send-arrow" />
-            )}
-          </button>
+          {pending && requestController.current ? (
+            <button
+              className="ac-send ac-stop"
+              type="button"
+              aria-label="Stop response"
+              title="Stop response"
+              onClick={stopResponse}
+            >
+              <Square size={14} fill="currentColor" />
+            </button>
+          ) : (
+            <button
+              className="ac-send"
+              type="submit"
+              aria-label="Send message"
+              disabled={!canSend || !conversation.input.trim()}
+            >
+              <ArrowUp size={17} className="ac-send-arrow" />
+            </button>
+          )}
         </div>
       </form>
       <footer className="ac-footer">
-        Messages are sent to Gemini. Conversations are saved to your workspace.
+        Gemini + Composio · Conversations saved privately.
       </footer>
+      <ChatIntegrations
+        open={appsOpen}
+        onOpenChange={setAppsOpen}
+        initialApp={appSelection}
+        onConnected={handleConnected}
+      />
     </section>
   );
 }
