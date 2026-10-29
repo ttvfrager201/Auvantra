@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { extractEmail } from "./email-result";
 import { boundedToolData } from "./app-tool-result";
 
 export function safeExternalUrl(value: unknown): string | undefined {
@@ -35,6 +36,18 @@ export const resultItemSchema = z.object({
     .optional(),
   status: z.string().max(100).optional(),
   fields: z.array(field).max(12),
+  email: z
+    .object({
+      senderName: z.string().optional(),
+      senderEmail: z.string().optional(),
+      receivedAt: z.string().optional(),
+      unread: z.boolean().optional(),
+      body: z.string().max(60000),
+      preview: z.string().max(280),
+      messageId: z.string().optional(),
+      threadId: z.string().optional(),
+    })
+    .optional(),
 });
 export const normalizedResultSchema = z.object({
   version: z.literal(1),
@@ -55,6 +68,13 @@ export function isTechnicalResultField(label: string): boolean {
   return [
     "kind",
     "incompletesearch",
+    "resultsizeestimate",
+    "payload",
+    "headers",
+    "raw",
+    "bodydata",
+    "historyid",
+    "sizeestimate",
     "nextpagetoken",
     "previouspagetoken",
     "prevpagetoken",
@@ -78,7 +98,11 @@ export function isTechnicalResultField(label: string): boolean {
 }
 function display(v: unknown): string {
   if (v === null || v === undefined) return "—";
-  if (typeof v !== "object") return String(v).slice(0, 600);
+  if (typeof v !== "object") {
+    const value = String(v);
+    if (/^\s*[\[{]/.test(value)) return "Additional details available";
+    return value.slice(0, 600);
+  }
   if (Array.isArray(v)) return v.map(display).join(", ").slice(0, 600);
   const o = object(v);
   return String(
@@ -87,7 +111,7 @@ function display(v: unknown): string {
       o.name ??
       o.displayName ??
       o.email ??
-      (typeof o.text === "string" ? o.text : JSON.stringify(v)),
+      (typeof o.text === "string" ? o.text : "Additional details available"),
   ).slice(0, 600);
 }
 function pick(o: Record<string, unknown>, keys: string[]) {
@@ -110,6 +134,8 @@ export function normalizeToolResult(
     };
   let shortened = options.truncated === true;
   const data = boundedToolData(input, 0, {
+    maxString: 200000,
+    maxDepth: 20,
     onTruncate: () => {
       shortened = true;
     },
@@ -122,6 +148,14 @@ export function normalizeToolResult(
       omitted = true;
       return;
     }
+    if (typeof value === "string" && /^[\s]*[\[{]/.test(value)) {
+      try {
+        visit(JSON.parse(value), label, depth + 1);
+        return;
+      } catch {
+        return;
+      }
+    }
     if (Array.isArray(value)) {
       value.forEach((v) => visit(v, label, depth + 1));
       return;
@@ -131,6 +165,27 @@ export function normalizeToolResult(
         ([key]) => !isTechnicalResultField(key),
       ),
     );
+    const email = extractEmail(object(value));
+    if (email) {
+      const { subject, ...details } = email;
+      const providedUrl = safeExternalUrl(o.display_url);
+      const gmailUrl =
+        email.messageId && /^[a-zA-Z0-9_-]+$/.test(email.messageId)
+          ? `https://mail.google.com/mail/u/0/#all/${encodeURIComponent(email.messageId)}`
+          : undefined;
+      items.push({
+        kind: "message",
+        title: subject.slice(0, 400),
+        email: details,
+        description: email.preview,
+        status: email.unread === true ? "Unread" : undefined,
+        url: providedUrl || gmailUrl,
+        fields: email.senderEmail
+          ? [{ label: "From", value: email.senderEmail.slice(0, 600) }]
+          : [],
+      });
+      return;
+    }
     // Common semantic shapes shared by email APIs and rich-text document APIs.
     const headers = object(o.payload).headers ?? o.headers;
     if (Array.isArray(headers))
@@ -178,13 +233,23 @@ export function normalizeToolResult(
       "login",
       "id",
     ]);
-    const children = entries.filter(
+    for (const [key, v] of entries) {
+      if (typeof v === "string" && /^\s*[\[{]/.test(v)) {
+        try {
+          o[key] = JSON.parse(v);
+        } catch {
+          /* Invalid provider JSON is omitted. */
+        }
+      }
+    }
+    const recordEntries = Object.entries(o);
+    const children = recordEntries.filter(
       ([, v]) => Array.isArray(v) || (v && typeof v === "object"),
     );
     // Unwrap provider envelopes and retain useful business summary values.
     if (!title && children.length) {
       for (const [key, v] of children) visit(v, fieldLabel(key), depth + 1);
-      const scalars = entries.filter(
+      const scalars = recordEntries.filter(
         ([, v]) => v === null || typeof v !== "object",
       );
       if (!scalars.length) return;
@@ -301,7 +366,18 @@ export function normalizeToolResult(
 export function cleanNormalizedResult(
   result: NormalizedResult,
 ): NormalizedResult {
-  const items = result.items.filter(
+  const cleaned = result.items.map((item) => ({
+    ...item,
+    title: /^\s*[\[{]/.test(item.title) ? "Result" : item.title,
+    description:
+      item.description && /^\s*[\[{]/.test(item.description)
+        ? undefined
+        : item.description,
+    fields: item.fields.filter(
+      (f) => !isTechnicalResultField(f.label) && !/^\s*[\[{]/.test(f.value),
+    ),
+  }));
+  const items = cleaned.filter(
     (item) =>
       !item.fields.some(
         (field) =>
@@ -310,7 +386,7 @@ export function cleanNormalizedResult(
       ),
   );
   return items.length === result.items.length
-    ? result
+    ? { ...result, items }
     : {
         ...result,
         items,

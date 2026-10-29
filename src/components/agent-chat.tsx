@@ -339,8 +339,10 @@ export function AgentChat({
       new DOMException("Response stopped.", "AbortError"),
     );
   }
-  async function send(retry = false) {
-    const input = retry ? conversation.retry?.input : conversation.input.trim();
+  async function send(retry = false, suppliedInput?: string) {
+    const input = retry
+      ? conversation.retry?.input
+      : (suppliedInput ?? conversation.input.trim());
     if (!canSend || !input || inFlight.current) return;
     const requestId = retry
       ? conversation.retry!.requestId
@@ -600,13 +602,23 @@ export function AgentChat({
                     "You"
                   )}
                 </div>
-                <MarkdownMessage text={message.content} />
+                <MarkdownMessage
+                  text={message.content}
+                  integration={!!message.receipts?.length}
+                />
                 {!!message.receipts?.length && (
                   <div className="ac-tool-results">
                     {message.receipts.map((receipt, index) => (
                       <UniversalToolResult
                         key={`${receipt.tool}-${index}`}
                         receipt={receipt}
+                        onReply={
+                          canSend
+                            ? (text) => {
+                                void send(false, text);
+                              }
+                            : undefined
+                        }
                       />
                     ))}
                   </div>

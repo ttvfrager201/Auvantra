@@ -1,7 +1,13 @@
 import "server-only";
+import { chatWorkflow } from "./workflows/chat";
+import { normalizeToolResult } from "./tool-result";
 import { permissionMode } from "./integration-permissions";
 import { createClient } from "./supabase/server";
-import { needsToolApproval, signToolApproval } from "./tool-approval";
+import {
+  needsToolApproval,
+  requiresSensitiveConfirmation,
+  signToolApproval,
+} from "./tool-approval";
 import { getComposio, composioUserId } from "./composio";
 import { integrationCatalog, connectedIntegrations } from "./integrations";
 import { db } from "./db";
@@ -21,6 +27,7 @@ export function chatToolServices(
   },
 ): ChatToolServices {
   return {
+    workflow: (input) => chatWorkflow(viewer, turn, input, signal),
     catalog: integrationCatalog,
     connected: async () => (await connectedIntegrations(viewer)).connected,
     discover: async (toolkits, query) => {
@@ -134,7 +141,7 @@ export function chatToolServices(
         };
       if (
         needsToolApproval(tool.slug) &&
-        mode !== "allow" &&
+        (mode !== "allow" || requiresSensitiveConfirmation(tool.slug)) &&
         !(
           approvedTool?.slug === tool.slug &&
           JSON.stringify(approvedTool.args) === JSON.stringify(args)
@@ -188,6 +195,7 @@ export function chatToolServices(
               error: result.error,
               logId: result.log_id,
             }),
+            presentation: normalizeToolResult(result.data),
             checkedAt: new Date().toISOString(),
           };
         },

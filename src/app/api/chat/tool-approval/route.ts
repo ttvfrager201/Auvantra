@@ -7,7 +7,7 @@ import { trustedRequestOrigin } from "@/lib/request-origin";
 import { verifyToolApproval } from "@/lib/tool-approval";
 import { chatToolServices } from "@/lib/chat-tool-services";
 import { createClient } from "@/lib/supabase/server";
-import { normalizeToolResult } from "@/lib/tool-result";
+import { normalizedResultSchema, normalizeToolResult } from "@/lib/tool-result";
 import {
   decodeAssistantContent,
   encodeAssistantContent,
@@ -112,9 +112,11 @@ export async function POST(req: Request) {
       successful: result.successful === true,
       at: new Date().toISOString(),
       preview: "",
-      result: normalizeToolResult(result.data, {
-        truncated: result.truncated === true,
-      }),
+      result: normalizedResultSchema.safeParse(result.presentation).success
+        ? normalizedResultSchema.parse(result.presentation)
+        : normalizeToolResult(result.data, {
+            truncated: result.truncated === true,
+          }),
       ...(result.error ? { error: String(result.error).slice(0, 700) } : {}),
     };
     const receipts = (content.receipts || []).map((r) =>

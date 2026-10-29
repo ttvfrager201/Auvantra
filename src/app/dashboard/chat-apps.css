@@ -507,3 +507,65 @@
   display: block;
   margin-top: 8px;
 }
+
+.email-card {
+  border-color: #8b5cf633;
+}
+.email-sender {
+  margin-top: 6px;
+  color: #e4dff3;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.email-card time {
+  color: #9b93ae;
+  font-size: 11px;
+}
+.email-card .email-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 560px;
+  overflow-y: auto;
+  line-height: 1.65;
+}
+.email-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}
+.email-actions button,
+.email-card form button {
+  color: #c4b5fd;
+  background: #8b5cf61a;
+  border: 1px solid #8b5cf644;
+  border-radius: 6px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+.email-actions a {
+  color: #c4b5fd;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+}
+.email-card textarea {
+  display: block;
+  width: 100%;
+  min-height: 120px;
+  background: #14121c;
+  color: #eee;
+  border: 1px solid #8b5cf655;
+  border-radius: 6px;
+  padding: 10px;
+  margin: 8px 0;
+}
+.email-card form {
+  margin-top: 14px;
+}
+.email-card small {
+  display: block;
+  margin-top: 8px;
+  color: #9b93ae;
+}

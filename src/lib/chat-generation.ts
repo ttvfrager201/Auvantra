@@ -14,6 +14,7 @@ export type ChatEvent =
   | { type: "activity"; text: string }
   | { type: "tool_result"; receipt: ChatReceipt };
 const labels: Record<string, string> = {
+  manage_saved_workflows: "Managing saved workflows",
   list_connected_apps: "Checking your connected apps",
   get_app_tool_schema: "Preparing app tool parameters",
   execute_app_tool: "Running the app action",

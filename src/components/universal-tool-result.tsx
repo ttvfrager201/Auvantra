@@ -125,7 +125,103 @@ function RecordCard({ item }: { item: ResultItem }) {
   );
 }
 export const ResourceCard = RecordCard;
-export const MessageCard = RecordCard;
+export function MessageCard({
+  item,
+  onReply,
+}: {
+  item: ResultItem;
+  onReply?: (text: string) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const [drafting, setDrafting] = useState(false);
+  const [draft, setDraft] = useState("");
+  const email = item.email;
+  if (!email) return <RecordCard item={item} />;
+  return (
+    <article className="result-card email-card">
+      <span className="result-icon">
+        <Mail size={17} />
+      </span>
+      <div className="result-card-content">
+        <div className="result-card-title">
+          {item.title}
+          {email.unread === true && (
+            <span className="result-badge">Unread</span>
+          )}
+        </div>
+        <div className="email-sender">
+          {email.senderName}
+          {email.senderEmail && (
+            <span>
+              {email.senderName ? ` <${email.senderEmail}>` : email.senderEmail}
+            </span>
+          )}
+        </div>
+        {email.receivedAt && (
+          <time dateTime={email.receivedAt} suppressHydrationWarning>
+            {new Date(email.receivedAt).toLocaleString()}
+          </time>
+        )}
+        <p className={expanded ? "email-body" : "email-preview"}>
+          {expanded
+            ? email.body || "Full message content was not returned."
+            : email.preview || "No preview available."}
+        </p>
+        <div className="email-actions">
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            {expanded ? "Collapse" : "Read email"}
+          </button>
+          {item.url && (
+            <a
+              href={safeExternalUrl(item.url)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Open in Gmail <ExternalLink size={12} />
+            </a>
+          )}
+          {onReply && email.messageId && email.senderEmail && (
+            <button type="button" onClick={() => setDrafting(!drafting)}>
+              Reply
+            </button>
+          )}
+        </div>
+        {drafting && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (draft.trim()) {
+                onReply?.(
+                  `Prepare a reply using the connected Gmail tools to message ${email.messageId}${email.threadId ? ` in thread ${email.threadId}` : ""}, addressed to ${email.senderEmail}. Reply body: ${draft.trim()}\nVerify tool capability and permissions. Require the approval card before sending; do not claim it was sent before execution.`,
+                );
+                setDrafting(false);
+              }
+            }}
+          >
+            <label>
+              Reply to {email.senderEmail}
+              <textarea
+                required
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                maxLength={6000}
+              />
+            </label>
+            <button type="submit">Review reply</button>
+            <small>
+              Gmail permissions are checked before sending. Confirm the exact
+              reply in the approval card.
+            </small>
+          </form>
+        )}
+      </div>
+    </article>
+  );
+}
 export const TaskCard = RecordCard;
 export function MetricCard({ item }: { item: ResultItem }) {
   return (
@@ -193,8 +289,10 @@ export function ActionResult({ receipt }: { receipt: ChatReceipt }) {
 }
 export function UniversalToolResult({
   receipt: original,
+  onReply,
 }: {
   receipt: ChatReceipt;
+  onReply?: (text: string) => void;
 }) {
   const [replacement, setReplacement] = useState<ChatReceipt | null>(null);
   const [approving, setApproving] = useState(false);
@@ -230,7 +328,9 @@ export function UniversalToolResult({
     .map((item) => ({
       ...item,
       fields: item.fields.filter(
-        (field) => !isTechnicalResultField(field.label),
+        (field) =>
+          !isTechnicalResultField(field.label) &&
+          !/^\s*[\[{]/.test(field.value),
       ),
     }))
     .filter(
@@ -253,7 +353,24 @@ export function UniversalToolResult({
         <div className="result-approval">
           <strong>Review action · {receipt.toolkit}</strong>
           <p>{receipt.name}</p>
-          <pre>{receipt.approval.arguments}</pre>
+          <dl>
+            {Object.entries(JSON.parse(receipt.approval.arguments)).map(
+              ([key, value]) => (
+                <div key={key}>
+                  <dt>{key}</dt>
+                  <dd>
+                    {typeof value === "object"
+                      ? "Additional parameters included"
+                      : String(value)}
+                  </dd>
+                </div>
+              ),
+            )}
+          </dl>
+          <details>
+            <summary>Review all action parameters</summary>
+            <pre>{receipt.approval.arguments}</pre>
+          </details>
           <button
             type="button"
             disabled={approving}
@@ -282,6 +399,8 @@ export function UniversalToolResult({
           {visible.map((item, i) =>
             item.kind === "metric" ? (
               <MetricCard key={i} item={item} />
+            ) : item.email ? (
+              <MessageCard key={i} item={item} onReply={onReply} />
             ) : (
               <RecordCard key={i} item={item} />
             ),

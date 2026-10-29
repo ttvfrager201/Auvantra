@@ -1,0 +1,22 @@
+# Install after configuring a persistent host; adjust user, paths, and Node executable.
+[Unit]
+Description=AgentOS durable workflow worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=agentos
+WorkingDirectory=/opt/agentos
+EnvironmentFile=/etc/agentos/worker.env
+ExecStart=/usr/bin/node --conditions=react-server --import tsx scripts/workflow-worker.ts
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=180
+KillSignal=SIGTERM
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

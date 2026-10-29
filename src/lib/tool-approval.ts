@@ -16,6 +16,16 @@ function secret() {
   if (!key) throw new Error("Integration service unavailable.");
   return key;
 }
+/** Gmail outgoing mail always needs explicit confirmation, even with account-wide allow. */
+export function requiresMailConfirmation(slug: string) {
+  return /^GMAIL_.*(SEND|REPLY)/.test(slug);
+}
+/** Financial, destructive, employee-data, and outgoing communication writes always need human review. */
+export function requiresSensitiveConfirmation(slug: string) {
+  return requiresMailConfirmation(slug) ||
+    /(^|_)(DELETE|REMOVE|DESTROY|TRANSFER|PAY|PAYMENT|PAYROLL|REFUND|SUBMIT|BULK|BROADCAST|SEND|PUBLISH)(_|$)/.test(slug) ||
+    (/EMPLOYEE|EMPLOYMENT|SALARY|COMPENSATION|BANK_ACCOUNT/.test(slug) && needsToolApproval(slug));
+}
 export function needsToolApproval(slug: string) {
   // Fail closed for unfamiliar verbs. Toolkit names are not an authorization policy.
   const operation = slug.split("_").slice(1).join("_");

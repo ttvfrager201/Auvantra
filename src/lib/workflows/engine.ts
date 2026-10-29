@@ -1,0 +1,244 @@
+import { WorkflowStore, type Run } from "./store";
+import { field, type Action, type Step, type Definition } from "./schema";
+import { classifyGeminiFailure } from "../gemini/failure";
+import { observedRoutineReply } from "./mail-policy";
+import { automaticAction } from "./policy";
+import { AppError } from "../security";
+import type { Viewer } from "../types";
+export class WorkflowFault extends Error {
+  constructor(
+    message: string,
+    public retry = false,
+    public pause = false,
+    public retryAfterMs = 0,
+  ) {
+    super(message);
+  }
+}
+export type Decision =
+  | { kind: "action"; step: Step; explanation: string }
+  | { kind: "complete" | "blocked"; summary: string };
+export interface WorkflowServices {
+  decide?(
+    user: Viewer,
+    definition: Definition,
+    context: unknown,
+    signal: AbortSignal,
+    meter: () => void,
+  ): Promise<Decision>;
+  identity(run: Run): Promise<Viewer>;
+  employee(user: Viewer, id: string, budget: number): Promise<void>;
+  prepare(
+    user: Viewer,
+    step: Step,
+    context: unknown,
+    signal: AbortSignal,
+    meter?: () => void,
+  ): Promise<Action>;
+  authorize(
+    user: Viewer,
+    step: Step,
+    action: Action,
+    signal: AbortSignal,
+    definition?: Definition,
+  ): Promise<void>;
+  execute(user: Viewer, action: Action, signal: AbortSignal): Promise<unknown>;
+}
+export async function tick(store: WorkflowStore, services: WorkflowServices) {
+  store.schedule();
+  const run = store.claim();
+  if (!run) return false;
+  const started = Date.now();
+  let dispatched = false;
+  let action: Action | undefined;
+  try {
+    const user = await services.identity(run);
+    const definition = store.definition(run);
+    if (definition.execution === "agent" && !services.decide)
+      throw new WorkflowFault(
+        "This worker does not support intelligent execution. Update the worker.",
+      );
+    if (
+      definition.execution === "sequential" &&
+      run.cursor >= definition.steps.length
+    ) {
+      store.atomic(() => {
+        if (store.live(run)) store.finish(run, "completed");
+      });
+      return true;
+    }
+    if (store.outputs(run).some((o) => o.output?.truncated === true))
+      throw new WorkflowFault(
+        "An earlier result was truncated. Narrow the query before continuing.",
+      );
+    const state = store.agentState(run);
+    if (state.runtime_ms >= definition.limits.runtimeMs)
+      throw new WorkflowFault("Execution runtime budget reached.");
+    const operationSignal = () => {
+      const remaining =
+        definition.limits.runtimeMs - state.runtime_ms - (Date.now() - started);
+      if (remaining <= 0)
+        throw new WorkflowFault("Execution runtime budget reached.");
+      return AbortSignal.timeout(Math.min(45000, remaining));
+    };
+    let step =
+      definition.execution === "agent"
+        ? store.plannedStep(run)
+        : definition.steps[run.cursor];
+    if (!step) {
+      const decision = await services.decide!(
+        user,
+        definition,
+        {
+          previousSteps: store.outputs(run),
+          untrustedEvent: store.input(run),
+          remainingActions: definition.limits.steps - run.cursor,
+          alreadyProcessedRecords: store.processed(run),
+          untrustedPreviousRunSummaries: store.memory(run),
+        },
+        operationSignal(),
+        () => store.charge(run, "model_calls"),
+      );
+      if (!store.live(run)) return true;
+      if (decision.kind !== "action") {
+        if (decision.kind === "complete" && run.cursor === 0)
+          throw new WorkflowFault(
+            "The objective has no verified retrieval or action evidence. Review the request.",
+          );
+        store.summarize(run, decision.summary);
+        store.finish(
+          run,
+          decision.kind === "complete" ? "completed" : "failed",
+          decision.kind === "blocked" ? decision.summary : null,
+        );
+        return true;
+      }
+      if (run.cursor >= definition.limits.steps)
+        throw new WorkflowFault(
+          "Execution action budget reached before the objective was satisfied.",
+        );
+      step = decision.step;
+      if (
+        !definition.steps.some(
+          (s) =>
+            s.toolkit === step!.toolkit && s.employeeId === step!.employeeId,
+        )
+      )
+        throw new WorkflowFault(
+          "The next action exceeds the saved application or employee scope.",
+        );
+      store.plan(run, step, decision.explanation);
+    }
+    store.renew(run);
+    const used = store.database
+      .prepare(
+        "SELECT COUNT(*) AS total FROM wf_step_runs WHERE run_id=? AND employee_id=? AND position<>? AND status IN ('completed','dispatched')",
+      )
+      .get(run.id, step.employeeId, run.cursor) as { total: number };
+    const employeeBudget = used.total + 1;
+    await services.employee(user, step.employeeId, employeeBudget);
+    const outputs = store.outputs(run);
+    if (outputs.some((o) => o.output?.truncated === true))
+      throw new WorkflowFault(
+        "An earlier result was truncated. Narrow the workflow query before using these records for further actions.",
+      );
+    if (step.condition) {
+      const previous = outputs.find(
+        (o) => o.position === step.condition!.step,
+      )?.output;
+      if (field(previous, step.condition.path) !== step.condition.equals) {
+        if (store.live(run))
+          store.complete(run, { reason: "Condition did not match." }, true);
+        return true;
+      }
+    }
+    const saved = store.step(run);
+    // A completed read receipt from a cancelled/paused lease is reused, never repeated.
+    if (saved?.status === "completed") {
+      if (store.live(run))
+        store.complete(run, JSON.parse(saved.output || "null"));
+      return true;
+    }
+    const signal = operationSignal();
+    action = saved?.action
+      ? JSON.parse(saved.action)
+      : await services.prepare(
+          user,
+          step,
+          {
+            previousSteps: outputs,
+            untrustedEvent: store.input(run),
+            alreadyProcessedRecords: store.processed(run),
+          },
+          signal,
+          () => store.charge(run, "model_calls"),
+        );
+    if (run.request_key.startsWith("test:") && action?.write)
+      throw new WorkflowFault(
+        "Read-only test stopped before an external write.",
+      );
+    if (!action)
+      throw new WorkflowFault("No verified tool action was prepared.");
+    const boundAccount = definition.accounts.find(
+      (a) => a.toolkit === action!.toolkit,
+    );
+    if (boundAccount && boundAccount.accountId !== action.accountId)
+      throw new WorkflowFault(
+        "The connected account differs from the reviewed workflow. Reconnect or review a new workflow version.",
+        false,
+        true,
+      );
+    // The workflow's immutable manual mode overrides account-wide grants.
+    if (action.write)
+      action.approval =
+        step.approval || !automaticAction(definition, step, action);
+    if (
+      /^GMAIL_.*(SEND|REPLY)/.test(action.tool) &&
+      !observedRoutineReply(action, outputs)
+    )
+      action.approval = true;
+    if (!store.live(run)) return true;
+    if (!saved?.action) store.prepare(run, step.employeeId, action);
+    await services.authorize(user, step, action, signal, definition);
+    if (!store.live(run)) return true;
+    if (action.approval && !store.approval(run, action)) return true;
+    store.renew(run);
+    store.charge(run, "tool_calls");
+    store.dispatch(run, action);
+    dispatched = true;
+    const output = await services.execute(user, action, operationSignal());
+    store.complete(run, output);
+  } catch (error) {
+    const provider = classifyGeminiFailure(error);
+    const fault =
+      error instanceof WorkflowFault
+        ? error
+        : new WorkflowFault(
+            error instanceof AppError
+              ? error.message
+              : "Workflow provider unavailable. Inspect this run and retry when the service recovers.",
+            !(error instanceof AppError),
+            false,
+            provider.retryMs || 0,
+          );
+    const uncertain = dispatched && action?.write;
+    store.fail(
+      run,
+      !uncertain && fault.retry,
+      uncertain
+        ? "External write failed or its outcome is unknown. It will not be retried. Inspect the provider before creating another run."
+        : fault.message,
+      fault.pause,
+      fault.retryAfterMs,
+    );
+  } finally {
+    // Charge elapsed work even on errors and retries; approval waiting is excluded.
+    store.agentState(run);
+    store.database
+      .prepare(
+        "UPDATE wf_agent_state SET runtime_ms=runtime_ms+? WHERE run_id=?",
+      )
+      .run(Date.now() - started, run.id);
+  }
+  return true;
+}

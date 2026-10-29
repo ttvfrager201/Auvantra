@@ -19,6 +19,7 @@ import {
 import type { Agent, Snapshot } from "@/lib/types";
 
 import { AgentChat } from "./agent-chat";
+import { Workflows } from "./workflows";
 import { AIUsage } from "./ai-usage";
 import { Integrations } from "./integrations";
 
@@ -145,6 +146,14 @@ export function Dashboard({
             <Plug size={18} />
             Integrations
           </Link>
+          <Link
+            href="/dashboard/workflows"
+            className={`nav-link ${section === "workflows" ? "selected" : ""}`}
+            aria-current={section === "workflows" ? "page" : undefined}
+          >
+            <Layers3 size={18} />
+            Workflows
+          </Link>
           {owner && (
             <Link
               href="/dashboard/settings"
@@ -196,16 +205,24 @@ export function Dashboard({
             <span>Workspace</span>
             <ChevronRight size={13} />
             <strong>
-              {section === "settings"
-                ? "Settings"
-                : section === "integrations"
-                  ? "Integrations"
-                  : section === "agents"
-                    ? "Agents"
-                    : "Agent chat"}
+              {section === "workflows"
+                ? "Workflows"
+                : section === "settings"
+                  ? "Settings"
+                  : section === "integrations"
+                    ? "Integrations"
+                    : section === "agents"
+                      ? "Agents"
+                      : "Agent chat"}
             </strong>
           </div>
           <nav className="w-mobile-nav" aria-label="Workspace pages">
+            <Link
+              href="/dashboard/workflows"
+              aria-current={section === "workflows" ? "page" : undefined}
+            >
+              Workflows
+            </Link>
             <Link
               href="/dashboard"
               aria-current={section === "overview" ? "page" : undefined}
@@ -452,6 +469,8 @@ export function Dashboard({
                   </div>
                 )}
               </section>
+            ) : section === "workflows" ? (
+              <Workflows agents={agents} owner={owner} />
             ) : section === "settings" ? (
               owner ? (
                 <AIUsage />

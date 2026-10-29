@@ -22,6 +22,7 @@
     "recharts": "^3.10.1",
     "rehype-sanitize": "^6.0.0",
     "remark-gfm": "^4.0.1",
+    "sanitize-html": "^2.18.1",
     "server-only": "^0.0.1",
     "tailwind-merge": "^3.7.0",
     "tailwindcss": "^4.3.3",
@@ -32,6 +33,7 @@
     "@types/node": "^26.6.5",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "@types/sanitize-html": "^2.16.2",
     "esbuild": "^0.28.2",
     "prettier": "^3.9.10",
     "supabase": "^2.122.0",
@@ -61,6 +63,8 @@
     "supabase:stop": "supabase stop",
     "supabase:config": "tsx scripts/configure-supabase.ts",
     "test:rls": "supabase db query --linked --file supabase/tests/tenant-isolation.sql",
-    "composio:check": "node --conditions=react-server --import tsx scripts/check-composio.ts"
+    "composio:check": "node --conditions=react-server --import tsx scripts/check-composio.ts",
+    "workflows:worker": "node --conditions=react-server --env-file-if-exists=.env.local --import tsx scripts/workflow-worker.ts",
+    "test:workflows:readonly": "node --env-file-if-exists=.env.local --import tsx scripts/test-workflows-readonly.ts"
   }
 }

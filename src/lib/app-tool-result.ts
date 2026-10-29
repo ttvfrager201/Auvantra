@@ -1,6 +1,7 @@
 /** Keep provider data structured while bounding strings, collections and nesting. */
 type DataLimits = {
   maxString?: number;
+  maxDepth?: number;
   maxItems?: number;
   maxFields?: number;
   onTruncate?: () => void;
@@ -12,11 +13,12 @@ export function boundedToolData(
 ): unknown {
   const {
     maxString = 6000,
+    maxDepth = 8,
     maxItems = 25,
     maxFields = 80,
     onTruncate,
   } = limits;
-  if (depth > 8) {
+  if (depth > maxDepth) {
     onTruncate?.();
     return "[Nested data omitted]";
   }

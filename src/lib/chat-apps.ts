@@ -71,6 +71,9 @@ export function encodeAssistantContent(
             items: receipt.result.items.slice(0, 3).map((item) => ({
               ...item,
               fields: item.fields.slice(0, 3),
+              email: item.email
+                ? { ...item.email, body: item.email.body.slice(0, 1500) }
+                : undefined,
               description: item.description?.slice(0, 150),
             })),
             notice:

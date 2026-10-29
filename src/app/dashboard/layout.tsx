@@ -4,6 +4,7 @@ import "./ai-usage.css";
 import "./chat-apps.css";
 import "./integrations.css";
 import "./motion.css";
+import "@/components/workflows.css";
 
 export default function DashboardLayout({
   children,
