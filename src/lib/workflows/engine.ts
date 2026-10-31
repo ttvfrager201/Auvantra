@@ -1,3 +1,5 @@
+import { resolveReferences, type WorkflowContext } from "./context";
+import { processData, validateProcessingOutput } from "./processing";
 import { WorkflowStore, type Run } from "./store";
 import { field, type Action, type Step, type Definition } from "./schema";
 import { classifyGeminiFailure } from "../gemini/failure";
@@ -5,6 +7,11 @@ import { observedRoutineReply } from "./mail-policy";
 import { automaticAction } from "./policy";
 import { AppError } from "../security";
 import type { Viewer } from "../types";
+import {
+  completionEvidenceError,
+  gmailReplyEvidence,
+  needsEmailContents,
+} from "./evidence";
 export class WorkflowFault extends Error {
   constructor(
     message: string,
@@ -19,12 +26,26 @@ export type Decision =
   | { kind: "action"; step: Step; explanation: string }
   | { kind: "complete" | "blocked"; summary: string };
 export interface WorkflowServices {
+  discover?(definition: Definition, signal: AbortSignal): Promise<unknown>;
+  verify?(
+    user: Viewer,
+    definition: Definition,
+    context: unknown,
+    signal: AbortSignal,
+    meter: () => void | Promise<void>,
+  ): Promise<{ complete: boolean; summary: string; positions: number[] }>;
+  process?(
+    step: Step,
+    input: unknown,
+    signal: AbortSignal,
+    meter: () => void | Promise<void>,
+  ): Promise<unknown>;
   decide?(
     user: Viewer,
     definition: Definition,
     context: unknown,
     signal: AbortSignal,
-    meter: () => void,
+    meter: () => void | Promise<void>,
   ): Promise<Decision>;
   identity(run: Run): Promise<Viewer>;
   employee(user: Viewer, id: string, budget: number): Promise<void>;
@@ -33,7 +54,7 @@ export interface WorkflowServices {
     step: Step,
     context: unknown,
     signal: AbortSignal,
-    meter?: () => void,
+    meter?: () => void | Promise<void>,
   ): Promise<Action>;
   authorize(
     user: Viewer,
@@ -62,6 +83,13 @@ export async function tick(store: WorkflowStore, services: WorkflowServices) {
       definition.execution === "sequential" &&
       run.cursor >= definition.steps.length
     ) {
+      if (needsEmailContents(definition)) {
+        const evidenceError = completionEvidenceError(
+          definition,
+          store.outputs(run),
+        );
+        if (evidenceError) throw new WorkflowFault(evidenceError);
+      }
       store.atomic(() => {
         if (store.live(run)) store.finish(run, "completed");
       });
@@ -101,10 +129,13 @@ export async function tick(store: WorkflowStore, services: WorkflowServices) {
       );
       if (!store.live(run)) return true;
       if (decision.kind !== "action") {
-        if (decision.kind === "complete" && run.cursor === 0)
-          throw new WorkflowFault(
-            "The objective has no verified retrieval or action evidence. Review the request.",
+        if (decision.kind === "complete") {
+          const evidenceError = completionEvidenceError(
+            definition,
+            store.outputs(run),
           );
+          if (evidenceError) throw new WorkflowFault(evidenceError);
+        }
         store.summarize(run, decision.summary);
         store.finish(
           run,
@@ -144,13 +175,67 @@ export async function tick(store: WorkflowStore, services: WorkflowServices) {
       );
     if (step.condition) {
       const previous = outputs.find(
-        (o) => o.position === step.condition!.step,
+        (o) => o.position === step!.condition!.step,
       )?.output;
       if (field(previous, step.condition.path) !== step.condition.equals) {
         if (store.live(run))
           store.complete(run, { reason: "Condition did not match." }, true);
         return true;
       }
+    }
+    const context: WorkflowContext = {
+      workflowId: run.workflow_id,
+      runId: run.id,
+      version: run.version,
+      instructions: [
+        definition.originalObjective,
+        definition.purpose,
+        ...definition.instructions,
+      ],
+      previousSteps: outputs,
+      untrustedEvent: store.input(run),
+    };
+    try {
+      step = {
+        ...step,
+        arguments: resolveReferences(
+          step.arguments,
+          context,
+          run.cursor,
+        ) as Record<string, unknown>,
+      };
+      if (step.processing) {
+        const processing = {
+          ...step.processing,
+          input: resolveReferences(step.processing.input, context, run.cursor),
+        };
+        let result: unknown;
+        if (processing.operation === "semantic") {
+          if (!processing.outputSchema || !services.process)
+            throw new Error(
+              "Semantic processing requires an output schema and Gemini service.",
+            );
+          result = await services.process(
+            step,
+            processing.input,
+            operationSignal(),
+            () => store.charge(run, "model_calls"),
+          );
+          validateProcessingOutput(processing.outputSchema, result);
+        } else {
+          result = processData(processing);
+          if (processing.outputSchema)
+            validateProcessingOutput(processing.outputSchema, result);
+        }
+        if (store.live(run))
+          store.complete(run, { successful: true, data: result });
+        return true;
+      }
+    } catch (error) {
+      if (error instanceof WorkflowFault) throw error;
+      throw new WorkflowFault(
+        error instanceof Error ? error.message : "Processing failed.",
+      );
     }
     const saved = store.step(run);
     // A completed read receipt from a cancelled/paused lease is reused, never repeated.
@@ -165,11 +250,7 @@ export async function tick(store: WorkflowStore, services: WorkflowServices) {
       : await services.prepare(
           user,
           step,
-          {
-            previousSteps: outputs,
-            untrustedEvent: store.input(run),
-            alreadyProcessedRecords: store.processed(run),
-          },
+          { ...context, alreadyProcessedRecords: store.processed(run) },
           signal,
           () => store.charge(run, "model_calls"),
         );
@@ -179,6 +260,41 @@ export async function tick(store: WorkflowStore, services: WorkflowServices) {
       );
     if (!action)
       throw new WorkflowFault("No verified tool action was prepared.");
+    if (
+      action.write &&
+      action.toolkit === "gmail" &&
+      needsEmailContents(definition)
+    ) {
+      const evidence = gmailReplyEvidence(action, outputs);
+      if (evidence.error) throw new WorkflowFault(evidence.error);
+      if (evidence.source) {
+        const source = evidence.source;
+        action.sources = [
+          {
+            position: source.position,
+            integration: action.toolkit,
+            accountId: action.accountId,
+            resourceId: source.messageId,
+            data: Object.fromEntries(
+              Object.entries(source.data).filter(([key]) =>
+                [
+                  "messageId",
+                  "message_id",
+                  "id",
+                  "threadId",
+                  "thread_id",
+                  "sender",
+                  "subject",
+                  "messageText",
+                  "body",
+                  "text",
+                ].includes(key),
+              ),
+            ),
+          },
+        ];
+      }
+    }
     const boundAccount = definition.accounts.find(
       (a) => a.toolkit === action!.toolkit,
     );

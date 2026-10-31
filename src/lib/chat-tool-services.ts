@@ -15,6 +15,11 @@ import { executeOnce } from "./app-executions";
 import { toolResultPayload, rankAppTools } from "./app-tool-result";
 import type { Viewer } from "./types";
 import type { ChatToolServices } from "./chat-tools";
+import {
+  confirmedToolResult,
+  validateToolArguments,
+  toolFailureMessage,
+} from "./workflows/tool-contract";
 
 export function chatToolServices(
   viewer: Viewer,
@@ -75,6 +80,11 @@ export function chatToolServices(
           error:
             "The tool's exact version could not be verified. Discover its schema again.",
         };
+      try {
+        validateToolArguments(tool.inputParameters, args);
+      } catch (error) {
+        return { successful: false, error: (error as Error).message };
+      }
       // Resolve credentials afresh, on the server, immediately before every call.
       // Never accept account IDs, user identity, or authentication from Gemini.
       const accounts = await getComposio().connectedAccounts.list(
@@ -191,8 +201,10 @@ export function chatToolServices(
           return {
             ...toolResultPayload({
               data: result.data,
-              successful: result.successful,
-              error: result.error,
+              successful: confirmedToolResult(result),
+              error: confirmedToolResult(result)
+                ? undefined
+                : toolFailureMessage(result, tool.toolkit),
               logId: result.log_id,
             }),
             presentation: normalizeToolResult(result.data),

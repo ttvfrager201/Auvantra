@@ -843,3 +843,352 @@ test("approval cancellation upgrade preserves approvals created by the prior sch
   upgraded.cancel(f.user, r.id);
   assert.equal(upgraded.snapshot(f.user).approvals[0].status, "cancelled");
 });
+
+test("Gmail search → full content → proposed reply → approval → simulated send retains verified receipts", async () => {
+  const f = setup();
+  const definition = definitionSchema.parse({
+    ...f.definition,
+    execution: "agent",
+    purpose: "Find exam grades and reply after approval",
+    steps: [
+      {
+        ...f.definition.steps[0],
+        toolkit: "gmail",
+        tool: undefined,
+        instruction:
+          "Search matching messages, fetch full contents and reply after approval",
+      },
+    ],
+  });
+  const stages = [
+    "GMAIL_LIST_MESSAGES",
+    "GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID",
+    "GMAIL_REPLY_TO_THREAD",
+  ];
+  f.services.decide = async (_user, _definition, context) => {
+    const previous = (context as { previousSteps: unknown[] }).previousSteps;
+    return previous.length === 3
+      ? { kind: "complete", summary: "Simulated send receipt verified." }
+      : {
+          kind: "action",
+          explanation: "Next operation from observed results",
+          step: { ...definition.steps[0], tool: stages[previous.length] },
+        };
+  };
+  f.services.prepare = async (_user, step) => ({
+    ...f.action,
+    toolkit: "gmail",
+    tool: step.tool!,
+    write: step.tool === stages[2],
+    args:
+      step.tool === stages[2]
+        ? {
+            thread_id: "t1",
+            recipient_email: "infusion201@gmail.com",
+            message_body: "Thank you for the grade update.",
+          }
+        : {},
+  });
+  const sent: unknown[] = [];
+  f.services.execute = async (_user, action) => {
+    if (action.write) {
+      sent.push(action.args);
+      return {
+        successful: true,
+        data: { id: "fixture-sent" },
+        simulated: true,
+      };
+    }
+    return {
+      successful: true,
+      data:
+        action.tool === stages[0]
+          ? { messages: [{ id: "m1", threadId: "t1" }] }
+          : {
+              messageId: "m1",
+              threadId: "t1",
+              messageText: "Your exam grade is 80%.",
+            },
+    };
+  };
+  const run = f.run(f.save(definition));
+  await tick(f.store, f.services);
+  await tick(f.store, f.services);
+  await tick(f.store, f.services);
+  assert.equal(sent.length, 0);
+  let snapshot = f.store.snapshot(f.user);
+  assert.equal(snapshot.runs[0].status, "waiting_approval");
+  f.store.decide(f.user, String(snapshot.approvals[0].id), true);
+  await tick(f.store, f.services);
+  await tick(f.store, f.services);
+  snapshot = f.store.snapshot(f.user);
+  assert.equal(snapshot.runs[0].status, "completed");
+  assert.equal(sent.length, 1);
+  assert.equal(f.store.outputs(run).length, 3);
+  assert.equal(f.store.outputs(run)[2].output.simulated, true);
+});
+
+test("processing outputs survive worker ticks and feed later integration arguments", async () => {
+  const f = setup();
+  const definition = definitionSchema.parse({
+    ...f.definition,
+    steps: [
+      f.definition.steps[0],
+      {
+        ...f.definition.steps[0],
+        name: "Select records",
+        processing: { operation: "select", input: { $ref: "steps.0.data" } },
+      },
+      {
+        ...f.definition.steps[0],
+        name: "Consume records",
+        arguments: { records: { $ref: "steps.1.data" } },
+      },
+    ],
+  });
+  const id = f.save(definition);
+  const runId = f.run(id);
+  let received: unknown;
+  const services = {
+    ...f.services,
+    prepare: async (...args: Parameters<typeof f.services.prepare>) => {
+      if (args[1].name === "Consume records")
+        received = args[1].arguments.records;
+      return f.services.prepare(...args);
+    },
+  };
+  await tick(f.store, services);
+  await tick(f.store, services);
+  // Reconstructing the store simulates a worker restart over persistent state.
+  const restarted = new WorkflowStore(f.database, () => f.store.now());
+  await tick(restarted, services);
+  await tick(restarted, services);
+  assert.deepEqual(received, [{ name: "real provider fixture" }]);
+  assert.equal(f.calls.length, 2);
+  assert.ok(runId);
+  f.database.close();
+});
+
+for (const scenario of [
+  {
+    app: "github",
+    destination: "github",
+    record: { id: "issue-1", title: "Crash" },
+    output: { category: "bug" },
+  },
+  {
+    app: "slack",
+    destination: "slack",
+    record: { id: "message-1", text: "Release ready" },
+    output: { summary: "Release ready" },
+  },
+  {
+    app: "googlecalendar",
+    destination: "googlecalendar",
+    record: { id: "event-1", duration: 90 },
+    output: { followUp: true },
+  },
+  {
+    app: "customcrm",
+    destination: "slack",
+    record: { id: "contact-1", name: "Customer" },
+    output: { summary: "New customer" },
+  },
+]) {
+  test(`${scenario.app} retrieval → structured processing → ${scenario.destination} approval and action`, async () => {
+    const f = setup();
+    const base = f.definition.steps[0];
+    const definition = definitionSchema.parse({
+      ...f.definition,
+      steps: [
+        { ...base, toolkit: scenario.app, tool: "FETCH_RECORDS" },
+        {
+          ...base,
+          toolkit: scenario.app,
+          name: "Process source",
+          processing: {
+            operation: "semantic",
+            input: { $ref: "steps.0.data" },
+            outputSchema: {
+              type: "object",
+              required: Object.keys(scenario.output),
+              additionalProperties: false,
+              properties: Object.fromEntries(
+                Object.entries(scenario.output).map(([k, v]) => [
+                  k,
+                  { type: typeof v },
+                ]),
+              ),
+            },
+          },
+        },
+        {
+          ...base,
+          toolkit: scenario.destination,
+          tool: "APPLY_RESULT",
+          arguments: {
+            source: { $ref: "steps.0.data.0.id" },
+            result: { $ref: "steps.1.data" },
+          },
+        },
+      ],
+    });
+    let actions = 0;
+    let actualArgs: unknown;
+    const services: WorkflowServices = {
+      ...f.services,
+      prepare: async (_user, step) => ({
+        ...f.action,
+        toolkit: step.toolkit,
+        tool: step.tool!,
+        args: step.arguments,
+        write: step.tool === "APPLY_RESULT",
+      }),
+      process: async (_step, input) => {
+        assert.deepEqual(input, [scenario.record]);
+        return scenario.output;
+      },
+      execute: async (_user, action) => {
+        if (action.write) {
+          actions++;
+          actualArgs = action.args;
+          return { successful: true, data: { id: "outcome" } };
+        }
+        return { successful: true, data: [scenario.record] };
+      },
+    };
+    f.run(f.save(definition));
+    await tick(f.store, services);
+    await tick(f.store, services);
+    await tick(f.store, services);
+    assert.equal(actions, 0);
+    const approval = f.store.snapshot(f.user).approvals[0];
+    f.store.decide(f.user, String(approval.id), true);
+    await tick(f.store, services);
+    await tick(f.store, services);
+    assert.equal(actions, 1);
+    assert.deepEqual(actualArgs, {
+      source: scenario.record.id,
+      result: scenario.output,
+    });
+    assert.equal(f.store.snapshot(f.user).runs[0].status, "completed");
+    f.database.close();
+  });
+}
+
+for (const grade of [65, 80]) {
+  test(`grade ${grade}% with unread search hits reaches exact manual approval without dispatch`, async () => {
+    const f = setup();
+    const encouraging =
+      "Don't get discouraged! Every exam is an opportunity to improve. Keep studying, stay positive, and believe in yourself. You've got this!";
+    const congratulatory =
+      "Great job! Congratulations on your exam result. Keep up the excellent work!";
+    const expected = grade < 80 ? encouraging : congratulatory;
+    const base = { ...f.definition.steps[0], toolkit: "gmail" };
+    const definition = definitionSchema.parse({
+      ...f.definition,
+      purpose: "Retrieve exam grade and reply after approval",
+      steps: [
+        { ...base, tool: "GMAIL_LIST_MESSAGES" },
+        {
+          ...base,
+          tool: "GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID",
+          arguments: { message_id: { $ref: "steps.0.data.messages.0.id" } },
+        },
+        {
+          ...base,
+          tool: undefined,
+          processing: {
+            operation: "semantic",
+            input: { $ref: "steps.1.data" },
+            outputSchema: {
+              type: "object",
+              required: ["grade", "reply"],
+              properties: {
+                grade: { type: "number" },
+                reply: { type: "string" },
+              },
+            },
+          },
+        },
+        {
+          ...base,
+          tool: "GMAIL_REPLY_TO_THREAD",
+          approval: true,
+          arguments: {
+            thread_id: { $ref: "steps.1.data.threadId" },
+            recipient_email: "infusion201@gmail.com",
+            message_body: { $ref: "steps.2.data.reply" },
+          },
+        },
+      ],
+    });
+    let dispatches = 0;
+    f.services.prepare = async (_user, step) => ({
+      ...f.action,
+      toolkit: "gmail",
+      tool: step.tool!,
+      args: step.arguments,
+      write: step.tool === "GMAIL_REPLY_TO_THREAD",
+    });
+    f.services.process = async (_step, input) => {
+      assert.equal(
+        (input as { messageText: string }).messageText,
+        `My exam grade is ${grade}%`,
+      );
+      return { grade, reply: expected };
+    };
+    f.services.execute = async (_user, action) => {
+      if (action.write) {
+        dispatches++;
+        return { successful: true, data: { id: "simulated-reply" } };
+      }
+      if (action.tool === "GMAIL_LIST_MESSAGES")
+        return {
+          successful: true,
+          data: {
+            messages: [
+              { id: "m1", threadId: "t1" },
+              { id: "m2", threadId: "t2" },
+              { id: "m3", threadId: "t3" },
+              { id: "m4", threadId: "t4" },
+            ],
+          },
+        };
+      assert.equal(action.args.message_id, "m1");
+      return {
+        successful: true,
+        data: {
+          messageId: "m1",
+          threadId: "t1",
+          sender: "infusion201@gmail.com",
+          subject: "Exam Grade",
+          messageText: `My exam grade is ${grade}%`,
+        },
+      };
+    };
+    const run = f.run(f.save(definition));
+    for (let i = 0; i < 4; i++) await tick(f.store, f.services);
+    let snapshot = f.store.snapshot(f.user);
+    assert.equal(snapshot.runs[0].status, "waiting_approval");
+    assert.equal(dispatches, 0);
+    const prepared = JSON.parse(String(snapshot.approvals[0].action));
+    assert.equal(prepared.args.message_body, expected);
+    assert.equal(prepared.args.recipient_email, "infusion201@gmail.com");
+    assert.equal(prepared.sources[0].resourceId, "m1");
+    assert.equal(
+      prepared.sources[0].data.messageText,
+      `My exam grade is ${grade}%`,
+    );
+    assert.equal(f.store.outputs(run)[2].output.data.grade, grade);
+    await tick(f.store, f.services);
+    assert.equal(dispatches, 0);
+    f.store.decide(f.user, String(snapshot.approvals[0].id), true);
+    await tick(f.store, f.services);
+    await tick(f.store, f.services);
+    assert.equal(dispatches, 1);
+    snapshot = f.store.snapshot(f.user);
+    assert.equal(snapshot.approvals[0].status, "consumed");
+    f.database.close();
+  });
+}

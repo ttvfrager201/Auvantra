@@ -47,6 +47,11 @@ export function canonical(value: unknown): string {
 }
 export const hash = (action: Action) =>
   createHash("sha256").update(canonical(action)).digest("hex");
+/** Evidence is approval-bound, but changing its display/position must not permit redispatch. */
+export function dispatchHash(action: Action) {
+  const { sources: _sources, ...dispatch } = action;
+  return hash({ ...dispatch, approval: false });
+}
 export class WorkflowStore {
   constructor(
     public database: DatabaseSync,
@@ -463,11 +468,12 @@ export class WorkflowStore {
   outputs(r: Run) {
     return this.database
       .prepare(
-        "SELECT position,output FROM wf_step_runs WHERE run_id=? AND status='completed' ORDER BY position",
+        "SELECT position,action,output FROM wf_step_runs WHERE run_id=? AND status='completed' ORDER BY position",
       )
       .all(r.id)
       .map((s) => ({
-        position: s.position,
+        position: Number(s.position),
+        action: s.action ? JSON.parse(String(s.action)) : undefined,
         output: JSON.parse(String(s.output || "null")),
       }));
   }
@@ -617,7 +623,7 @@ export class WorkflowStore {
             .prepare("INSERT INTO wf_processed_records VALUES(?,?,?,?,?)")
             .run(r.workflow_id, a.accountId, record, r.id, this.now());
         }
-        const fingerprint = hash({ ...a, approval: false });
+        const fingerprint = dispatchHash(a);
         const previous = this.database
           .prepare(
             "SELECT 1 FROM wf_processed_actions WHERE workflow_id=? AND action_hash=?",

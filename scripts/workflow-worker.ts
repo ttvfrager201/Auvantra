@@ -1,4 +1,9 @@
-import { randomUUID } from "node:crypto";
+import { autonomousServices } from "../src/lib/jobs/services";
+import { JobStore } from "../src/lib/jobs/store";
+import { tickJob } from "../src/lib/jobs/engine";
+import { scheduleJobs } from "../src/lib/jobs/scheduler";
+import { randomUUID, createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { tick } from "../src/lib/workflows/engine";
 import {
@@ -12,7 +17,11 @@ async function main() {
       "Workflow workers require a persistent host and a shared AGENTOS_DATA_DIR, not a serverless function.",
     );
   const store = workflowStore();
-  const services = workflowServices(workerDatabase());
+  const database = workerDatabase();
+  const services = workflowServices(database);
+  const jobs = new JobStore(database);
+  const jobServices = autonomousServices(database);
+  let lastJobsWarning = 0;
   const workerId = randomUUID();
   let stopped = false;
   process.on("SIGTERM", () => {
@@ -21,11 +30,44 @@ async function main() {
   process.on("SIGINT", () => {
     stopped = true;
   });
-  console.info("AgentOS workflow worker started. Polling durable queue.");
+  const fingerprint = createHash("sha256");
+  for (const file of [
+    "src/lib/workflows/engine.ts",
+    "src/lib/workflows/services.ts",
+    "src/lib/workflows/evidence.ts",
+    "src/lib/workflows/tool-contract.ts",
+    "src/lib/workflows/mail-policy.ts",
+    "src/lib/workflows/receipts.ts",
+    "src/lib/workflows/store.ts",
+    "src/lib/jobs/engine.ts",
+    "src/lib/jobs/gmail-source.ts",
+    "src/lib/jobs/store.ts",
+    "src/lib/jobs/services.ts",
+    "src/lib/jobs/context.ts",
+    "src/lib/jobs/definition.ts",
+    "src/lib/jobs/scheduler.ts",
+  ])
+    fingerprint.update(readFileSync(file));
+  console.info(
+    `AgentOS workflow worker started. Runtime ${fingerprint.digest("hex").slice(0, 16)}. Polling durable queue.`,
+  );
   while (!stopped) {
     store.heartbeat(workerId);
     try {
-      if (!(await tick(store, services))) await delay(2000);
+      const legacyWork = await tick(store, services);
+      let jobWork = false;
+      try {
+        await scheduleJobs(database);
+        jobWork = await tickJob(jobs, jobServices);
+      } catch (error) {
+        if (Date.now() - lastJobsWarning > 60000) {
+          console.error(
+            error instanceof Error ? error.message : "Job storage unavailable.",
+          );
+          lastJobsWarning = Date.now();
+        }
+      }
+      if (!legacyWork && !jobWork) await delay(2000);
     } catch {
       console.error("Workflow queue unavailable; retrying in 5 seconds.");
       await delay(5000);
