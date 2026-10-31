@@ -1,0 +1,372 @@
+import { releaseCancelledSource, releaseCancelledJobSources } from "@/lib/jobs/trigger-cleanup";
+import { planJobEvent } from "@/lib/jobs/event-plan";
+import { z } from "zod";
+import { requireViewer, AppError, rateLimit } from "@/lib/auth";
+import { trustedRequestOrigin } from "@/lib/request-origin";
+import { readWorkflowBody } from "@/lib/workflows/http";
+import { createClient } from "@/lib/supabase/server";
+import { listAgents } from "@/lib/supabase/agents";
+import { jobDefinition } from "@/lib/jobs/definition";
+import { WorkflowFault } from "@/lib/workflows/engine";
+import { jobInput } from "@/lib/jobs/schema";
+import { JobStore, stateError } from "@/lib/jobs/store";
+import { jobConnections } from "@/lib/jobs/connections";
+import {
+  workerDatabase,
+  workflowServices,
+  discoverWorkflowTools,
+  rejectSecrets,
+  workflowStore,
+} from "@/lib/workflows/services";
+import { nextSchedule, scheduleSchema } from "@/lib/workflows/schema";
+import { hash } from "@/lib/workflows/store";
+import { routineAction } from "@/lib/workflows/policy";
+import { bindSources } from "@/lib/jobs/engine";
+import { getComposio, composioUserId } from "@/lib/composio";
+export const runtime = "nodejs";
+export const maxDuration = 120;
+function failure(error: unknown) {
+  return Response.json(
+    {
+      error:
+        error instanceof z.ZodError
+          ? error.issues.map((i) => i.message).join("; ")
+          : error instanceof AppError || error instanceof WorkflowFault
+            ? error.message
+            : "Job request failed.",
+    },
+    {
+      status:
+        error instanceof AppError
+          ? error.status
+          : error instanceof z.ZodError || error instanceof SyntaxError
+            ? 400
+            : 503,
+    },
+  );
+}
+export async function GET() {
+  try {
+    const user = await requireViewer(true);
+    const client = await createClient();
+    const [snapshot, accounts, agents] = await Promise.all([
+      new JobStore(client).snapshot(user),
+      jobConnections(user),
+      listAgents(client, user.orgId),
+    ]);
+    return Response.json(
+      { ...snapshot, accounts, agents },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  } catch (error) {
+    return failure(error);
+  }
+}
+const command = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("start"), input: jobInput }),
+  z.object({
+    action: z.literal("scope"),
+    objective: z.string().min(10).max(4000),
+    employeeId: z.uuid(),
+  }),
+  z.object({ action: z.literal("events") }),
+  z.object({
+    action: z.enum([
+      "pause",
+      "resume",
+      "cancel",
+      "retry",
+      "approve",
+      "reject",
+      "delete",
+    ]),
+    id: z.uuid(),
+    expectedHash: z.string().optional(),
+  }),
+  z.object({
+    action: z.literal("edit"),
+    id: z.uuid(),
+    expectedHash: z.string(),
+    arguments: z.record(z.string(), z.unknown()),
+  }),
+]);
+export async function POST(request: Request) {
+  try {
+    if (!trustedRequestOrigin(request, process.env.APP_URL))
+      throw new AppError("Request origin is not allowed.", 403);
+    const user = await requireViewer(true);
+    rateLimit("jobs:" + user.id, 60);
+    if (!request.headers.get("content-type")?.startsWith("application/json"))
+      throw new AppError("Send JSON.", 415);
+    const body = command.parse(
+      JSON.parse(await readWorkflowBody(request, 50000)),
+    );
+    const client = workerDatabase();
+    const store = new JobStore(client);
+    if (body.action === "events") {
+      const accounts = await jobConnections(user);
+      const result = await getComposio().triggers.listTypes(
+        { toolkits: [...new Set(accounts.map((a) => a.toolkit))], limit: 100 },
+        { signal: AbortSignal.timeout(15000) },
+      );
+      return Response.json({
+        events: result.items.flatMap((t) =>
+          accounts
+            .filter((a) => a.toolkit === t.toolkit.slug)
+            .map((a) => ({
+              slug: t.slug,
+              name: t.name,
+              description: t.description,
+              accountId: a.accountId,
+              app: a.name,
+            })),
+        ),
+        hasMore: !!result.nextCursor,
+      });
+    }
+    if (body.action === "scope") {
+      rateLimit("job-scope:" + user.id, 8);
+      const agents = await listAgents(await createClient(), user.orgId);
+      if (
+        !agents.some((a) => a.id === body.employeeId && a.status === "active")
+      )
+        throw new AppError("Choose an active employee.", 409);
+      const accounts = (await jobConnections(user, body.employeeId)).filter(
+        (a) => !["block", "read"].includes(a.mode),
+      );
+      const capabilities = await Promise.all(
+        accounts.map(async (account) => ({
+          ...account,
+          tools: (
+            await discoverWorkflowTools(
+              account.toolkit,
+              body.objective,
+              AbortSignal.timeout(15000),
+            )
+          )
+            .filter((t) => routineAction(t.slug))
+            .map((t) => ({
+              slug: t.slug,
+              name: t.name,
+              description: t.description,
+            })),
+        })),
+      );
+      return Response.json({
+        capabilities: capabilities.filter((c) => c.tools.length),
+      });
+    }
+    if (body.action === "start") {
+      const input = body.input;
+      rejectSecrets(input);
+      const agents = await listAgents(await createClient(), user.orgId);
+      if (
+        !agents.some((a) => a.id === input.employeeId && a.status === "active")
+      )
+        throw new AppError("Choose an active employee.", 409);
+      const connected = await jobConnections(user, input.employeeId);
+      const accounts = connected.filter(
+        (a) =>
+          a.mode !== "block" &&
+          connected.filter((b) => b.toolkit === a.toolkit).length === 1,
+      );
+      if (!accounts.length)
+        throw new AppError(
+          "Connect an app this employee can access before starting. Each app needs one unambiguous active account.",
+          409,
+        );
+      for (const scope of input.scopes) {
+        if (
+          scope.employeeId !== input.employeeId ||
+          !accounts.some(
+            (a) =>
+              a.accountId === scope.accountId &&
+              a.toolkit === scope.toolkit &&
+              !["block", "read"].includes(a.mode),
+          ) ||
+          scope.tools.some((t) => !routineAction(t))
+        )
+          throw new AppError(
+            "Autopilot scope exceeds the permitted employee, accounts or routine actions.",
+            403,
+          );
+        const available = await discoverWorkflowTools(
+          scope.toolkit,
+          input.objective,
+          AbortSignal.timeout(15000),
+        );
+        if (scope.tools.some((t) => !available.some((a) => a.slug === t)))
+          throw new AppError(
+            "An Autopilot tool is no longer available. Review the scope again.",
+            409,
+          );
+      }
+      if (input.timing === "event" && !process.env.COMPOSIO_WEBHOOK_SECRET)
+        throw new AppError(
+          "Event listening is not enabled on this deployment yet. The server administrator needs to configure Composio delivery once.",
+          503,
+        );
+      const eventPlan =
+        input.timing === "event"
+          ? await planJobEvent(input, accounts, AbortSignal.timeout(60000))
+          : undefined;
+      const definition = jobDefinition(input, accounts);
+      const schedule =
+        input.timing === "daily" || input.timing === "weekly"
+          ? scheduleSchema.parse({
+              kind: input.timing,
+              timezone: input.timezone,
+              hour: input.hour,
+              weekday: input.weekday,
+            })
+          : null;
+      let job = await store.create(user, input, definition, {
+        schedule,
+        next_at: schedule
+          ? new Date(nextSchedule(schedule, Date.now())).toISOString()
+          : null,
+        status: input.timing === "event" ? "paused" : "queued",
+        model_calls: eventPlan?.modelCalls || 0,
+      });
+      if (eventPlan && !job.event_instance && job.status === "blocked" && /event source is already reserved/.test(job.error || "")) {
+        const reset = await client.from("ai_jobs").update({ status: "paused", error: null })
+          .eq("id", job.id).eq("organization_id", user.orgId).eq("user_id", user.id)
+          .eq("status", "blocked").is("event_instance", null).select("*").maybeSingle();
+        if (reset.error) throw stateError(reset.error);
+        if (reset.data) job = reset.data;
+      }
+      if (eventPlan && !job.event_instance) {
+        if (job.status !== "paused") throw new AppError("This event setup needs a fresh Start request. Its saved execution has been retained.", 409);
+        let remoteStarted = false;
+        try {
+          const { account, type, config } = eventPlan;
+          const legacy = workflowStore()
+            .database.prepare(
+              "SELECT 1 FROM wf_triggers WHERE account_id=? AND slug=?",
+            )
+            .get(account.accountId, type.slug);
+          if (legacy)
+            throw new AppError(
+              "This event source already belongs to an existing workflow. Manage it in Advanced.",
+              409,
+            );
+          await releaseCancelledSource(client, user, account.accountId, type.slug);
+          const { error: reservationError } = await client
+            .from("ai_job_trigger_sources")
+            .insert({
+              account_id: account.accountId,
+              slug: type.slug,
+              job_id: job.id,
+            });
+          if (reservationError)
+            throw new AppError(
+              "This event source is already reserved. Use its existing job.",
+              409,
+            );
+          remoteStarted = true;
+          const trigger = await getComposio().triggers.create(
+            composioUserId(user),
+            type.slug,
+            { connectedAccountId: account.accountId, triggerConfig: config },
+            { signal: AbortSignal.timeout(15000) },
+          );
+          const { data: activated, error } = await client
+            .from("ai_jobs")
+            .update({
+              event_instance: trigger.triggerId,
+              event_account: account.accountId,
+              status: "watching",
+              error: null,
+            })
+            .eq("id", job.id)
+            .eq("organization_id", user.orgId)
+            .eq("user_id", user.id)
+            .eq("status", "paused")
+            .select("id");
+          if (error) throw stateError(error);
+          if (!activated?.length) {
+            // Retain registration identity without reviving a concurrently cancelled job.
+            const { error: receiptError } = await client
+              .from("ai_jobs")
+              .update({
+                event_instance: trigger.triggerId,
+                event_account: account.accountId,
+              })
+              .eq("id", job.id)
+              .eq("organization_id", user.orgId)
+              .eq("user_id", user.id);
+            if (receiptError) throw stateError(receiptError);
+          }
+        } catch (error) {
+          if (!remoteStarted)
+            await client
+              .from("ai_job_trigger_sources")
+              .delete()
+              .eq("job_id", job.id);
+          // Keep the reservation when remote registration may have succeeded; do not silently replace it.
+          await client
+            .from("ai_jobs")
+            .update({
+              status: "blocked",
+              error:
+                error instanceof AppError
+                  ? error.message
+                  : "Event registration could not be confirmed. Inspect the provider before registering again.",
+            })
+            .eq("id", job.id)
+            .eq("status", "paused");
+          throw error;
+        }
+      }
+      return Response.json({ job: await store.get(user, job.id) });
+    }
+    const job = await store.get(user, body.id);
+    if (
+      (body.action === "retry" || body.action === "resume") &&
+      job.definition.trigger === "event" &&
+      !job.event_instance
+    )
+      throw new AppError(
+        "This listener was not registered. Start a new event job after resolving its setup issue; retrying must not run a historical backfill.",
+        409,
+      );
+    if (body.action === "delete") {
+      await releaseCancelledJobSources(client, user, job.id);
+      await store.archive(user, job.id);
+      return Response.json({ deleted: job.id });
+    }
+    if (body.action === "edit") {
+      const pending = job.state.pending;
+      if (!pending) throw new AppError("No prepared action to edit.", 409);
+      rejectSecrets(body.arguments);
+      const action = { ...pending, args: body.arguments };
+      bindSources(job, action, await store.history(job));
+      const step = job.state.planned!;
+      await workflowServices(client).authorize(
+        user,
+        step,
+        action,
+        AbortSignal.timeout(20000),
+        job.definition,
+      );
+      return Response.json({
+        job: await store.mutate(job, "edit", {
+          actor: user.id,
+          organization: user.orgId,
+          expectedHash: body.expectedHash,
+          arguments: body.arguments,
+          newHash: hash(action),
+        }),
+      });
+    }
+    const updated = await store.mutate(job, body.action, {
+      actor: user.id,
+      organization: user.orgId,
+      expectedHash: body.expectedHash,
+    });
+    if (body.action === "cancel") await releaseCancelledJobSources(client, user, updated.id);
+    return Response.json({ job: updated });
+  } catch (error) {
+    return failure(error);
+  }
+}

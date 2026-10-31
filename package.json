@@ -65,6 +65,11 @@
     "test:rls": "supabase db query --linked --file supabase/tests/tenant-isolation.sql",
     "composio:check": "node --conditions=react-server --import tsx scripts/check-composio.ts",
     "workflows:worker": "node --conditions=react-server --env-file-if-exists=.env.local --import tsx scripts/workflow-worker.ts",
-    "test:workflows:readonly": "node --env-file-if-exists=.env.local --import tsx scripts/test-workflows-readonly.ts"
+    "test:workflows:readonly": "node --env-file-if-exists=.env.local --import tsx scripts/test-workflows-readonly.ts",
+    "test:workflows:gmail": "node --conditions=react-server --env-file-if-exists=.env.local --import tsx scripts/test-workflows-gmail.ts",
+    "test:jobs:postgres": "tsx scripts/test-jobs-postgres.ts",
+    "test:jobs:readonly": "node --conditions=react-server --env-file-if-exists=.env.local --import tsx scripts/test-autonomous-job-readonly.ts",
+    "test:renderer": "playwright test -c playwright.renderer.config.ts",
+    "composio:webhook:setup": "node --conditions=react-server --env-file-if-exists=.env.local --import tsx scripts/configure-composio-webhook.ts"
   }
 }

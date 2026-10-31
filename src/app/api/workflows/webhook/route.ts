@@ -1,8 +1,19 @@
 import { readWorkflowBody } from "@/lib/workflows/http";
 import { AppError } from "@/lib/security";
 import { getComposio } from "@/lib/composio";
+import { jobEvent } from "@/lib/jobs/scheduler";
+import { workerDatabase } from "@/lib/workflows/services";
 import { workflowStore, scrub } from "@/lib/workflows/services";
 export const runtime = "nodejs";
+export async function GET() {
+  return Response.json(
+    {
+      service: "agentos-composio-webhook",
+      configured: !!process.env.COMPOSIO_WEBHOOK_SECRET,
+    },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}
 export async function POST(req: Request) {
   const secret = process.env.COMPOSIO_WEBHOOK_SECRET;
   if (!secret)
@@ -63,15 +74,24 @@ export async function POST(req: Request) {
       ? "event:" + providerEvent.id
       : "delivery:" + id;
   try {
-    return Response.json(
-      workflowStore().event(
+    const jobs = await jobEvent(
+      workerDatabase(),
+      eventKey,
+      p.id,
+      p.metadata.connectedAccount.id,
+      p.userId,
+      scrub(p.payload),
+    );
+    return Response.json({
+      jobs,
+      ...workflowStore().event(
         eventKey,
         p.id,
         p.metadata.connectedAccount.id,
         p.userId,
         scrub(p.payload),
       ),
-    );
+    });
   } catch {
     return Response.json(
       { error: "Durable delivery storage unavailable. Retry this delivery." },

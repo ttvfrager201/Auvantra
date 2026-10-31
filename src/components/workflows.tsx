@@ -1004,6 +1004,57 @@ export function Workflows({
                     }
                   />
                 </label>
+                <label>
+                  Operation
+                  <select
+                    value={s.processing?.operation || "integration"}
+                    onChange={(e) =>
+                      changeStep(i, {
+                        processing:
+                          e.target.value === "integration"
+                            ? undefined
+                            : {
+                                operation: e.target.value as NonNullable<
+                                  typeof s.processing
+                                >["operation"],
+                                input:
+                                  i > 0
+                                    ? { $ref: `steps.${i - 1}.data` }
+                                    : { $ref: "event" },
+                                path: "",
+                                operator: "eq",
+                                ...(e.target.value === "semantic"
+                                  ? { outputSchema: { type: "object" } }
+                                  : {}),
+                              },
+                      })
+                    }
+                  >
+                    <option value="integration">Connected app action</option>
+                    <option value="semantic">
+                      Extract, classify, or summarize with AI
+                    </option>
+                    <option value="select">Select data</option>
+                    <option value="filter">Filter records</option>
+                    <option value="compare">Compare values</option>
+                    <option value="sum">Sum values</option>
+                  </select>
+                </label>
+                {s.processing && (
+                  <JsonEditor
+                    key={`processing-${editorRevision}-${i}-${s.processing.operation}`}
+                    label="Processing input, rules, and output schema"
+                    value={s.processing}
+                    onValidityChange={(invalid) =>
+                      jsonValidity(`processing-${i}`, invalid)
+                    }
+                    onChange={(value) =>
+                      changeStep(i, {
+                        processing: value as typeof s.processing,
+                      })
+                    }
+                  />
+                )}
                 <label className="wf-check">
                   <input
                     type="checkbox"
@@ -1907,6 +1958,32 @@ function ApprovalContent({
           </p>
         </div>
       ))}
+      {Array.isArray(a.sources) &&
+        a.sources.map(
+          (
+            source: {
+              resourceId: string;
+              position?: number;
+              data: Record<string, unknown>;
+            },
+            index: number,
+          ) => (
+            <div key={index}>
+              <strong>Source message {source.resourceId}</strong>
+              {source.position !== undefined && (
+                <p>Retrieved in step {source.position + 1}</p>
+              )}
+              {Object.entries(source.data).map(([key, value]) => (
+                <div key={key}>
+                  <strong>{key}</strong>
+                  <p className="wf-exact-content">
+                    {typeof value === "string" ? value : JSON.stringify(value)}
+                  </p>
+                </div>
+              ))}
+            </div>
+          ),
+        )}
       <details>
         <summary>Technical details</summary>
         <pre>{JSON.stringify(a, null, 2)}</pre>
