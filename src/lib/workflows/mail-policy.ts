@@ -1,3 +1,4 @@
+import { gmailReplyEvidence } from "./evidence";
 import type { Action } from "./schema";
 export function mailRecord(action: Action): string | undefined {
   if (!/^GMAIL_.*(SEND|REPLY)/.test(action.tool)) return;
@@ -81,4 +82,40 @@ export function observedRoutineReply(
   }
   visit(observations);
   return eligible;
+}
+
+/** Gmail's reply schema omits a conditional recipient requirement. Bind only from saved source evidence. */
+export function bindReplyRecipient(
+  action: Action,
+  schema: unknown,
+  observations: import("./receipts").SavedObservation[],
+) {
+  if (
+    !/^GMAIL_REPLY_/.test(action.tool) ||
+    [action.args.to, action.args.recipient_email, action.args.recipient].some(
+      (v) => typeof v === "string" && v.trim(),
+    )
+  )
+    return;
+  const properties = (
+    schema as { properties?: Record<string, { type?: unknown }> } | undefined
+  )?.properties;
+  const field = ["recipient_email", "to", "recipient"].find(
+    (k) => properties?.[k]?.type === "string",
+  );
+  if (!field) return;
+  const source = gmailReplyEvidence(action, observations).source?.data;
+  if (!source) return;
+  const payload = source.payload as
+    { headers?: { name: string; value: string }[] } | undefined;
+  const raw =
+    source.sender ??
+    source.from ??
+    payload?.headers?.find((h) => h.name.toLowerCase() === "from")?.value;
+  if (typeof raw !== "string") return;
+  const addresses = [
+    ...new Set(raw.match(/[^\s<>"(),;]+@[^\s<>"(),;]+/g) || []),
+  ];
+  if (addresses.length === 1 && addresses[0].length <= 320)
+    action.args[field] = addresses[0];
 }

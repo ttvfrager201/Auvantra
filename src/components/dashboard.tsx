@@ -19,7 +19,7 @@ import {
 import type { Agent, Snapshot } from "@/lib/types";
 
 import { AgentChat } from "./agent-chat";
-import { Workflows } from "./workflows";
+import { Jobs } from "./jobs";
 import { AIUsage } from "./ai-usage";
 import { Integrations } from "./integrations";
 
@@ -152,7 +152,7 @@ export function Dashboard({
             aria-current={section === "workflows" ? "page" : undefined}
           >
             <Layers3 size={18} />
-            Workflows
+            AI Jobs
           </Link>
           {owner && (
             <Link
@@ -206,7 +206,7 @@ export function Dashboard({
             <ChevronRight size={13} />
             <strong>
               {section === "workflows"
-                ? "Workflows"
+                ? "AI Jobs"
                 : section === "settings"
                   ? "Settings"
                   : section === "integrations"
@@ -221,7 +221,7 @@ export function Dashboard({
               href="/dashboard/workflows"
               aria-current={section === "workflows" ? "page" : undefined}
             >
-              Workflows
+              AI Jobs
             </Link>
             <Link
               href="/dashboard"
@@ -470,7 +470,7 @@ export function Dashboard({
                 )}
               </section>
             ) : section === "workflows" ? (
-              <Workflows agents={agents} owner={owner} />
+              <Jobs agents={agents} owner={owner} />
             ) : section === "settings" ? (
               owner ? (
                 <AIUsage />

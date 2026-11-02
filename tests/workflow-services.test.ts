@@ -70,6 +70,7 @@ function setup() {
   let active = true;
   const tool = {
     slug: "GITHUB_LIST_REPOSITORIES",
+    name: "List repositories",
     toolkit: { slug: "github" },
     version: "20261001_00",
     inputParameters: {
@@ -178,6 +179,13 @@ test("real Composio adapter uses tenant identity, exact account/version and disa
   const result = await services.execute(user, action, signal);
   assert.equal(result.successful, true);
   assert.equal(result.logId, "log-real");
+  assert.equal(result.evidence.integration, "github");
+  assert.equal(result.evidence.accountId, "account");
+  assert.equal(result.evidence.action, action.tool);
+  assert.equal(result.evidence.version, action.version);
+  assert.equal(result.evidence.write, false);
+  assert.equal(result.evidence.logId, "log-real");
+  assert.deepEqual(result.data, { items: [{ name: "provider repository" }] });
   assert.match(JSON.stringify(result.data), /provider repository/);
   const executed = f.calls.find(
     (c) => c && typeof c === "object" && "slug" in c,
@@ -407,11 +415,17 @@ test("workflow proposals transport mixed condition values as JSON and validate d
     approval: false,
   };
   let equalsJson = "true";
+  let requiredApps: string[] = [];
   f.state.__wfGemini = {
     model: "managed-test-model",
     client: {
       models: {
         generateContent: async (request: any) => {
+          assert.doesNotMatch(
+            JSON.stringify(request.config.responseJsonSchema),
+            /"maxItems":/,
+            "array bounds must be validated locally, not sent to Gemini",
+          );
           if (request.config.responseJsonSchema.properties.complete)
             return {
               text: JSON.stringify({
@@ -428,6 +442,7 @@ test("workflow proposals transport mixed condition values as JSON and validate d
           return {
             text: JSON.stringify({
               name: "Repository workflow",
+              requiredApps,
               employeeId,
               trigger: "manual",
               steps: [
@@ -453,6 +468,12 @@ test("workflow proposals transport mixed condition values as JSON and validate d
     assert.equal(proposed.steps[1].condition.equals, value);
     assert.deepEqual(proposed.steps[0].arguments, {});
   }
+  requiredApps = Array(21).fill("github");
+  await assert.rejects(
+    () => mod.proposeWorkflow("List repositories", employeeId, ["github"]),
+    /invalid workflow response/,
+  );
+  requiredApps = [];
   equalsJson = '{"unsupported":"object"}';
   await assert.rejects(() =>
     mod.proposeWorkflow("List repositories", employeeId, ["github"]),
@@ -578,7 +599,12 @@ test("prepared Gmail reply does not append an unreviewed signature to the approv
   f.tool.slug = "GMAIL_REPLY_TO_THREAD";
   f.tool.inputParameters = {
     type: "object",
-    properties: { include_signature: { type: "boolean", default: true } },
+    properties: {
+      include_signature: { type: "boolean", default: true },
+      thread_id: { type: "string" },
+      recipient_email: { type: "string" },
+      message_body: { type: "string" },
+    },
   } as never;
   f.step.tool = f.tool.slug;
   f.step.arguments = {
@@ -591,4 +617,41 @@ test("prepared Gmail reply does not append an unreviewed signature to the approv
     .prepare(user, f.step, {}, AbortSignal.timeout(5000));
   assert.equal(action.args.include_signature, false);
   assert.equal(action.args.message_body, "Reviewed body");
+});
+
+test("semantic processing retries invalid structured data and validates the actual output", async () => {
+  const f = setup();
+  const module = await modulePromise;
+  let attempts = 0;
+  let metered = 0;
+  (globalThis as any).__wfGemini.client.models.generateContent = async () => ({
+    text: JSON.stringify({
+      outputJson: JSON.stringify(
+        ++attempts === 1 ? { category: 42 } : { category: "bug" },
+      ),
+    }),
+  });
+  const service = module.workflowServices(f.database);
+  const step = {
+    ...f.step,
+    processing: {
+      operation: "semantic",
+      outputSchema: {
+        type: "object",
+        required: ["category"],
+        properties: { category: { type: "string" } },
+      },
+    },
+  };
+  assert.deepEqual(
+    await service.process(
+      step,
+      [{ title: "Failure" }],
+      AbortSignal.timeout(1000),
+      () => metered++,
+    ),
+    { category: "bug" },
+  );
+  assert.equal(attempts, 2);
+  assert.equal(metered, 2);
 });

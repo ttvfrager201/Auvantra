@@ -8,6 +8,18 @@ export const stepSchema = z.object({
   instruction: z.string().trim().min(3).max(4000),
   arguments: z.record(z.string(), z.unknown()).default({}),
   approval: z.boolean().default(false),
+  processing: z
+    .object({
+      operation: z.enum(["select", "filter", "compare", "sum", "semantic"]),
+      input: z.unknown(),
+      path: z.string().max(200).default(""),
+      operator: z.enum(["eq", "lt", "lte", "gt", "gte"]).default("eq"),
+      value: z
+        .union([z.string(), z.number(), z.boolean(), z.null()])
+        .optional(),
+      outputSchema: z.record(z.string(), z.unknown()).optional(),
+    })
+    .optional(),
   condition: z
     .object({
       step: z.number().int().min(0),
@@ -66,6 +78,7 @@ export const definitionSchema = z
         modelCalls: z.number().int().min(1).max(160).default(80),
         toolCalls: z.number().int().min(1).max(40).default(20),
         runtimeMs: z.number().int().min(1000).max(3600000).default(900000),
+        externalActions: z.number().int().min(0).max(40).optional(),
       })
       .prefault({}),
     purpose: z.string().max(4000).default(""),
@@ -95,6 +108,47 @@ export const definitionSchema = z
         path: ["schedule"],
       });
     d.steps.forEach((s, i) => {
+      if (s.processing?.operation === "semantic" && !s.processing.outputSchema)
+        ctx.addIssue({
+          code: "custom",
+          message: "Semantic processing requires an output schema",
+          path: ["steps", i, "processing", "outputSchema"],
+        });
+      const validateReferences = (value: unknown): void => {
+        if (!value || typeof value !== "object") return;
+        if (Array.isArray(value)) {
+          value.forEach(validateReferences);
+          return;
+        }
+        const row = value as Record<string, unknown>;
+        if (Object.hasOwn(row, "$ref")) {
+          const ref = row.$ref;
+          const match =
+            typeof ref === "string"
+              ? /^(event|steps\.(\d+))(?:\.(.*))?$/.exec(ref)
+              : null;
+          if (
+            Object.keys(row).length !== 1 ||
+            !match ||
+            (match[2] !== undefined && Number(match[2]) >= i) ||
+            match[3]
+              ?.split(".")
+              .some((k) =>
+                ["__proto__", "prototype", "constructor"].includes(k),
+              )
+          )
+            ctx.addIssue({
+              code: "custom",
+              message:
+                "Data references must target event data or an earlier step",
+              path: ["steps", i],
+            });
+          return;
+        }
+        Object.values(row).forEach(validateReferences);
+      };
+      validateReferences(s.arguments);
+      if (s.processing) validateReferences(s.processing.input);
       if (s.condition && s.condition.step >= i)
         ctx.addIssue({
           code: "custom",
@@ -107,6 +161,13 @@ export type Definition = z.infer<typeof definitionSchema>;
 export type Step = Definition["steps"][number];
 export type Schedule = z.infer<typeof scheduleSchema>;
 export type Action = {
+  sources?: {
+    position?: number;
+    integration: string;
+    accountId: string;
+    resourceId: string;
+    data: Record<string, unknown>;
+  }[];
   tool: string;
   version: string;
   toolkit: string;
