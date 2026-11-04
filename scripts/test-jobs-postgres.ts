@@ -26,7 +26,7 @@ async function main() {
     ]);
     for (let i = 0; i < 40; i++) {
       try {
-        docker(["exec", db, "pg_isready", "-U", "postgres"]);
+        docker(["exec", db, "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]);
         break;
       } catch {
         if (i === 39) throw new Error("Local PostgreSQL did not start.");
@@ -37,6 +37,8 @@ async function main() {
       "tests/support/jobs-bootstrap.sql",
       "supabase/migrations/202610240001_foundation.sql",
       "supabase/migrations/202610300001_autonomous_jobs.sql",
+      "supabase/migrations/202611030001_job_diagnostics.sql",
+      "supabase/migrations/202611030002_billing_events.sql",
       "tests/support/jobs-fixtures.sql",
     ])
       docker(

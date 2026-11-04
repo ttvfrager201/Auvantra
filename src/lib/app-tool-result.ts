@@ -1,3 +1,7 @@
+import {
+  capabilityScore,
+  capabilitySearchText,
+} from "./retrieval-capabilities";
 /** Keep provider data structured while bounding strings, collections and nesting. */
 type DataLimits = {
   maxString?: number;
@@ -107,7 +111,7 @@ export function rankAppTools<
       .map((word) =>
         word.length > 3 ? word.replace(/ies$/, "y").replace(/s$/, "") : word,
       );
-  const terms = normalize(query).filter(
+  const terms = normalize(capabilitySearchText(query)).filter(
     (word) =>
       !["a", "an", "the", "my", "to", "for", "of", "and"].includes(word),
   );
@@ -140,7 +144,9 @@ export function rankAppTools<
                   ? 1
                   : 0),
           0,
-        ) + (verb && name[0] === verb ? 12 : 0);
+        ) +
+        (verb && name[0] === verb ? 12 : 0) +
+        capabilityScore(tool, query);
       return { tool, index, score };
     })
     .sort((a, b) => b.score - a.score || a.index - b.index)

@@ -6,7 +6,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { savePermission } from "../src/lib/integration-permissions";
 import type { Viewer } from "../src/lib/types";
-import { createHmac } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { Composio } from "@composio/core";
 const bundled = build({
   entryPoints: ["src/lib/workflows/services.ts"],
@@ -67,6 +67,7 @@ function setup() {
   const db = new DatabaseSync(":memory:");
   state.__wfDatabase = db;
   const calls: unknown[] = [];
+  const authId = randomUUID();
   let active = true;
   const tool = {
     slug: "GITHUB_LIST_REPOSITORIES",
@@ -87,6 +88,7 @@ function setup() {
             ? [
                 {
                   id: "account",
+                  authConfig: { id: authId },
                   toolkit: { slug: "github" },
                   status: "ACTIVE",
                   isDisabled: false,
@@ -204,10 +206,9 @@ test("adapter enforces block, read-only, ask, automatic, mandatory sensitivity a
   const services = mod.workflowServices(f.database);
   const signal = AbortSignal.timeout(5000);
   savePermission(f.db, user, "account", "employee", "block");
-  const read = await services.prepare(user, f.step, {}, signal);
   await assert.rejects(
-    () => services.authorize(user, f.step, read, signal),
-    /permission/,
+    () => services.prepare(user, f.step, {}, signal),
+    /authorized connections/,
   );
   f.tool.slug = "GITHUB_CREATE_ISSUE";
   f.step.tool = f.tool.slug;
@@ -654,4 +655,213 @@ test("semantic processing retries invalid structured data and validates the actu
   );
   assert.equal(attempts, 2);
   assert.equal(metered, 2);
+});
+
+test("Sheet objectives search values capabilities even when provider search returns metadata candidates", async () => {
+  const mod = await modulePromise;
+  const f = setup();
+  const requests: any[] = [];
+  const names = {
+    slug: "GOOGLESHEETS_GET_SHEET_NAMES",
+    name: "Get sheet names",
+    description: "Lists worksheet names",
+    toolkit: { slug: "googlesheets" },
+  };
+  const values = {
+    slug: "GOOGLESHEETS_VALUES_GET",
+    name: "Get spreadsheet values",
+    description: "Returns cell values from a range",
+    toolkit: { slug: "googlesheets" },
+  };
+  f.sdk.tools.getRawComposioTools = (async (query: any) => {
+    requests.push(query);
+    return query.search ? [names] : [names, values];
+  }) as never;
+  const tools = await mod.discoverWorkflowTools(
+    "googlesheets",
+    "Find personalized lead emails in my Google Sheet outreach_leads_1355.csv",
+    AbortSignal.timeout(5000),
+  );
+  assert.equal(tools[0].slug, values.slug);
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0].search, "read cell values range");
+});
+
+test("argument preparation repairs unsupported names once using exact schema constraints before dispatch", async () => {
+  const mod = await modulePromise;
+  const f = setup();
+  f.step.arguments = {} as never;
+  const seen: any[] = [];
+  f.state.__wfGemini = {
+    model: "test",
+    client: {
+      models: {
+        generateContent: async (input: any) => {
+          seen.push(JSON.parse(input.contents));
+          return {
+            text: JSON.stringify({
+              argumentsJson: JSON.stringify(
+                seen.length === 1 ? { max_results: 5 } : { limit: 5 },
+              ),
+            }),
+          };
+        },
+      },
+    },
+  };
+  const action = await mod
+    .workflowServices(f.database)
+    .prepare(user, f.step, {}, AbortSignal.timeout(5000));
+  assert.deepEqual(action.args, { limit: 5 });
+  assert.equal(seen.length, 2);
+  assert.match(seen[1].correctiveConstraints, /unrecognized.*max_results/);
+  assert.deepEqual(seen[1].inputSchema.properties, {
+    limit: { type: "number" },
+  });
+  assert.equal(
+    f.calls.some((c: any) => c.slug),
+    false,
+  );
+});
+
+test("authorization rejects an obsolete stored write classification before dispatch", async () => {
+  const mod = await modulePromise;
+  const f = setup();
+  const services = mod.workflowServices(f.database);
+  const action = await services.prepare(
+    user,
+    f.step,
+    {},
+    AbortSignal.timeout(5000),
+  );
+  assert.equal(action.write, false);
+  await assert.rejects(
+    () =>
+      services.authorize(
+        user,
+        f.step,
+        { ...action, write: true, approval: true },
+        AbortSignal.timeout(5000),
+      ),
+    /obsolete tool safety classification/,
+  );
+  assert.equal(
+    f.calls.some((c: any) => c.slug),
+    false,
+  );
+});
+
+test("a write success without a provider receipt remains uncertain and schema drift invalidates approval", async () => {
+  const mod = await modulePromise;
+  const f = setup();
+  f.sdk.getClient = (() => ({
+    withOptions: () => ({
+      tools: {
+        execute: async () => ({ successful: true, data: { id: "unverified" } }),
+      },
+    }),
+  })) as never;
+  const service = mod.workflowServices(f.database);
+  await assert.rejects(
+    () =>
+      service.execute(
+        user,
+        {
+          write: true,
+          tool: "GITHUB_CREATE_ISSUE",
+          toolkit: "github",
+          accountId: "account",
+          args: {},
+        },
+        AbortSignal.timeout(5000),
+      ),
+    /without a verifiable execution receipt/,
+  );
+  const action = await service.prepare(
+    user,
+    f.step,
+    {},
+    AbortSignal.timeout(5000),
+  );
+  f.tool.inputParameters = {
+    type: "object",
+    required: ["limit"],
+    properties: { limit: { type: "number" } },
+  } as never;
+  await assert.rejects(
+    () => service.authorize(user, f.step, action, AbortSignal.timeout(5000)),
+    /input schema changed/,
+  );
+});
+
+test("provider parameter rejections retain bounded corrective details for durable replanning", async () => {
+  const mod = await modulePromise;
+  const f = setup();
+  f.sdk.getClient = (() => ({
+    withOptions: () => ({
+      tools: {
+        execute: async () => ({
+          successful: false,
+          data: { statusCode: 422, error: "limit must be at most 100" },
+        }),
+      },
+    }),
+  })) as never;
+  await assert.rejects(
+    () =>
+      mod.workflowServices(f.database).execute(
+        user,
+        {
+          toolkit: "github",
+          tool: "GITHUB_LIST_REPOSITORIES",
+          accountId: "account",
+          version: "v1",
+          args: { limit: 500 },
+          write: false,
+        },
+        AbortSignal.timeout(5000),
+      ),
+    (error: any) => {
+      assert.equal(error.diagnostic.kind, "invalid_arguments");
+      assert.match(error.diagnostic.message, /limit must be at most 100/);
+      return true;
+    },
+  );
+});
+
+test("financial debits, captures and raw execution remain sensitive regardless of tool-name casing", async () => {
+  const { requiresSensitiveConfirmation, needsToolApproval } =
+    await import("../src/lib/tool-approval");
+  for (const slug of [
+    "STRIPE_CREATE_CHARGE",
+    "PAYPAL_CAPTURE_ORDER",
+    "BANK_DEBIT_BALANCE",
+    "CUSTOM_EXECUTE_SQL",
+    "CUSTOM_HTTP_REQUEST",
+    "CUSTOM_RUN_ACTION",
+    "GMAIL_SEND_EMAIL",
+  ]) {
+    assert.equal(requiresSensitiveConfirmation(slug), true);
+    assert.equal(requiresSensitiveConfirmation(slug.toLowerCase()), true);
+    assert.equal(needsToolApproval(slug.toLowerCase()), true);
+  }
+  assert.equal(needsToolApproval("custom_get_records"), false);
+});
+
+test("payment and workflow-run resource names remain authorized reads while combined financial actions require review", async () => {
+  const { needsToolApproval } = await import("../src/lib/tool-approval");
+  for (const slug of [
+    "STRIPE_LIST_PAYMENTS",
+    "STRIPE_RETRIEVE_PAYMENT_INTENT",
+    "STRIPE_GET_CHARGE",
+    "GITHUB_GET_WORKFLOW_RUN",
+  ])
+    assert.equal(needsToolApproval(slug), false, slug);
+  for (const slug of [
+    "CUSTOM_GET_AND_CAPTURE_PAYMENT",
+    "CUSTOM_READ_THEN_RUN_ACTION",
+    "CUSTOM_READ_AND_PAY_INVOICE",
+    "CUSTOM_READ_AND_WRITE_RECORD",
+  ])
+    assert.equal(needsToolApproval(slug), true, slug);
 });

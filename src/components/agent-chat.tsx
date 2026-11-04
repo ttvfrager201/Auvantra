@@ -398,7 +398,9 @@ export function AgentChat({
       }
       if (!response.body)
         throw new Error("Streaming is unavailable. Please retry.");
+      let continued = false;
       await consumeChatStream(response.body, signal, (event) => {
+        if (event.type === "continuation") continued = true;
         if (event.type === "delta") {
           assistant.content += event.text;
           setActivity("Writing response");
@@ -418,6 +420,51 @@ export function AgentChat({
         if (event.type === "activity")
           setActivity(String(event.text).slice(0, 100));
       });
+      if (continued) {
+        setActivity("Continuing your check in the background");
+        // Each poll has a short request timeout; the durable task outlives the HTTP stream.
+        let completed = false;
+        for (let poll = 0; poll < 90; poll++) {
+          controller.signal.throwIfAborted();
+          const progress = await chatFetch(
+            `/api/chat?conversationId=${conversation.id}`,
+            {
+              signal: AbortSignal.any([
+                controller.signal,
+                AbortSignal.timeout(10000),
+              ]),
+            },
+          );
+          const data = await progress.json();
+          if (!progress.ok)
+            throw new Error(
+              data.error || "Could not load background progress.",
+            );
+          if (
+            data.messages.some(
+              (m: { role: string; request_id: string }) =>
+                m.role === "assistant" && m.request_id === requestId,
+            )
+          ) {
+            update(restored(conversation.id, data.messages), target);
+            completed = true;
+            break;
+          }
+          if (!data.continuation)
+            throw new Error(
+              "The background task is no longer active. Reopen this conversation to see saved observations.",
+            );
+          await abortable(
+            new Promise((resolve) => setTimeout(resolve, 2000)),
+            controller.signal,
+          );
+        }
+        if (!completed) {
+          assistant.content +=
+            "\n\nYour check is saved and is continuing in the background. Reopen this conversation for the result.";
+          update({ messages: currentMessages() }, target);
+        }
+      }
       // Updating the history sidebar must never hold the completed reply open.
       void refreshSaved().catch(() => {});
     } catch (error) {

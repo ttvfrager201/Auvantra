@@ -8,6 +8,7 @@ const proposalSchema = z.object({
   requestId: z.uuid(),
   tool: z.string(),
   version: z.string(),
+  schemaFingerprint: z.string().optional(),
   args: z.record(z.string(), z.unknown()),
   expires: z.number(),
 });
@@ -18,25 +19,43 @@ function secret() {
 }
 /** Gmail outgoing mail always needs explicit confirmation, even with account-wide allow. */
 export function requiresMailConfirmation(slug: string) {
+  slug = slug.toUpperCase();
   return /^GMAIL_.*(SEND|REPLY)/.test(slug);
 }
 /** Financial, destructive, employee-data, and outgoing communication writes always need human review. */
 export function requiresSensitiveConfirmation(slug: string) {
-  return requiresMailConfirmation(slug) ||
-    /(^|_)(DELETE|REMOVE|DESTROY|TRANSFER|PAY|PAYMENT|PAYROLL|REFUND|SUBMIT|BULK|BROADCAST|SEND|PUBLISH)(_|$)/.test(slug) ||
-    (/EMPLOYEE|EMPLOYMENT|SALARY|COMPENSATION|BANK_ACCOUNT/.test(slug) && needsToolApproval(slug));
+  slug = slug.toUpperCase();
+  return (
+    requiresMailConfirmation(slug) ||
+    /(^|_)(DELETE|REMOVE|DESTROY|TRANSFER|PAY|PAYMENT|PAYROLL|REFUND|CHARGE|PAYOUT|CAPTURE|DEBIT|CREDIT|CHECKOUT|WITHDRAW|WITHDRAWAL|DISBURSE|AUTHORIZE|AUTHORIZATION|SETTLE|SETTLEMENT|API|HTTP|REQUEST|PROXY|GRAPHQL|SQL|QUERY|EXECUTE|RUN|SUBMIT|BULK|BATCH|BROADCAST|SEND|PUBLISH|GRANT|REVOKE|PERMISSION|PERMISSIONS|SHARE|INVITE)(_|$)/.test(
+      slug,
+    ) ||
+    (/EMPLOYEE|EMPLOYMENT|SALARY|COMPENSATION|BANK_ACCOUNT/.test(slug) &&
+      needsToolApproval(slug))
+  );
 }
 export function needsToolApproval(slug: string) {
+  slug = slug.toUpperCase();
   // Fail closed for unfamiliar verbs. Toolkit names are not an authorization policy.
   const operation = slug.split("_").slice(1).join("_");
   if (
-    /(^|_)(API|HTTP|REQUEST|PROXY|GRAPHQL|SQL|DELETE|REMOVE|SEND|SUBMIT|PAY|PAYMENT|EXECUTE|RUN|CREATE|UPDATE|UPSERT|POST|PUT|PATCH|PUBLISH|TRANSFER|REFUND|CANCEL|ARCHIVE|MUTATE|QUERY)(_|$)/.test(
+    /(?:^|_)(?:AND|THEN)_(?:RUN|PAY|CHARGE|CAPTURE|DEBIT|CREDIT|PAYOUT|AUTHORIZE|WITHDRAW|SETTLE)(?:_|$)/.test(
       operation,
     )
   )
     return true;
-  return !/^(GET|LIST|FETCH|SEARCH|READ|FIND|RETRIEVE|DESCRIBE|CHECK|LOOKUP|QUERY|COUNT|BATCH_GET)(_|$)/.test(
-    operation,
+  if (
+    /(^|_)(API|HTTP|REQUEST|PROXY|GRAPHQL|SQL|DELETE|REMOVE|SEND|SUBMIT|PAY|EXECUTE|CREATE|UPDATE|WRITE|UPSERT|POST|PUT|PATCH|PUBLISH|TRANSFER|REFUND|CANCEL|ARCHIVE|MUTATE|QUERY)(_|$)/.test(
+      operation,
+    )
+  )
+    return true;
+  const readVerb =
+    "GET|LIST|FETCH|SEARCH|READ|FIND|RETRIEVE|DESCRIBE|CHECK|LOOKUP|COUNT";
+  // Providers use both GET_RESOURCE and RESOURCE_GET. Reject mutation/escape verbs above first.
+  return !(
+    new RegExp(`^(${readVerb}|BATCH_GET)(_|$)`).test(operation) ||
+    new RegExp(`_(${readVerb})$`).test(operation)
   );
 }
 export function signToolApproval(proposal: z.infer<typeof proposalSchema>) {

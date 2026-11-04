@@ -1,4 +1,9 @@
-import { z } from "zod";
+import Ajv from "ajv";
+import Ajv2020 from "ajv/dist/2020";
+import addFormats from "ajv-formats";
+const options = { strict: false, allErrors: true, validateFormats: true };
+const draft7 = addFormats(new Ajv(options));
+const draft2020 = addFormats(new Ajv2020(options));
 
 /** Validate without coercing, stripping, or silently adding unreviewed arguments. */
 export function validateToolArguments(
@@ -36,24 +41,37 @@ export function validateToolArguments(
           ". Use the app's actual parameter names.",
       );
   }
-  let validator: z.ZodType;
   try {
-    validator = z.fromJSONSchema(
-      schema as Parameters<typeof z.fromJSONSchema>[0],
-    );
-  } catch {
+    const dialect = (schema as { $schema?: string }).$schema || "";
+    const engine = dialect.includes("2020-12") ? draft2020 : draft7;
+    // Compile per call: provider-controlled schemas must not grow a global cache forever.
+    const validator = engine.compile(schema);
+    try {
+      if (!validator(args))
+        throw new Error(
+          "The proposed action has invalid app inputs: " +
+            (validator.errors || [])
+              .slice(0, 12)
+              .map(
+                (issue) =>
+                  `${issue.instancePath || "arguments"} ${issue.message} ${JSON.stringify(issue.params)}`,
+              )
+              .join("; ") +
+            ". Correct these constraints using the selected schema.",
+        );
+    } finally {
+      engine.removeSchema(schema);
+    }
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.message.startsWith("The proposed action")
+    )
+      throw error;
     throw new Error(
       "The app's input schema could not be validated. This action needs developer review.",
     );
   }
-  const result = validator.safeParse(args);
-  if (!result.success)
-    throw new Error(
-      "The proposed action is missing or has invalid app inputs: " +
-        result.error.issues
-          .map((i) => i.path.join(".") || "arguments")
-          .join(", "),
-    );
 }
 
 /** Never infer success from truthy data, message IDs, or a provider log ID. */
@@ -63,12 +81,28 @@ export function confirmedToolResult(result: {
   data?: unknown;
 }) {
   if (result.successful !== true || result.error) return false;
-  const data = result.data;
-  if (data && typeof data === "object" && !Array.isArray(data)) {
-    const record = data as Record<string, unknown>;
-    if (record.successful === false || record.success === false || record.error)
+  const hasFailure = (value: unknown, depth = 0): boolean => {
+    if (
+      depth > 8 ||
+      !value ||
+      typeof value !== "object" ||
+      Array.isArray(value)
+    )
       return false;
-  }
+    const record = value as Record<string, unknown>;
+    if (
+      record.successful === false ||
+      record.success === false ||
+      record.error ||
+      (Array.isArray(record.errors) && record.errors.length > 0) ||
+      (typeof record.statusCode === "number" && record.statusCode >= 400)
+    )
+      return true;
+    return ["data", "result", "response"].some((key) =>
+      hasFailure(record[key], depth + 1),
+    );
+  };
+  if (hasFailure(result.data)) return false;
   return true;
 }
 

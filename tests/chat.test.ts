@@ -1,3 +1,4 @@
+import { encodeAssistantContent } from "../src/lib/chat-apps";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chatInputSchema, chatDecisionSchema } from "../src/lib/chat-schema";
@@ -119,5 +120,49 @@ test("model history excludes retried turn, maps roles, and bounds recent persist
       "hi",
     ).length,
     24,
+  );
+});
+
+test("saved verified observations enter model history with scope and check time", () => {
+  const saved = encodeAssistantContent(
+    "Previously checked Work.",
+    [],
+    [
+      {
+        tool: "MONDAY_GET_BOARD_ITEMS",
+        name: "Get items",
+        toolkit: "monday",
+        successful: true,
+        at: "2026-11-01T12:00:00Z",
+        preview: "",
+        result: {
+          version: 1,
+          items: [
+            {
+              kind: "task",
+              title: "Ship release",
+              fields: [{ label: "Updated at", value: "2026-10-31T09:00:00Z" }],
+            },
+          ],
+        },
+      },
+    ],
+  );
+  const history = boundedHistory(
+    [{ role: "assistant", content: saved, request_id: "previous" }],
+    "current",
+    "Anything new?",
+  );
+  const context = history[0].parts[0].text;
+  assert.ok(context.includes("Ship release"));
+  assert.ok(context.includes("2026-11-01T12:00:00Z"));
+  assert.ok(context.includes("not a complete account snapshot"));
+  assert.equal(
+    boundedHistory(
+      [{ role: "assistant", content: saved, request_id: "current" }],
+      "current",
+      "Anything new?",
+    ).length,
+    0,
   );
 });

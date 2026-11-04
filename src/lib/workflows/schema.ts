@@ -10,7 +10,16 @@ export const stepSchema = z.object({
   approval: z.boolean().default(false),
   processing: z
     .object({
-      operation: z.enum(["select", "filter", "compare", "sum", "semantic"]),
+      operation: z.enum([
+        "select",
+        "filter",
+        "compare",
+        "sum",
+        "group",
+        "deduplicate",
+        "count",
+        "semantic",
+      ]),
       input: z.unknown(),
       path: z.string().max(200).default(""),
       operator: z.enum(["eq", "lt", "lte", "gt", "gte"]).default("eq"),
@@ -161,6 +170,7 @@ export type Definition = z.infer<typeof definitionSchema>;
 export type Step = Definition["steps"][number];
 export type Schedule = z.infer<typeof scheduleSchema>;
 export type Action = {
+  schemaFingerprint?: string;
   sources?: {
     position?: number;
     integration: string;

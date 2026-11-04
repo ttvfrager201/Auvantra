@@ -247,3 +247,68 @@ test("tool discovery ranks the requested action above incidental description mat
     "GITHUB_LIST_REPOSITORIES",
   );
 });
+
+test("new execution receipts bind accounts and writes survive version upgrades without duplicate dispatch", async () => {
+  const database = new DatabaseSync(":memory:");
+  let calls = 0;
+  try {
+    const invoke = async () => ({ successful: true, data: { id: ++calls } });
+    const scoped = { ...identity, accountId: "account-a", toolVersion: "v1" };
+    const first = await executeOnce(
+      database,
+      scoped,
+      "CUSTOM_CREATE_RECORD",
+      { title: "Reviewed" },
+      invoke,
+    );
+    const replay = await executeOnce(
+      database,
+      { ...scoped, toolVersion: "v2" },
+      "CUSTOM_CREATE_RECORD",
+      { title: "Reviewed" },
+      invoke,
+    );
+    assert.deepEqual(first, replay);
+    assert.equal(calls, 1);
+    await executeOnce(
+      database,
+      { ...scoped, accountId: "account-b" },
+      "CUSTOM_CREATE_RECORD",
+      { title: "Reviewed" },
+      invoke,
+    );
+    assert.equal(calls, 2);
+  } finally {
+    database.close();
+  }
+});
+test("older unscoped write reservations cannot be redispatched after adding account identity", async () => {
+  const database = new DatabaseSync(":memory:");
+  let calls = 0;
+  try {
+    await executeOnce(
+      database,
+      identity,
+      "CUSTOM_CREATE_RECORD",
+      {},
+      async () => {
+        calls++;
+        throw new Error("Unknown delivery");
+      },
+    );
+    const resumed = await executeOnce(
+      database,
+      { ...identity, accountId: "account-a" },
+      "CUSTOM_CREATE_RECORD",
+      {},
+      async () => {
+        calls++;
+        return { successful: true };
+      },
+    );
+    assert.equal(resumed.outcomeUnknown, true);
+    assert.equal(calls, 1);
+  } finally {
+    database.close();
+  }
+});

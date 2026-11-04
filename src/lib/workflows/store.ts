@@ -49,7 +49,11 @@ export const hash = (action: Action) =>
   createHash("sha256").update(canonical(action)).digest("hex");
 /** Evidence is approval-bound, but changing its display/position must not permit redispatch. */
 export function dispatchHash(action: Action) {
-  const { sources: _sources, ...dispatch } = action;
+  const {
+    sources: _sources,
+    schemaFingerprint: _schemaFingerprint,
+    ...dispatch
+  } = action;
   return hash({ ...dispatch, approval: false });
 }
 export class WorkflowStore {

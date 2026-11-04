@@ -20,6 +20,7 @@ import type { Agent, Snapshot } from "@/lib/types";
 
 import { AgentChat } from "./agent-chat";
 import { Jobs } from "./jobs";
+import { WorkspaceControls } from "./workspace-controls";
 import { AIUsage } from "./ai-usage";
 import { Integrations } from "./integrations";
 
@@ -128,7 +129,7 @@ export function Dashboard({
             className={`nav-link ${section === "overview" ? "selected" : ""}`}
           >
             <Bot size={18} />
-            Agent chat
+            Ask Alex
           </Link>
           <Link
             href="/dashboard/agents"
@@ -136,7 +137,7 @@ export function Dashboard({
             className={`nav-link ${section === "agents" ? "selected" : ""}`}
           >
             <Users size={18} />
-            Agents <span className="w-count">{agents.length}</span>
+            AI Team <span className="w-count">{agents.length}</span>
           </Link>
           <Link
             href="/dashboard/integrations"
@@ -144,7 +145,7 @@ export function Dashboard({
             className={`nav-link ${section === "integrations" ? "selected" : ""}`}
           >
             <Plug size={18} />
-            Integrations
+            Connected Apps
           </Link>
           <Link
             href="/dashboard/workflows"
@@ -152,7 +153,7 @@ export function Dashboard({
             aria-current={section === "workflows" ? "page" : undefined}
           >
             <Layers3 size={18} />
-            AI Jobs
+            Activity
           </Link>
           {owner && (
             <Link
@@ -221,25 +222,25 @@ export function Dashboard({
               href="/dashboard/workflows"
               aria-current={section === "workflows" ? "page" : undefined}
             >
-              AI Jobs
+              Activity
             </Link>
             <Link
               href="/dashboard"
               aria-current={section === "overview" ? "page" : undefined}
             >
-              Chat
+              Ask Alex
             </Link>
             <Link
               href="/dashboard/agents"
               aria-current={section === "agents" ? "page" : undefined}
             >
-              Agents
+              AI Team
             </Link>
             <Link
               href="/dashboard/integrations"
               aria-current={section === "integrations" ? "page" : undefined}
             >
-              Integrations
+              Connected Apps
             </Link>
             {owner && (
               <Link
@@ -473,7 +474,10 @@ export function Dashboard({
               <Jobs agents={agents} owner={owner} />
             ) : section === "settings" ? (
               owner ? (
-                <AIUsage />
+                <>
+                  <WorkspaceControls />
+                  <AIUsage />
+                </>
               ) : (
                 <p>AI Usage is available to workspace owners.</p>
               )

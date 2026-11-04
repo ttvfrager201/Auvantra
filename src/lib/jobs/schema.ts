@@ -9,10 +9,13 @@ export const jobInput = z
     confirmation: z.boolean().default(false),
     scopes: definitionSchema.shape.authorization
       .unwrap()
-      .shape.scopes.default([]),
+      .shape.scopes.element.array()
+      .max(20)
+      .default([]),
     timing: z.enum(["once", "daily", "weekly", "event"]).default("once"),
     timezone: z.string().default("UTC"),
     hour: z.number().int().min(0).max(23).default(9),
+    minute: z.number().int().min(0).max(59).default(0),
     weekday: z.number().int().min(0).max(6).default(1),
     event: z
       .object({ slug: z.string().max(150), accountId: z.string().max(150) })
@@ -43,6 +46,13 @@ export type Job = {
   status: string;
   definition: z.infer<typeof definitionSchema>;
   state: {
+    outcome?:
+      | "completed"
+      | "partially_completed"
+      | "waiting_reconnection"
+      | "unsupported"
+      | "blocked"
+      | "uncertain";
     archivedAt?: string;
     planned?: Step;
     pending?: Action;

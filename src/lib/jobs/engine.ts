@@ -1,3 +1,21 @@
+import { executionDiagnostic } from "../execution-diagnostic";
+import { objectiveEvidenceError } from "../objective-evidence";
+import {
+  campaignReadStep,
+  campaignReviewAction,
+  campaignReviewTool,
+} from "./campaign-plan";
+import {
+  needsSheetValues,
+  isSheetValueReader,
+  sheetRetrievalRules,
+  type CapabilityTool,
+} from "../retrieval-capabilities";
+import {
+  verifiedSheetPages,
+  campaignFromObservations,
+} from "../sheet-evidence";
+import { leadCampaignObjective } from "../lead-preview";
 import {
   prerequisite,
   verifiedSource,
@@ -6,7 +24,11 @@ import {
   gradeFrom,
 } from "./gmail-source";
 import { z } from "zod";
-import { WorkflowFault, type WorkflowServices } from "../workflows/engine";
+import {
+  WorkflowFault,
+  type WorkflowServices,
+  type WorkflowMeter,
+} from "../workflows/engine";
 import { type Run, hash, dispatchHash } from "../workflows/store";
 import { resolveReferences, type WorkflowContext } from "../workflows/context";
 import { processData, validateProcessingOutput } from "../workflows/processing";
@@ -111,9 +133,25 @@ export async function tickJob(
     job = await store.mutate(job!, operation, payload);
     return job;
   };
-  const meter = async () => {
+  let actor: import("../types").Viewer | undefined;
+  const meter: WorkflowMeter = async () => {
     await mutate("charge", { kind: "model" });
+    if (actor)
+      await services.meter?.(
+        actor,
+        "model_requests",
+        `${job!.id}:model:${job!.model_calls}`,
+      );
   };
+  meter.usage = (usage, model) =>
+    actor
+      ? services.recordModelUsage?.(
+          actor,
+          `${job!.id}:model:${job!.model_calls}`,
+          model,
+          usage,
+        )
+      : undefined;
   try {
     const definition = job.definition;
     if (
@@ -132,6 +170,7 @@ export async function tickJob(
       ),
     );
     const user = await services.identity(identityRun(job));
+    actor = user;
     await services.employee(user, job.employee_id, Math.max(1, job.tool_calls));
     const history = await store.history(job);
     const outputs = history.filter((s) => s.status === "completed");
@@ -140,6 +179,63 @@ export async function tickJob(
         elapsed: elapsed(),
         message:
           "Resumed from the saved receipt without repeating the tool action.",
+      });
+      return true;
+    }
+    const campaign = leadCampaignObjective(job.objective)
+      ? campaignFromObservations(history)
+      : undefined;
+    if (campaign?.complete) {
+      const source = verifiedSheetPages(history).find(
+        (r) => r.spreadsheetId === campaign.spreadsheetId,
+      );
+      const account = definition.accounts.find(
+        (a) =>
+          a.toolkit === "googlesheets" && a.accountId === source?.accountId,
+      );
+      if (!account)
+        throw new WorkflowFault(
+          "Campaign source account is outside the authorized job.",
+          false,
+          true,
+        );
+      const review = campaignReviewAction(campaign, account.accountId);
+      if (
+        job.state.pending?.tool === campaignReviewTool &&
+        job.state.approvedHash === hash(job.state.pending)
+      ) {
+        if (hash(job.state.pending) !== hash(review))
+          throw new WorkflowFault(
+            "Campaign source changed. Review the exact updated preview again.",
+            false,
+            true,
+          );
+        await mutate("finish", {
+          status: "blocked",
+          elapsed: elapsed(),
+          error:
+            "Campaign preview confirmed. Delivery remains pending: verify the external suppression list, sender identity and Gmail capacity before enabling batch sending.",
+          message:
+            "Exact campaign preview confirmed. No emails sent; delivery checks remain pending.",
+        });
+        return true;
+      }
+      await mutate("plan", {
+        step: {
+          name: "Review complete campaign preview",
+          employeeId: job.employee_id,
+          toolkit: review.toolkit,
+          tool: campaignReviewTool,
+          instruction:
+            "Review the exact recipient-by-recipient campaign preview. Confirming this preview does not send emails.",
+          arguments: {},
+          approval: true,
+        },
+      });
+      await mutate("prepare", { action: review, hash: hash(review) });
+      await mutate("review", {
+        elapsed: elapsed(),
+        message: `Campaign preview ready: ${campaign.counts.valid} recipients, ${campaign.counts.excluded} excluded. Review every recipient, subject and body below. Confirming the preview does not send emails.`,
       });
       return true;
     }
@@ -156,6 +252,26 @@ export async function tickJob(
       untrustedEvent: job.input,
     };
     let step = job.state.planned;
+    if (
+      leadCampaignObjective(job.objective) &&
+      !job.state.pending &&
+      services.discover
+    ) {
+      const tools = await services.discover(definition, signal, user, meter);
+      const prerequisite = campaignReadStep(
+        job.objective,
+        job.employee_id,
+        history,
+        Array.isArray(tools) ? (tools as CapabilityTool[]) : [],
+      );
+      if (
+        prerequisite &&
+        definition.accounts.some((a) => a.toolkit === prerequisite.toolkit)
+      ) {
+        step = prerequisite;
+        await mutate("plan", { step, message: prerequisite.name });
+      }
+    }
     const read = prerequisite(job, history);
     if (read && !job.state.pending) {
       step = read;
@@ -173,15 +289,36 @@ export async function tickJob(
           "The employee runtime does not support autonomous decisions.",
         );
       const availableTools = services.discover
-        ? await services.discover(definition, signal)
+        ? await services.discover(definition, signal, user, meter)
         : undefined;
-      const decision = await services.decide(
+      const campaign = leadCampaignObjective(job.objective)
+        ? campaignFromObservations(history)
+        : undefined;
+      let decision = await services.decide(
         user,
         definition,
         {
           ...context,
           previousSteps: compactHistory(history),
           availableTools,
+          retrievalRules: sheetRetrievalRules,
+          sheetValuesEvidence: verifiedSheetPages(history).map((r) => ({
+            position: r.position,
+            spreadsheetId: r.spreadsheetId,
+            range: r.page.range,
+            rows: r.page.values.length,
+            logId: r.logId,
+          })),
+          campaignPreview: campaign
+            ? {
+                complete: campaign.complete,
+                counts: campaign.counts,
+                missingRanges: campaign.missingRanges,
+                blockers: campaign.blockers,
+                instruction:
+                  "Exact recipient/subject/body preview is available from saved row receipts. This does not authorize sending.",
+              }
+            : undefined,
           remainingActions: definition.limits.steps - job.cursor,
           remainingToolCalls: definition.limits.toolCalls - job.tool_calls,
           gradePolicy:
@@ -191,6 +328,80 @@ export async function tickJob(
         signal,
         meter,
       );
+      // A file download or an unsupported parsing claim cannot end a cell-content objective.
+      if (
+        needsSheetValues(job.objective) &&
+        (!verifiedSheetPages(history).length ||
+          (leadCampaignObjective(job.objective) && !campaign?.complete)) &&
+        (decision.kind !== "action" ||
+          /DOWNLOAD|EXPORT/.test(decision.step.tool || ""))
+      ) {
+        const candidates = Array.isArray(availableTools)
+          ? (availableTools as CapabilityTool[])
+          : [];
+        const hasValues = verifiedSheetPages(history).length > 0;
+        const needsGrid = hasValues && !campaign;
+        const fallback = candidates.find(
+          (t) =>
+            (needsGrid
+              ? /spreadsheet.*(?:info|metadata)|metadata.*spreadsheet/i.test(
+                  `${t.slug.replaceAll("_", " ")} ${t.name} ${t.description}`,
+                )
+              : isSheetValueReader(t)) &&
+            !history.some(
+              (s) => s.action?.tool === t.slug && s.status === "failed",
+            ),
+        );
+        const toolkit =
+          fallback &&
+          (typeof fallback.toolkit === "string"
+            ? fallback.toolkit
+            : fallback.toolkit?.slug);
+        if (
+          fallback &&
+          toolkit &&
+          definition.accounts.some((a) => a.toolkit === toolkit)
+        ) {
+          decision = {
+            kind: "action",
+            explanation:
+              "Read actual cell values before deciding whether spreadsheet content is accessible.",
+            step: {
+              name: "Read worksheet header and lead sample",
+              employeeId: job.employee_id,
+              toolkit,
+              tool: fallback.slug,
+              instruction:
+                job.objective +
+                "\n" +
+                sheetRetrievalRules +
+                (needsGrid
+                  ? " Read only spreadsheet properties including the exact worksheet grid row count. Do not download or include grid data. Reuse the verified spreadsheet ID."
+                  : campaign?.missingRanges[0]
+                    ? ` Read only rows ${campaign.missingRanges[0].start} through ${Math.min(campaign.missingRanges[0].start + 24, campaign.missingRanges[0].end)} from worksheet '${campaign.sheetName.replaceAll("'", "''")}', columns A:J, spreadsheet ${campaign.spreadsheetId}. Use the selected schema's actual range fields.`
+                    : " Read only the verified worksheet header and first three data rows now. Reuse identifiers from prior observations."),
+              arguments: {},
+              approval: false,
+            },
+          };
+        } else if (decision.kind === "complete") {
+          throw new WorkflowFault(
+            "No successful cell-values receipt establishes spreadsheet content. The objective remains incomplete.",
+            false,
+            true,
+          );
+        }
+      }
+      if (
+        decision.kind === "complete" &&
+        leadCampaignObjective(job.objective) &&
+        !campaign?.complete
+      )
+        throw new WorkflowFault(
+          "The complete campaign preview is not verified. Read remaining bounded ranges and verify the worksheet header and grid bounds before reporting completion.",
+          false,
+          true,
+        );
       if (decision.kind !== "action") {
         const receipts = outputs.filter(
           (s) =>
@@ -202,6 +413,10 @@ export async function tickJob(
             false,
             true,
           );
+        if (decision.kind === "complete") {
+          const missing = objectiveEvidenceError(job.objective, outputs);
+          if (missing) throw new WorkflowFault(missing);
+        }
         // Require a separate evidence-based coverage check, not a claim in a planning message.
         if (decision.kind === "complete" && services.verify) {
           const verdict = await services.verify(
@@ -225,11 +440,18 @@ export async function tickJob(
               "The available receipts do not establish completion. " +
                 verdict.summary,
               false,
-              true,
+              false,
             );
+          decision.summary = verdict.summary;
         }
         await mutate("finish", {
           status: decision.kind === "complete" ? "completed" : "blocked",
+          outcome:
+            decision.kind === "complete"
+              ? "completed"
+              : receipts.length
+                ? "partially_completed"
+                : "blocked",
           error: decision.kind === "blocked" ? decision.summary : null,
           elapsed: elapsed(),
           message:
@@ -293,7 +515,16 @@ export async function tickJob(
     };
     action =
       job.state.pending ||
-      (await services.prepare(user, resolved, context, signal, meter));
+      (await services.prepare(
+        user,
+        resolved,
+        leadCampaignObjective(job.objective) &&
+          resolved.toolkit === "googlesheets"
+          ? { ...context, previousSteps: compactHistory(history, 10000) }
+          : context,
+        signal,
+        meter,
+      ));
     const missing = prerequisite(job, history, action);
     if (missing) {
       if (job.state.pending)
@@ -315,6 +546,16 @@ export async function tickJob(
           true,
         );
     }
+    if (
+      action.write &&
+      /^GMAIL_.*(SEND|REPLY)/.test(action.tool) &&
+      leadCampaignObjective(job.objective)
+    )
+      throw new WorkflowFault(
+        "Campaign sending requires a complete exact batch preview, verified suppression list and Gmail capacity, commercial-email checks, and explicit batch approval. Per-action approval alone does not authorize this campaign. No email was sent.",
+        false,
+        true,
+      );
     action = bindSources(job, action, history);
     if (action.write)
       action.approval =
@@ -347,7 +588,32 @@ export async function tickJob(
       });
       return true;
     }
+    const equivalentFailure = !action.write
+      ? history.find(
+          (s) =>
+            s.status === "failed" &&
+            s.action?.tool === action!.tool &&
+            s.action.accountId === action!.accountId &&
+            s.action.version === action!.version &&
+            dispatchHash(s.action as Action) === dispatchHash(action!),
+        )
+      : undefined;
+    const previousDiagnostic = (
+      equivalentFailure?.output as
+        { diagnostic?: { retryable?: boolean } } | undefined
+    )?.diagnostic;
+    if (
+      equivalentFailure &&
+      (!previousDiagnostic?.retryable || job.attempts >= 2)
+    )
+      throw new WorkflowFault(
+        (equivalentFailure.error || "This equivalent read already failed.") +
+          " Choose a different capability or corrected arguments; the equivalent failed read was not dispatched again.",
+        false,
+        true,
+      );
     await services.employee(user, job.employee_id, job.tool_calls + 1);
+    await services.meter?.(user, "tool_calls", `${job.id}:tool:${job.cursor}`);
     await mutate("charge", { kind: "tool" });
     await mutate("dispatch", {
       fingerprint: dispatchHash(action),
@@ -372,6 +638,10 @@ export async function tickJob(
           : `Retrieved results from ${action.toolkit}.`,
     });
   } catch (error) {
+    const diagnostic =
+      error instanceof WorkflowFault && error.diagnostic
+        ? error.diagnostic
+        : executionDiagnostic(error, action);
     const uncertain = dispatched && action?.write;
     const message =
       error instanceof WorkflowFault || error instanceof AppError
@@ -388,11 +658,16 @@ export async function tickJob(
                 /timeout|timed out|aborted/i.test(error.message)
               ? `${action?.toolkit === "gmail" ? "Gmail source retrieval" : "The operation"} timed out. Retry after checking the connection.`
               : error instanceof Error &&
-                  /reference|source data|comparison|finite numbers|selection|Filtering|Summation/.test(
+                  /^The proposed action|^The app's input schema/.test(
                     error.message,
                   )
                 ? error.message
-                : "The operation could not be verified. Try a smaller query or another connected tool.";
+                : error instanceof Error &&
+                    /reference|source data|comparison|finite numbers|selection|Filtering|Summation/.test(
+                      error.message,
+                    )
+                  ? error.message
+                  : "The operation could not be verified. Try a smaller query or another connected tool.";
     try {
       if (uncertain)
         await mutate("finish", {
@@ -404,14 +679,33 @@ export async function tickJob(
             "The external action could not be verified. It will not be repeated automatically.",
         });
       else if (
+        diagnostic.kind === "reconnection" ||
         (error instanceof WorkflowFault && error.pause) ||
         /budget|already dispatched/i.test(message) ||
         job!.attempts >= 4 ||
-        (await store.history(job!)).filter((s) => s.error === message).length >=
-          1
+        (await store.history(job!)).filter((s) => {
+          const previous = (
+            s.output as { diagnostic?: { fingerprint?: string } } | undefined
+          )?.diagnostic;
+          return previous
+            ? previous.fingerprint === diagnostic.fingerprint
+            : s.error === message;
+        }).length >= 1
       )
         await mutate("finish", {
           status: "blocked",
+          outcome:
+            diagnostic.kind === "reconnection"
+              ? "waiting_reconnection"
+              : diagnostic.kind === "unsupported"
+                ? "unsupported"
+                : (await store.history(job!)).some(
+                      (s) =>
+                        s.status === "completed" &&
+                        s.output?.successful === true,
+                    )
+                  ? "partially_completed"
+                  : "blocked",
           error: message,
           elapsed: elapsed(),
           message,
@@ -419,13 +713,15 @@ export async function tickJob(
       else
         await mutate("failure", {
           error: message,
+          diagnostic,
           elapsed: elapsed(),
           delay:
-            error instanceof WorkflowFault && error.retry
+            diagnostic.retryable ||
+            (error instanceof WorkflowFault && error.retry)
               ? Math.min(
                   300,
                   Math.max(
-                    Math.ceil(error.retryAfterMs / 1000),
+                    Math.ceil(diagnostic.retryAfterMs / 1000),
                     15 * 2 ** job!.attempts,
                   ),
                 )

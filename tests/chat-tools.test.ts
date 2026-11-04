@@ -272,3 +272,115 @@ test("tool loop has a bounded number of calls and finishes with tools disabled",
     undefined,
   );
 });
+
+test("anything new follows board discovery with real discovered activity retrieval", async () => {
+  const executed: string[] = [];
+  const definitions = [
+    "MONDAY_LIST_BOARDS",
+    "MONDAY_GET_BOARD_ITEMS",
+    "MONDAY_GET_UPDATES",
+  ].map((slug) => ({
+    slug,
+    name: slug,
+    description: "Read records",
+    toolkit: "monday",
+    version: "test",
+    inputParameters: { type: "object" },
+  }));
+  const tools = createChatTools(
+    {
+      catalog: async () => [],
+      connected: async () => ["monday"],
+      discover: async () => definitions,
+      describe: async (slug) => definitions.find((d) => d.slug === slug)!,
+      execute: async (tool) => {
+        executed.push(tool.slug);
+        return {
+          successful: true,
+          data: tool.slug.includes("BOARDS")
+            ? { boards: [{ id: "1", name: "Work" }] }
+            : {
+                items: [
+                  {
+                    id: "2",
+                    name: "New task",
+                    created_at: "2026-11-01T12:00:00Z",
+                  },
+                ],
+              },
+        };
+      },
+    },
+    () => {},
+  );
+  const call = (name: string, args: Record<string, unknown>) => [
+    {
+      candidates: [
+        {
+          content: { parts: [{ functionCall: { name, args } }] },
+          finishReason: "STOP",
+        },
+      ],
+    },
+  ];
+  const text = (value: string) => [
+    {
+      candidates: [
+        { content: { parts: [{ text: value }] }, finishReason: "STOP" },
+      ],
+    },
+  ];
+  const seen: unknown[] = [];
+  const events: { type: string; text?: string }[] = [];
+  const result = await generateToolChat({
+    client: modelStub(
+      [
+        call("discover_app_tools", {
+          toolkit: "monday",
+          query: "boards items updates comments",
+        }),
+        call("get_app_tool_schema", { tool: "MONDAY_LIST_BOARDS" }),
+        call("execute_app_tool", {
+          tool: "MONDAY_LIST_BOARDS",
+          argumentsJson: "{}",
+        }),
+        text("You have one active board."),
+        call("get_app_tool_schema", { tool: "MONDAY_GET_BOARD_ITEMS" }),
+        call("execute_app_tool", {
+          tool: "MONDAY_GET_BOARD_ITEMS",
+          argumentsJson: JSON.stringify({ board_id: "1" }),
+        }),
+        call("get_app_tool_schema", { tool: "MONDAY_GET_UPDATES" }),
+        call("execute_app_tool", {
+          tool: "MONDAY_GET_UPDATES",
+          argumentsJson: JSON.stringify({ board_id: "1" }),
+        }),
+        text(
+          "Recently created: New task (November 1). No prior comparison is available.",
+        ),
+      ],
+      seen,
+    ),
+    model: "gemini-test",
+    contents: [
+      {
+        role: "user",
+        parts: [{ text: "Check my Monday account. Is there anything new?" }],
+      },
+    ],
+    systemInstruction: "Use tools.",
+    tools,
+    emit: (e) => events.push(e),
+    signal: AbortSignal.timeout(5000),
+  });
+  assert.deepEqual(
+    executed,
+    definitions.map((d) => d.slug),
+  );
+  assert.ok(!result.answer.includes("one active board"));
+  assert.ok(result.answer.includes("No prior comparison"));
+  assert.ok(
+    events.some((e) => e.type === "activity" && e.text?.includes("beyond")),
+  );
+  assert.equal(seen.length, 9);
+});

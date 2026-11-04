@@ -1,5 +1,9 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { suggestTiming, recurringTimingIntent } from "@/lib/jobs/timing";
+import { CampaignReview } from "./campaign-review";
+import { campaignFromObservations } from "@/lib/sheet-evidence";
+import { leadCampaignObjective } from "@/lib/lead-preview";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Sparkles,
   Play,
@@ -17,11 +21,31 @@ import {
 } from "./job-authorization";
 import "./jobs.css";
 type Snapshot = {
+  worker?: { available: boolean };
   jobs: Job[];
   events: JobEvent[];
   steps: (JobStep & { job_id: string })[];
+  agents?: Agent[];
 };
 const words = (value: string) => value.replaceAll("_", " ");
+const statusLabels: Record<string, string> = {
+  blocked: "Needs attention",
+  partially_completed: "Partially completed",
+  waiting_reconnection: "Reconnect to continue",
+  unsupported: "Unsupported",
+  waiting_approval: "Ready for review",
+  running: "Preparing",
+  queued: "Queued",
+  paused: "Paused",
+  completed: "Completed",
+  cancelled: "Cancelled",
+  uncertain: "Needs verification",
+  watching: "Waiting for an event",
+};
+const statusFor = (job: Job) =>
+  ["blocked", "completed", "uncertain"].includes(job.status)
+    ? job.state?.outcome || job.status
+    : job.status;
 export function Jobs({ agents, owner }: { agents: Agent[]; owner: boolean }) {
   const [objective, setObjective] = useState("");
   const [employeeId, setEmployee] = useState(
@@ -29,12 +53,15 @@ export function Jobs({ agents, owner }: { agents: Agent[]; owner: boolean }) {
   );
   const [mode, setMode] = useState<"review" | "autopilot">("review");
   const [timing, setTiming] = useState("once");
+  const [timingConfirmed, setTimingConfirmed] = useState(false);
+  const suggestedTiming = suggestTiming(objective);
   const [snapshot, setSnapshot] = useState<Snapshot>({
     jobs: [],
     events: [],
     steps: [],
   });
   const [selected, setSelected] = useState("");
+  const [composeOpen, setComposeOpen] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [capabilities, setCapabilities] = useState<JobCapability[]>([]);
@@ -42,6 +69,7 @@ export function Jobs({ agents, owner }: { agents: Agent[]; owner: boolean }) {
   const [scopeTools, setScopeTools] = useState<string[]>([]);
   const [destinations, setDestinations] = useState("");
   const [hour, setHour] = useState(9);
+  const [minute, setMinute] = useState(0);
   const [weekday, setWeekday] = useState(1);
   const [limits] = useState({
     steps: 20,
@@ -51,6 +79,7 @@ export function Jobs({ agents, owner }: { agents: Agent[]; owner: boolean }) {
     runtimeMs: 900000,
   });
   const [editing, setEditing] = useState(false);
+  const [inspectOpen, setInspectOpen] = useState(false);
   const [edited, setEdited] = useState<Record<string, unknown>>({});
   const startKey = useRef("");
   const destinationSuggestion = useRef("");
@@ -90,6 +119,7 @@ export function Jobs({ agents, owner }: { agents: Agent[]; owner: boolean }) {
     scopeTools,
     destinations,
     hour,
+    minute,
     weekday,
     limits,
   ]);
@@ -133,11 +163,76 @@ export function Jobs({ agents, owner }: { agents: Agent[]; owner: boolean }) {
     };
   }, [mode, objective, employeeId, request]);
   const run = snapshot.jobs.find((j) => j.id === selected) || snapshot.jobs[0];
+  const campaignPreview = useMemo(
+    () =>
+      run && leadCampaignObjective(run.objective)
+        ? campaignFromObservations(
+            snapshot.steps.filter((s) => s.job_id === run.id),
+          )
+        : undefined,
+    [run?.id, run?.objective, snapshot.steps],
+  );
   const feed = snapshot.events
     .filter((e) => e.job_id === run?.id)
     .sort((a, b) => a.id - b.id);
   const pending =
     run?.status === "waiting_approval" ? run.state.pending : undefined;
+  const campaignConfirmation =
+    pending?.tool === "AGENTOS_REVIEW_CAMPAIGN_PREVIEW";
+  useEffect(() => {
+    setEditing(false);
+    setEdited({});
+    setInspectOpen(false);
+  }, [run?.id, run?.state.pendingHash]);
+  const reviewConfirmed =
+    !!campaignPreview?.complete &&
+    /^Campaign preview confirmed\./i.test(run?.error || "") &&
+    run?.state.pending?.tool === "AGENTOS_REVIEW_CAMPAIGN_PREVIEW" &&
+    !!run.state.pendingHash &&
+    run.state.approvedHash === run.state.pendingHash;
+  const activeEmployee = (snapshot.agents || agents).find(
+    (a) => a.id === run?.employee_id,
+  );
+  const budgetBlocked =
+    !!campaignPreview &&
+    run?.status === "blocked" &&
+    /tool.?calls?|tool budget/i.test(run.error || "") &&
+    !!activeEmployee &&
+    run.tool_calls >= activeEmployee.toolLimit;
+  async function continueCampaignReading() {
+    if (
+      !run ||
+      !activeEmployee ||
+      !budgetBlocked ||
+      activeEmployee.toolLimit >= 10
+    )
+      return;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(
+        `/api/agents/${encodeURIComponent(run.employee_id)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ toolLimit: 10 }),
+        },
+      );
+      const result = await response.json();
+      if (!response.ok)
+        throw new Error(result.error || "Could not save the employee limit.");
+      await request({ action: "retry", id: run.id });
+      await refresh();
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "Could not continue preparation.",
+      );
+      await refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function act(body: unknown) {
     setBusy(true);
     setError("");
@@ -152,6 +247,13 @@ export function Jobs({ agents, owner }: { agents: Agent[]; owner: boolean }) {
     }
   }
   async function start() {
+    if (
+      (suggestedTiming || recurringTimingIntent(objective)) &&
+      !timingConfirmed
+    ) {
+      setError("Confirm the suggested timing below, or choose Run once.");
+      return;
+    }
     if (!startKey.current) startKey.current = crypto.randomUUID();
     const scopes = capabilities.flatMap((c) => {
       const tools = c.tools
@@ -183,6 +285,7 @@ export function Jobs({ agents, owner }: { agents: Agent[]; owner: boolean }) {
         timing,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         hour,
+        minute,
         weekday,
         limits,
         key: startKey.current,
@@ -190,6 +293,7 @@ export function Jobs({ agents, owner }: { agents: Agent[]; owner: boolean }) {
     });
     if (data?.job) {
       setSelected(data.job.id);
+      setComposeOpen(false);
       startKey.current = "";
     }
   }
@@ -207,167 +311,255 @@ export function Jobs({ agents, owner }: { agents: Agent[]; owner: boolean }) {
           <Sparkles />
         </span>
         <div>
-          <h1>Give your employee a job</h1>
-          <p>Describe the outcome. Your employee figures out the work.</p>
+          <h1>{run ? "Your jobs" : "Give your employee a job"}</h1>
+          <p>
+            {run
+              ? "Review prepared work and manage what happens next."
+              : "Describe the outcome. Your employee figures out the work."}
+          </p>
         </div>
+        {run && (
+          <button
+            className="jobs-new-button"
+            aria-expanded={composeOpen}
+            onClick={() => setComposeOpen((open) => !open)}
+          >
+            {composeOpen ? "Close composer" : "New job"}
+          </button>
+        )}
       </header>
+      {snapshot.worker?.available === false &&
+        snapshot.jobs.some(
+          (j) =>
+            ["queued", "running", "watching"].includes(j.status) ||
+            (!!j.next_at && j.status !== "cancelled"),
+        ) && (
+          <p role="status" className="jobs-error">
+            Background execution is unavailable. Ask your workspace
+            administrator to restore it; your jobs are saved.
+          </p>
+        )}
       {error && (
         <p role="alert" className="jobs-error">
           {error}
         </p>
       )}
-      <section
-        className="jobs-panel jobs-composer"
-        aria-label="Start an AI job"
-      >
-        <label htmlFor="job-objective">What should get done?</label>
-        <textarea
-          id="job-objective"
-          rows={5}
-          value={objective}
-          onChange={(e) => setObjective(e.target.value)}
-          placeholder="Check emails from infusion201@gmail.com, identify grades, and reply differently depending on whether the grade is above or below 80%."
-        />
-        <div className="jobs-controls">
-          <label>
-            AI employee
-            <select
-              value={employeeId}
-              onChange={(e) => setEmployee(e.target.value)}
-            >
-              {agents
-                .filter((a) => a.status === "active")
-                .map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-            </select>
-          </label>
-          <fieldset className="jobs-modes">
-            <legend>How should they work?</legend>
-            <button
-              type="button"
-              className={mode === "review" ? "selected" : ""}
-              aria-pressed={mode === "review"}
-              onClick={() => setMode("review")}
-            >
-              <ShieldCheck size={17} /> Review
-            </button>
-            <button
-              type="button"
-              className={mode === "autopilot" ? "selected" : ""}
-              aria-pressed={mode === "autopilot"}
-              onClick={() => setMode("autopilot")}
-            >
-              <Zap size={17} /> Autopilot (YOLO)
-            </button>
-          </fieldset>
-          <label>
-            When
-            <select value={timing} onChange={(e) => setTiming(e.target.value)}>
-              <option value="once">Once · start now</option>
-              <option value="daily">Daily</option>
-              <option value="weekly">Weekly</option>
-              <option value="event">When something happens</option>
-            </select>
-          </label>
-        </div>
-        <p className="jobs-muted">
-          {mode === "review"
-            ? "Your employee researches and prepares actions independently. You review every external change before it happens."
-            : "Your employee can execute only the routine actions you explicitly authorize below. Other writes and high-risk actions still pause for review."}
-        </p>
-        {(timing === "daily" || timing === "weekly") && (
+      {(!run || composeOpen) && (
+        <section
+          className="jobs-panel jobs-composer"
+          aria-label="Start an AI job"
+        >
+          <label htmlFor="job-objective">What should get done?</label>
+          <textarea
+            id="job-objective"
+            rows={5}
+            value={objective}
+            onChange={(e) => {
+              setObjective(e.target.value);
+              setTimingConfirmed(false);
+            }}
+            placeholder="Every morning, check customer inquiries and prepare replies for review."
+          />
           <div className="jobs-controls">
             <label>
-              Hour (your timezone)
-              <input
-                type="number"
-                min={0}
-                max={23}
-                value={hour}
-                onChange={(e) => setHour(Number(e.target.value))}
-              />
-            </label>
-            {timing === "weekly" && (
-              <label>
-                Day
-                <select
-                  value={weekday}
-                  onChange={(e) => setWeekday(Number(e.target.value))}
-                >
-                  {[
-                    "Sunday",
-                    "Monday",
-                    "Tuesday",
-                    "Wednesday",
-                    "Thursday",
-                    "Friday",
-                    "Saturday",
-                  ].map((day, i) => (
-                    <option key={day} value={i}>
-                      {day}
+              AI employee
+              <select
+                value={employeeId}
+                onChange={(e) => setEmployee(e.target.value)}
+              >
+                {agents
+                  .filter((a) => a.status === "active")
+                  .map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
                     </option>
                   ))}
-                </select>
-              </label>
-            )}
+              </select>
+            </label>
+            <fieldset className="jobs-modes">
+              <legend>How should they work?</legend>
+              <button
+                type="button"
+                className={mode === "review" ? "selected" : ""}
+                aria-pressed={mode === "review"}
+                onClick={() => setMode("review")}
+              >
+                <ShieldCheck size={17} /> Review
+              </button>
+              <button
+                type="button"
+                className={mode === "autopilot" ? "selected" : ""}
+                aria-pressed={mode === "autopilot"}
+                onClick={() => setMode("autopilot")}
+              >
+                <Zap size={17} /> Autopilot
+              </button>
+            </fieldset>
+            <label>
+              When
+              <select
+                value={timing}
+                onChange={(e) => {
+                  setTiming(e.target.value);
+                  setTimingConfirmed(true);
+                }}
+              >
+                <option value="once">Once · start now</option>
+                <option value="daily">Daily</option>
+                <option value="weekly">Weekly</option>
+                <option value="event">When something happens</option>
+              </select>
+            </label>
           </div>
-        )}
-        {timing === "event" && (
-          <div className="job-event-automatic">
-            <Sparkles size={18} />
-            <div>
-              <strong>
-                {agents.find((a) => a.id === employeeId)?.name ||
-                  "Your employee"}{" "}
-                will choose how to listen
-              </strong>
-              <p>
-                The right connected app and supported event are selected from
-                your request. No trigger setup needed.
+          {!suggestedTiming &&
+            recurringTimingIntent(objective) &&
+            !timingConfirmed && (
+              <p role="status">
+                Should this run daily, weekly, or once? Choose when above.
+                <button
+                  type="button"
+                  className="button"
+                  onClick={() => {
+                    setTiming("once");
+                    setTimingConfirmed(true);
+                    setError("");
+                  }}
+                >
+                  Run once
+                </button>
               </p>
-            </div>
-          </div>
-        )}
-        {mode === "autopilot" && (
-          <JobAuthorization
-            employee={
-              agents.find((a) => a.id === employeeId)?.name || "Your employee"
-            }
-            capabilities={capabilities}
-            loading={scopeLoading}
-            selected={scopeTools}
-            onSelected={setScopeTools}
-            destinations={destinations}
-            onDestinations={setDestinations}
-          />
-        )}
-        <div className="jobs-start">
-          <button
-            className="jobs-primary"
-            onClick={() => void start()}
-            disabled={
-              busy ||
-              !employeeId ||
-              objective.trim().length < 10 ||
-              (mode === "autopilot" &&
-                (!scopeTools.length || !destinations.trim() || scopeLoading))
-            }
-          >
-            {busy ? (
-              <LoaderCircle className="spin" size={18} />
-            ) : (
-              <Play size={18} />
             )}
-            {mode === "autopilot" ? "Authorize & Start" : "Start"}
-          </button>
-          <span className="jobs-muted">
-            Bounded execution · saved progress · verified results
-          </span>
-        </div>
-      </section>
+          {suggestedTiming && !timingConfirmed && (
+            <div className="jobs-panel" role="status">
+              <p>{suggestedTiming.description}. Is that the timing you want?</p>
+              <button
+                type="button"
+                className="button primary"
+                onClick={() => {
+                  setTiming(suggestedTiming.timing);
+                  if (suggestedTiming.hour !== undefined)
+                    setHour(suggestedTiming.hour);
+                  if (suggestedTiming.minute !== undefined)
+                    setMinute(suggestedTiming.minute);
+                  if (suggestedTiming.weekday !== undefined)
+                    setWeekday(suggestedTiming.weekday);
+                  setTimingConfirmed(true);
+                  setError("");
+                }}
+              >
+                Confirm timing
+              </button>
+              <button
+                type="button"
+                className="button"
+                onClick={() => {
+                  setTiming("once");
+                  setTimingConfirmed(true);
+                  setError("");
+                }}
+              >
+                Run once
+              </button>
+            </div>
+          )}
+          <p className="jobs-muted">
+            {mode === "review"
+              ? "Your employee researches and prepares actions independently. You review every external change before it happens."
+              : "Your employee can execute only the routine actions you explicitly authorize below. Other writes and high-risk actions still pause for review."}
+          </p>
+          {(timing === "daily" || timing === "weekly") && (
+            <div className="jobs-controls">
+              <label>
+                Time (your timezone)
+                <input
+                  type="time"
+                  value={`${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`}
+                  onChange={(e) => {
+                    const [h, m] = e.target.value.split(":").map(Number);
+                    setHour(h);
+                    setMinute(m);
+                  }}
+                />
+              </label>
+              {timing === "weekly" && (
+                <label>
+                  Day
+                  <select
+                    value={weekday}
+                    onChange={(e) => setWeekday(Number(e.target.value))}
+                  >
+                    {[
+                      "Sunday",
+                      "Monday",
+                      "Tuesday",
+                      "Wednesday",
+                      "Thursday",
+                      "Friday",
+                      "Saturday",
+                    ].map((day, i) => (
+                      <option key={day} value={i}>
+                        {day}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
+          )}
+          {timing === "event" && (
+            <div className="job-event-automatic">
+              <Sparkles size={18} />
+              <div>
+                <strong>
+                  {agents.find((a) => a.id === employeeId)?.name ||
+                    "Your employee"}{" "}
+                  will choose how to listen
+                </strong>
+                <p>
+                  The right connected app and supported event are selected from
+                  your request. No trigger setup needed.
+                </p>
+              </div>
+            </div>
+          )}
+          {mode === "autopilot" && (
+            <JobAuthorization
+              employee={
+                agents.find((a) => a.id === employeeId)?.name || "Your employee"
+              }
+              capabilities={capabilities}
+              loading={scopeLoading}
+              selected={scopeTools}
+              onSelected={setScopeTools}
+              destinations={destinations}
+              onDestinations={setDestinations}
+            />
+          )}
+          <div className="jobs-start">
+            <button
+              className="jobs-primary"
+              onClick={() => void start()}
+              disabled={
+                busy ||
+                !employeeId ||
+                objective.trim().length < 10 ||
+                (mode === "autopilot" &&
+                  (!scopeTools.length || !destinations.trim() || scopeLoading))
+              }
+            >
+              {busy ? (
+                <LoaderCircle className="spin" size={18} />
+              ) : (
+                <Play size={18} />
+              )}
+              {mode === "autopilot" ? "Authorize & Start" : "Start"}
+            </button>
+            <span className="jobs-muted">
+              Bounded execution · saved progress · verified results
+            </span>
+          </div>
+        </section>
+      )}
       <section className="jobs-workspace">
         <aside className="jobs-list">
           <h2>Your jobs</h2>
@@ -387,7 +579,7 @@ export function Jobs({ agents, owner }: { agents: Agent[]; owner: boolean }) {
             >
               <span>{job.objective}</span>
               <small>
-                {words(job.status)} ·{" "}
+                {statusLabels[statusFor(job)] || words(job.status)} ·{" "}
                 {job.mode === "review" ? "Review" : "Autopilot"}
               </small>
             </button>
@@ -401,9 +593,20 @@ export function Jobs({ agents, owner }: { agents: Agent[]; owner: boolean }) {
                   "Your employee"}
                 ’s activity
               </h2>
-              <span className="jobs-status">{words(run.status)}</span>
+              <span className="jobs-status">
+                {reviewConfirmed
+                  ? "Delivery checks pending"
+                  : statusLabels[statusFor(run)] || words(run.status)}
+              </span>
             </div>
-            <p>{run.objective}</p>
+            {campaignPreview ? (
+              <details className="jobs-objective">
+                <summary>Job objective</summary>
+                <p>{run.objective}</p>
+              </details>
+            ) : (
+              <p>{run.objective}</p>
+            )}
             {run.next_at && run.status !== "cancelled" && (
               <p className="jobs-muted">
                 Next scheduled run: {new Date(run.next_at).toLocaleString()}
@@ -427,14 +630,16 @@ export function Jobs({ agents, owner }: { agents: Agent[]; owner: boolean }) {
                   Resume
                 </button>
               )}
-              {run.status === "blocked" && (
-                <button
-                  disabled={busy}
-                  onClick={() => void act({ action: "retry", id: run.id })}
-                >
-                  Retry
-                </button>
-              )}
+              {run.status === "blocked" &&
+                !budgetBlocked &&
+                !reviewConfirmed && (
+                  <button
+                    disabled={busy}
+                    onClick={() => void act({ action: "retry", id: run.id })}
+                  >
+                    Retry
+                  </button>
+                )}
               {(!["completed", "cancelled", "uncertain"].includes(run.status) ||
                 (!!run.next_at && run.status !== "cancelled")) && (
                 <button
@@ -453,61 +658,113 @@ export function Jobs({ agents, owner }: { agents: Agent[]; owner: boolean }) {
                 </button>
               )}
             </div>
-            {run.error && <p className="jobs-error">{run.error}</p>}
+            {run.error && !budgetBlocked && !reviewConfirmed && (
+              <p className="jobs-error">{run.error}</p>
+            )}
             {run.definition?.limits.externalActions === 0 && (
               <p className="jobs-muted">
                 Read-only verification: external writes are disabled for this
                 job.
               </p>
             )}
-            <ol className="jobs-feed">
-              {feed.map((e) => (
-                <li key={e.id}>
-                  <span>{e.message}</span>
-                  <time>{new Date(e.created_at).toLocaleTimeString()}</time>
-                </li>
-              ))}
-            </ol>
-            {pending && (
+            {campaignPreview && (
+              <CampaignReview
+                key={`campaign:${run.id}`}
+                preview={campaignPreview}
+                employeeName={activeEmployee?.name || "Your employee"}
+                busy={busy}
+                budget={
+                  budgetBlocked && activeEmployee
+                    ? { limit: activeEmployee.toolLimit, used: run.tool_calls }
+                    : undefined
+                }
+                onContinue={
+                  budgetBlocked &&
+                  activeEmployee &&
+                  activeEmployee.toolLimit < 10
+                    ? () => void continueCampaignReading()
+                    : undefined
+                }
+                onConfirm={
+                  campaignConfirmation
+                    ? () =>
+                        void act({
+                          action: "approve",
+                          id: run.id,
+                          expectedHash: run.state.pendingHash,
+                        })
+                    : undefined
+                }
+                onReject={
+                  campaignConfirmation
+                    ? () =>
+                        void act({
+                          action: "reject",
+                          id: run.id,
+                          expectedHash: run.state.pendingHash,
+                        })
+                    : undefined
+                }
+                confirmed={reviewConfirmed}
+              />
+            )}
+            {pending && !campaignConfirmation && (
               <div className="jobs-review">
                 <h3>
-                  <ShieldCheck size={18} /> Review proposed change
+                  <ShieldCheck size={18} />{" "}
+                  {campaignConfirmation
+                    ? "Confirm complete campaign preview"
+                    : "Review proposed change"}
                 </h3>
-                <p>
-                  {words(pending.toolkit)} · Account {pending.accountId}
-                </p>
-                <p>
-                  <strong>Proposed action:</strong>{" "}
-                  {words(
-                    pending.tool.split("_").slice(1).join("_"),
-                  ).toLowerCase()}
-                </p>
-                {Object.entries(pending.args)
-                  .filter(
-                    ([key, value]) =>
-                      !["user_id", "include_signature", "is_html"].includes(
-                        key,
-                      ) && value !== undefined,
-                  )
-                  .map(([key, value]) => (
-                    <label key={key}>
-                      {words(key)}
-                      {editing && typeof value === "string" ? (
-                        <textarea
-                          value={String(edited[key] ?? value)}
-                          onChange={(e) =>
-                            setEdited((v) => ({ ...v, [key]: e.target.value }))
-                          }
-                        />
-                      ) : (
-                        <pre>
-                          {typeof value === "string"
-                            ? value
-                            : JSON.stringify(value, null, 2)}
-                        </pre>
-                      )}
-                    </label>
-                  ))}
+                {campaignConfirmation ? (
+                  <p>
+                    Review the full recipient list and exact message text above.
+                    Confirming this preview does not send emails or authorize
+                    delivery.
+                  </p>
+                ) : (
+                  <p>
+                    {words(pending.toolkit)} · Account {pending.accountId}
+                  </p>
+                )}
+                {!campaignConfirmation && (
+                  <p>
+                    <strong>Proposed action:</strong>{" "}
+                    {words(
+                      pending.tool.split("_").slice(1).join("_"),
+                    ).toLowerCase()}
+                  </p>
+                )}
+                {!campaignConfirmation &&
+                  Object.entries(pending.args)
+                    .filter(
+                      ([key, value]) =>
+                        !["user_id", "include_signature", "is_html"].includes(
+                          key,
+                        ) && value !== undefined,
+                    )
+                    .map(([key, value]) => (
+                      <label key={key}>
+                        {words(key)}
+                        {editing && typeof value === "string" ? (
+                          <textarea
+                            value={String(edited[key] ?? value)}
+                            onChange={(e) =>
+                              setEdited((v) => ({
+                                ...v,
+                                [key]: e.target.value,
+                              }))
+                            }
+                          />
+                        ) : (
+                          <pre>
+                            {typeof value === "string"
+                              ? value
+                              : JSON.stringify(value, null, 2)}
+                          </pre>
+                        )}
+                      </label>
+                    ))}
                 {pending.sources?.map((source) => (
                   <div className="jobs-source" key={source.resourceId}>
                     <strong>Source · {source.resourceId}</strong>
@@ -569,17 +826,21 @@ export function Jobs({ agents, owner }: { agents: Agent[]; owner: boolean }) {
                           })
                         }
                       >
-                        Approve
+                        {campaignConfirmation
+                          ? "Confirm preview only"
+                          : "Approve"}
                       </button>
-                      <button
-                        disabled={busy}
-                        onClick={() => {
-                          setEdited(pending.args);
-                          setEditing(true);
-                        }}
-                      >
-                        Edit
-                      </button>
+                      {!campaignConfirmation && (
+                        <button
+                          disabled={busy}
+                          onClick={() => {
+                            setEdited(pending.args);
+                            setEditing(true);
+                          }}
+                        >
+                          Edit
+                        </button>
+                      )}
                       <button
                         disabled={busy}
                         onClick={() =>
@@ -599,20 +860,51 @@ export function Jobs({ agents, owner }: { agents: Agent[]; owner: boolean }) {
                 </div>
               </div>
             )}
-            <details>
+            {campaignPreview ? (
+              <details className="jobs-review-history">
+                <summary>
+                  Activity history <span>{feed.length} events</span>
+                </summary>
+                <ol className="jobs-feed">
+                  {feed.map((e) => (
+                    <li key={e.id}>
+                      <span>{e.message}</span>
+                      <time>{new Date(e.created_at).toLocaleTimeString()}</time>
+                    </li>
+                  ))}
+                </ol>
+              </details>
+            ) : (
+              <>
+                <ol className="jobs-feed">
+                  {feed.map((e) => (
+                    <li key={e.id}>
+                      <span>{e.message}</span>
+                      <time>{new Date(e.created_at).toLocaleTimeString()}</time>
+                    </li>
+                  ))}
+                </ol>
+              </>
+            )}
+            <details
+              key={`inspect:${run.id}`}
+              onToggle={(e) => setInspectOpen(e.currentTarget.open)}
+            >
               <summary>Advanced execution details</summary>
               <p>Run {run.id}</p>
               <p>
                 Gemini requests: {run.model_calls} · Tool calls:{" "}
                 {run.tool_calls} · External actions: {run.external_actions}
               </p>
-              <pre>
-                {JSON.stringify(
-                  snapshot.steps.filter((s) => s.job_id === run.id),
-                  null,
-                  2,
-                )}
-              </pre>
+              {inspectOpen && (
+                <pre>
+                  {JSON.stringify(
+                    snapshot.steps.filter((s) => s.job_id === run.id),
+                    null,
+                    2,
+                  )}
+                </pre>
+              )}
             </details>
           </section>
         )}

@@ -28,20 +28,20 @@ const bundled = build({
             args.path === "@/lib/jobs/trigger-cleanup"
               ? "export const releaseCancelledSource=async()=>{};export const releaseCancelledJobSources=async()=>{};"
               : args.path === "@/lib/auth"
-              ? `import{AppError}from${JSON.stringify(path.resolve("src/lib/security.ts"))};export{AppError};export const rateLimit=()=>{};export async function requireViewer(owner){const role=globalThis.__jobRole;if(!role)throw new AppError('Sign in',401);if(owner&&role!=='owner')throw new AppError('Owner required',403);return{id:'owner',orgId:'org',role};}`
-              : args.path === "@/lib/supabase/server"
-                ? "export const createClient=async()=>({});"
-                : args.path === "@/lib/supabase/agents"
-                  ? `export const listAgents=async()=>[{id:'${employee}',status:'active'}];`
-                  : args.path === "@/lib/jobs/event-plan"
-                    ? 'export const planJobEvent=async()=>{throw new Error("No event metadata fixture");};'
-                    : args.path === "@/lib/jobs/connections"
-                      ? 'export const jobConnections=async()=>[{accountId:"account",toolkit:"gmail",name:"Gmail",mode:"ask"}];'
-                      : args.path === "@/lib/jobs/store"
-                        ? 'export const stateError=e=>new Error(e.message);export class JobStore{async snapshot(user){globalThis.__jobRead=user;return{jobs:[],steps:[],events:[]};}async create(user,input,definition,extra){globalThis.__jobStarts=(globalThis.__jobStarts||0)+1;return{id:"job",...input,definition,...extra};}async get(){return{id:"job"};}}'
-                        : args.path === "@/lib/workflows/services"
-                          ? 'export const workerDatabase=()=>({});export const workflowServices=()=>({});export const rejectSecrets=()=>{};export const discoverWorkflowTools=async()=>[{slug:"GMAIL_REPLY_TO_THREAD"}];export const generate=async()=>({});export const workflowStore=()=>({});'
-                          : 'export const getComposio=()=>({});export const composioUserId=()=>"user";',
+                ? `import{AppError}from${JSON.stringify(path.resolve("src/lib/security.ts"))};export{AppError};export const rateLimit=()=>{};export async function requireViewer(owner){const role=globalThis.__jobRole;if(!role)throw new AppError('Sign in',401);if(owner&&role!=='owner')throw new AppError('Owner required',403);return{id:'owner',orgId:'org',role};}`
+                : args.path === "@/lib/supabase/server"
+                  ? "export const createClient=async()=>({});"
+                  : args.path === "@/lib/supabase/agents"
+                    ? `export const listAgents=async()=>[{id:'${employee}',status:'active'}];`
+                    : args.path === "@/lib/jobs/event-plan"
+                      ? 'export const planJobEvent=async()=>{throw new Error("No event metadata fixture");};'
+                      : args.path === "@/lib/jobs/connections"
+                        ? 'export const jobConnections=async()=>[{accountId:"account",toolkit:"gmail",name:"Gmail",mode:"ask"}];'
+                        : args.path === "@/lib/jobs/store"
+                          ? 'export const stateError=e=>new Error(e.message);export class JobStore{async snapshot(user){globalThis.__jobRead=user;return{jobs:[],steps:[],events:[]};}async create(user,input,definition,extra){globalThis.__jobStarts=(globalThis.__jobStarts||0)+1;return{id:"job",...input,definition,...extra};}async get(){return{id:"job"};}}'
+                          : args.path === "@/lib/workflows/services"
+                            ? 'export const workerDatabase=()=>({});export const workflowServices=()=>({});export const rejectSecrets=()=>{};export const discoverAuthorizedTools=async()=>({tools:[{slug:"GMAIL_REPLY_TO_THREAD"}]});export const generate=async()=>({});export const workflowStore=()=>({health:()=>({available:true})});'
+                            : 'export const getComposio=()=>({});export const composioUserId=()=>"user";',
         }));
       },
     },

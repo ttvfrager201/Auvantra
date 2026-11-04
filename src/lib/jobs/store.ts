@@ -96,6 +96,9 @@ export class JobStore implements JobRepository {
     if (
       data.objective !== input.objective ||
       data.employee_id !== input.employeeId ||
+      (Object.hasOwn(extra, "schedule") &&
+        canonical(data.schedule || null) !==
+          canonical(extra.schedule || null)) ||
       canonical(data.definition) !==
         canonical(JSON.parse(JSON.stringify(definition)))
     )

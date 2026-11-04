@@ -13,7 +13,13 @@ export function trimGeminiRequest(
       current > 0 &&
       !(
         contents[current].role === "user" &&
-        contents[current].parts?.some((part) => part.text)
+        contents[current].parts?.some(
+          (part) =>
+            part.text &&
+            !/^(Server-verified tool preparation|Verification found resource metadata|The original question asks what is new)/.test(
+              part.text,
+            ),
+        )
       )
     )
       current--;

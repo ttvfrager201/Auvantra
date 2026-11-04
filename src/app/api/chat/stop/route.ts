@@ -1,3 +1,5 @@
+import { db } from "@/lib/db";
+import { ChatContinuationStore } from "@/lib/chat-continuation-store";
 import { requireViewer, AppError } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { persistentChatSchema } from "@/lib/chat-schema";
@@ -49,6 +51,12 @@ export async function POST(req: Request) {
       .maybeSingle();
     if (!conversation.data || conversation.data.agent_id !== input.agentId)
       throw new AppError("Conversation not found.", 404);
+    new ChatContinuationStore(db()).transition(
+      viewer,
+      input.conversationId,
+      input.requestId,
+      "cancelled",
+    );
     const finished = cancelChatTurn({
       orgId: viewer.orgId,
       userId: viewer.id,

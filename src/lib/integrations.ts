@@ -67,6 +67,7 @@ export async function connectedIntegrations(
     id: string;
     slug: string;
     status: string;
+    authConfigId?: string;
     label?: string;
   }[] = [];
   let cursor: string | undefined;
@@ -87,6 +88,7 @@ export async function connectedIntegrations(
         id: account.id,
         slug: account.toolkit.slug,
         status: account.status,
+        authConfigId: account.authConfig.id,
         ...(account.alias?.trim()
           ? { label: account.alias.trim().slice(0, 200) }
           : {}),

@@ -133,3 +133,24 @@ test("Gmail additional recipients cannot bypass the workflow recipient scope", (
     true,
   );
 });
+
+test("schema fingerprints bind approval without creating a new external effect identity", async () => {
+  const { hash, dispatchHash } = await import("../src/lib/workflows/store");
+  const action = {
+    toolkit: "github",
+    tool: "GITHUB_CREATE_ISSUE",
+    version: "v1",
+    accountId: "account",
+    args: { title: "Reviewed" },
+    write: true,
+    approval: true,
+  };
+  assert.equal(
+    dispatchHash(action),
+    dispatchHash({ ...action, schemaFingerprint: "new-schema" }),
+  );
+  assert.notEqual(
+    hash(action),
+    hash({ ...action, schemaFingerprint: "new-schema" }),
+  );
+});

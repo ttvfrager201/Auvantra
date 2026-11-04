@@ -1,9 +1,11 @@
+import { tickChatContinuation } from "../src/lib/chat-continuation-worker";
 import { autonomousServices } from "../src/lib/jobs/services";
 import { JobStore } from "../src/lib/jobs/store";
 import { tickJob } from "../src/lib/jobs/engine";
 import { scheduleJobs } from "../src/lib/jobs/scheduler";
 import { randomUUID, createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
+import { QueueHealth } from "../src/lib/queue-health";
 import { setTimeout as delay } from "node:timers/promises";
 import { tick } from "../src/lib/workflows/engine";
 import {
@@ -30,49 +32,100 @@ async function main() {
   process.on("SIGINT", () => {
     stopped = true;
   });
-  const fingerprint = createHash("sha256");
-  for (const file of [
-    "src/lib/workflows/engine.ts",
-    "src/lib/workflows/services.ts",
-    "src/lib/workflows/evidence.ts",
-    "src/lib/workflows/tool-contract.ts",
-    "src/lib/workflows/mail-policy.ts",
-    "src/lib/workflows/receipts.ts",
-    "src/lib/workflows/store.ts",
-    "src/lib/jobs/engine.ts",
-    "src/lib/jobs/gmail-source.ts",
-    "src/lib/jobs/store.ts",
-    "src/lib/jobs/services.ts",
-    "src/lib/jobs/context.ts",
-    "src/lib/jobs/definition.ts",
-    "src/lib/jobs/scheduler.ts",
-  ])
-    fingerprint.update(readFileSync(file));
+  const sourceFiles = (directory: string): string[] =>
+    readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+      const file = `${directory}/${entry.name}`;
+      return entry.isDirectory()
+        ? sourceFiles(file)
+        : /\.tsx?$/.test(file)
+          ? [file]
+          : [];
+    });
+  const runtimeFiles = [
+    ...sourceFiles("src/lib"),
+    "scripts/workflow-worker.ts",
+  ].sort();
+  const health = new QueueHealth(store.database);
+  const heartbeat = setInterval(() => {
+    try {
+      store.heartbeat(workerId);
+    } catch {
+      console.error(
+        "Worker heartbeat could not be persisted; check shared storage.",
+      );
+    }
+  }, 10000);
+  heartbeat.unref();
+  const runtimeFingerprint = () => {
+    const fingerprint = createHash("sha256");
+    for (const file of runtimeFiles) fingerprint.update(readFileSync(file));
+    return fingerprint.digest("hex").slice(0, 16);
+  };
+  const loadedRuntime = runtimeFingerprint();
   console.info(
-    `AgentOS workflow worker started. Runtime ${fingerprint.digest("hex").slice(0, 16)}. Polling durable queue.`,
+    `AgentOS workflow worker started. Runtime ${loadedRuntime}. Polling durable queue.`,
   );
   while (!stopped) {
-    store.heartbeat(workerId);
-    try {
-      const legacyWork = await tick(store, services);
-      let jobWork = false;
-      try {
-        await scheduleJobs(database);
-        jobWork = await tickJob(jobs, jobServices);
-      } catch (error) {
-        if (Date.now() - lastJobsWarning > 60000) {
-          console.error(
-            error instanceof Error ? error.message : "Job storage unavailable.",
-          );
-          lastJobsWarning = Date.now();
-        }
+    // Reload only between durable operations: never interrupt an in-flight external action.
+    if (runtimeFingerprint() !== loadedRuntime) {
+      store.database
+        .prepare("DELETE FROM wf_worker_health WHERE id=?")
+        .run(workerId);
+      console.info(
+        "Worker source changed. Reloading safely between operations.",
+      );
+      if (process.execve) {
+        const env = Object.fromEntries(
+          Object.entries(process.env).filter(
+            (entry): entry is [string, string] => typeof entry[1] === "string",
+          ),
+        );
+        process.execve(
+          process.execPath,
+          [process.execPath, ...process.execArgv, ...process.argv.slice(1)],
+          env as NodeJS.ProcessEnv,
+        );
       }
-      if (!legacyWork && !jobWork) await delay(2000);
-    } catch {
-      console.error("Workflow queue unavailable; retrying in 5 seconds.");
-      await delay(5000);
+      process.exitCode = 75;
+      return;
     }
+    store.heartbeat(workerId);
+    // Each queue gets its own bounded slice. A slow or broken continuation must
+    // not prevent schedules, jobs or legacy workflows from being consumed.
+    const queues = [
+      ["chat", () => tickChatContinuation(database)],
+      ["legacy", () => tick(store, services)],
+      [
+        "jobs",
+        async () => {
+          await scheduleJobs(database);
+          return tickJob(jobs, jobServices);
+        },
+      ],
+    ] as const;
+    const results = await Promise.allSettled(
+      queues.map(async ([name, consume]) => {
+        health.started(name);
+        try {
+          const worked = await consume();
+          health.finished(name);
+          return worked;
+        } catch (error) {
+          health.failed(name);
+          if (Date.now() - lastJobsWarning > 60000) {
+            console.error(
+              `The ${name} queue is unavailable; durable state is retained.`,
+            );
+            lastJobsWarning = Date.now();
+          }
+          return false;
+        }
+      }),
+    );
+    if (!results.some((r) => r.status === "fulfilled" && r.value))
+      await delay(2000);
   }
+  clearInterval(heartbeat);
   store.database
     .prepare("DELETE FROM wf_worker_health WHERE id=?")
     .run(workerId);

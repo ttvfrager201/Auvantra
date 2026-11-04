@@ -143,3 +143,34 @@ test("Stop is scoped to the exact customer and request and prevents a late reque
   other.release();
   customer.release();
 });
+
+test("HTTP safety deadline hands a saved checkpoint to continuation instead of reporting a retry error", async () => {
+  const deadline = new AbortController();
+  let recovered = false;
+  const response = createChatResponse({
+    requestSignal: new AbortController().signal,
+    deadline: deadline.signal,
+    run: async () => {
+      deadline.abort(
+        new DOMException("50-second safety boundary", "TimeoutError"),
+      );
+      await new Promise(() => {});
+    },
+    handoff: (emit) => {
+      emit({ type: "continuation", requestId: "saved-request" });
+      emit({ type: "done" });
+      return true;
+    },
+    recover: async () => {
+      recovered = true;
+    },
+  });
+  const events: unknown[] = [];
+  await consumeChatStream(response.body!, AbortSignal.timeout(1000), (e) =>
+    events.push(e),
+  );
+  assert.ok(
+    events.some((e) => (e as { type: string }).type === "continuation"),
+  );
+  assert.equal(recovered, false);
+});

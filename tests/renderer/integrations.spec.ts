@@ -10,6 +10,7 @@ const script = buildSync({
   },
   bundle: true,
   write: false,
+  loader: { ".css": "empty" },
   platform: "browser",
   format: "iife",
   define: { "process.env.NODE_ENV": '"production"', "process.env": "{}" },

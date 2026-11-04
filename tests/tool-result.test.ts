@@ -156,7 +156,6 @@ test("structured receipts survive history and render interactive verified links"
   assert.ok(html.includes('href="https://example.com/file"'));
   for (const diagnostic of [
     receipt.tool,
-    receipt.at,
     receipt.logId!,
     receipt.preview,
     "Receipt:",
@@ -433,4 +432,37 @@ test("payload size reduction never shortens a verified URL", () => {
   assert.ok(files.length > 0);
   assert.equal(files[0].webViewLink, url);
   assert.ok(JSON.stringify(payload.data).length <= 18000);
+});
+
+test("Monday boards retain verified clickable titles and hide internal fields", () => {
+  const result = normalizeToolResult({
+    boards: [
+      {
+        id: "internal-board-123",
+        name: "Marketing",
+        hierarchy_type: "classic",
+        url: "https://example.monday.com/boards/123",
+        updated_at: "2026-11-01T12:00:00Z",
+      },
+      { id: "456", name: "Sales" },
+    ],
+  });
+  const html = renderToStaticMarkup(
+    createElement(UniversalToolResult, {
+      receipt: {
+        tool: "MONDAY_LIST_BOARDS",
+        name: "List boards",
+        toolkit: "monday",
+        successful: true,
+        at: "2026-11-02T00:00:00Z",
+        preview: "",
+        result,
+      },
+    }),
+  );
+  assert.ok(html.includes('href="https://example.monday.com/boards/123"'));
+  assert.ok(html.includes("Marketing"));
+  assert.ok(!html.includes("internal-board-123"));
+  assert.ok(!html.includes("classic"));
+  assert.ok(html.includes("Technical details"));
 });

@@ -1,3 +1,6 @@
+import { leadCampaignObjective } from "../lead-preview";
+import { needsSheetValues } from "../retrieval-capabilities";
+import { verifiedSheetPages } from "../sheet-evidence";
 import type { Definition } from "./schema";
 
 import { verifiedReads, type SavedObservation } from "./receipts";
@@ -66,6 +69,12 @@ export function gmailContentEvidence(observations: Observation[]) {
 }
 
 export function needsEmailContents(definition: Definition) {
+  const objective = definition.originalObjective || definition.purpose;
+  if (
+    leadCampaignObjective(objective) &&
+    !/incoming|received|reply to|emails? from/i.test(objective)
+  )
+    return false;
   return (
     definition.steps.some((s) => s.toolkit === "gmail") &&
     /grade|percentage|analy[sz]|summari[sz]|respond|reply|question|urgent|content/i.test(
@@ -89,6 +98,11 @@ export function completionEvidenceError(
     )
   )
     return "No app has confirmed a retrieval or action yet. Alex must access the connected app before reporting completion.";
+  if (
+    needsSheetValues(definition.originalObjective || definition.purpose) &&
+    !verifiedSheetPages(observations).length
+  )
+    return "Spreadsheet metadata and downloads do not prove cell contents. Use a successful bounded cell-values read before reporting completion.";
   if (
     needsEmailContents(definition) &&
     gmailContentEvidence(observations).missing.length

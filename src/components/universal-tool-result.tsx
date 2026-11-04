@@ -342,7 +342,8 @@ export function UniversalToolResult({
     );
   const visible = expanded ? items : items.slice(0, 5);
   const tabular =
-    visible.length > 1 && visible.every((i) => i.kind === "record");
+    visible.length > 1 &&
+    visible.every((i) => i.kind === "record" && i.title === "Result" && !i.url);
   return (
     <section
       className="universal-result"
@@ -416,6 +417,19 @@ export function UniversalToolResult({
           {expanded ? "Show less" : `Show all ${items.length} results`}
         </button>
       )}
+      <details>
+        <summary>Technical details</summary>
+        <dl>
+          <div>
+            <dt>App</dt>
+            <dd>{receipt.toolkit}</dd>
+          </div>
+          <div>
+            <dt>Checked at</dt>
+            <dd>{receipt.at}</dd>
+          </div>
+        </dl>
+      </details>
       {result.success && result.data.notice && (
         <p className="result-notice">{result.data.notice}</p>
       )}

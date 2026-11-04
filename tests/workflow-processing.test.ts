@@ -145,3 +145,33 @@ test("definitions reject forward mappings and semantic steps without a schema", 
     false,
   );
 });
+
+test("large structured pages group, deduplicate and count deterministically while preserving records", () => {
+  const base = { path: "id", operator: "eq" as const };
+  const input = [
+    { id: "a", team: "one" },
+    { team: "one", id: "a" },
+    { id: "b", team: "two" },
+  ];
+  assert.deepEqual(processData({ ...base, operation: "deduplicate", input }), [
+    input[0],
+    input[2],
+  ]);
+  assert.deepEqual(
+    processData({ ...base, path: "team", operation: "group", input }),
+    [
+      { key: "one", records: [input[0], input[1]] },
+      { key: "two", records: [input[2]] },
+    ],
+  );
+  assert.equal(processData({ ...base, operation: "count", input }), 3);
+  assert.throws(
+    () => processData({ ...base, operation: "deduplicate", input: [{}] }),
+    /Missing/,
+  );
+  assert.throws(
+    () =>
+      processData({ ...base, operation: "count", input: Array(10001).fill(1) }),
+    /bounded page/,
+  );
+});

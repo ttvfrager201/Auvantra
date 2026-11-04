@@ -66,6 +66,15 @@ export const fieldLabel = (s: string) =>
 export function isTechnicalResultField(label: string): boolean {
   const key = label.toLowerCase().replace(/[^a-z0-9]/g, "");
   return [
+    "id",
+    "boardid",
+    "workspaceid",
+    "itemid",
+    "accountid",
+    "hierarchytype",
+    "boardkind",
+    "schema",
+    "inputparameters",
     "kind",
     "incompletesearch",
     "resultsizeestimate",
@@ -231,7 +240,6 @@ export function normalizeToolResult(
       "filename",
       "displayName",
       "login",
-      "id",
     ]);
     for (const [key, v] of entries) {
       if (typeof v === "string" && /^\s*[\[{]/.test(v)) {
@@ -348,7 +356,7 @@ export function normalizeToolResult(
   visit(data, "Result", 0);
   return normalizedResultSchema.parse({
     version: 1,
-    items,
+    items: items.slice(0, 25),
     ...(shortened ||
     omitted ||
     items.length >= 25 ||

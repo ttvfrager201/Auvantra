@@ -15,12 +15,14 @@ export function createChatResponse({
   run,
   recover,
   onClose,
+  handoff,
 }: {
   requestSignal: AbortSignal;
   deadline: AbortSignal;
   run: (signal: AbortSignal, emit: (event: Event) => void) => Promise<void>;
   recover: (interrupted: InterruptedChat) => Promise<void>;
   onClose?: () => void;
+  handoff?: (emit: (event: Event) => void) => boolean;
 }) {
   const cancellation = new AbortController();
   const signal = AbortSignal.any([
@@ -59,6 +61,7 @@ export function createChatResponse({
       } catch (error) {
         if (!completed) {
           const stopped = cancellation.signal.aborted || requestSignal.aborted;
+          if (!stopped && deadline.aborted && handoff?.(emit)) return;
           if (!stopped)
             emit({ type: "error", error: geminiError(error).message });
           // Error delivery must not wait for database cleanup. Cleanup has its own deadline.

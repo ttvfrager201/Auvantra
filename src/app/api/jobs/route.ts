@@ -1,4 +1,7 @@
-import { releaseCancelledSource, releaseCancelledJobSources } from "@/lib/jobs/trigger-cleanup";
+import {
+  releaseCancelledSource,
+  releaseCancelledJobSources,
+} from "@/lib/jobs/trigger-cleanup";
 import { planJobEvent } from "@/lib/jobs/event-plan";
 import { z } from "zod";
 import { requireViewer, AppError, rateLimit } from "@/lib/auth";
@@ -14,7 +17,7 @@ import { jobConnections } from "@/lib/jobs/connections";
 import {
   workerDatabase,
   workflowServices,
-  discoverWorkflowTools,
+  discoverAuthorizedTools,
   rejectSecrets,
   workflowStore,
 } from "@/lib/workflows/services";
@@ -55,7 +58,7 @@ export async function GET() {
       listAgents(client, user.orgId),
     ]);
     return Response.json(
-      { ...snapshot, accounts, agents },
+      { ...snapshot, accounts, agents, worker: workflowStore().health() },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {
@@ -138,12 +141,15 @@ export async function POST(request: Request) {
         accounts.map(async (account) => ({
           ...account,
           tools: (
-            await discoverWorkflowTools(
+            await discoverAuthorizedTools(
+              user,
               account.toolkit,
+              body.employeeId,
               body.objective,
               AbortSignal.timeout(15000),
+              account.accountId,
             )
-          )
+          ).tools
             .filter((t) => routineAction(t.slug))
             .map((t) => ({
               slug: t.slug,
@@ -190,10 +196,13 @@ export async function POST(request: Request) {
             "Autopilot scope exceeds the permitted employee, accounts or routine actions.",
             403,
           );
-        const available = await discoverWorkflowTools(
+        const { tools: available } = await discoverAuthorizedTools(
+          user,
           scope.toolkit,
+          input.employeeId,
           input.objective,
           AbortSignal.timeout(15000),
+          scope.accountId,
         );
         if (scope.tools.some((t) => !available.some((a) => a.slug === t)))
           throw new AppError(
@@ -217,6 +226,7 @@ export async function POST(request: Request) {
               kind: input.timing,
               timezone: input.timezone,
               hour: input.hour,
+              minute: input.minute,
               weekday: input.weekday,
             })
           : null;
@@ -228,15 +238,31 @@ export async function POST(request: Request) {
         status: input.timing === "event" ? "paused" : "queued",
         model_calls: eventPlan?.modelCalls || 0,
       });
-      if (eventPlan && !job.event_instance && job.status === "blocked" && /event source is already reserved/.test(job.error || "")) {
-        const reset = await client.from("ai_jobs").update({ status: "paused", error: null })
-          .eq("id", job.id).eq("organization_id", user.orgId).eq("user_id", user.id)
-          .eq("status", "blocked").is("event_instance", null).select("*").maybeSingle();
+      if (
+        eventPlan &&
+        !job.event_instance &&
+        job.status === "blocked" &&
+        /event source is already reserved/.test(job.error || "")
+      ) {
+        const reset = await client
+          .from("ai_jobs")
+          .update({ status: "paused", error: null })
+          .eq("id", job.id)
+          .eq("organization_id", user.orgId)
+          .eq("user_id", user.id)
+          .eq("status", "blocked")
+          .is("event_instance", null)
+          .select("*")
+          .maybeSingle();
         if (reset.error) throw stateError(reset.error);
         if (reset.data) job = reset.data;
       }
       if (eventPlan && !job.event_instance) {
-        if (job.status !== "paused") throw new AppError("This event setup needs a fresh Start request. Its saved execution has been retained.", 409);
+        if (job.status !== "paused")
+          throw new AppError(
+            "This event setup needs a fresh Start request. Its saved execution has been retained.",
+            409,
+          );
         let remoteStarted = false;
         try {
           const { account, type, config } = eventPlan;
@@ -250,7 +276,12 @@ export async function POST(request: Request) {
               "This event source already belongs to an existing workflow. Manage it in Advanced.",
               409,
             );
-          await releaseCancelledSource(client, user, account.accountId, type.slug);
+          await releaseCancelledSource(
+            client,
+            user,
+            account.accountId,
+            type.slug,
+          );
           const { error: reservationError } = await client
             .from("ai_job_trigger_sources")
             .insert({
@@ -364,7 +395,8 @@ export async function POST(request: Request) {
       organization: user.orgId,
       expectedHash: body.expectedHash,
     });
-    if (body.action === "cancel") await releaseCancelledJobSources(client, user, updated.id);
+    if (body.action === "cancel")
+      await releaseCancelledJobSources(client, user, updated.id);
     return Response.json({ job: updated });
   } catch (error) {
     return failure(error);

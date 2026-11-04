@@ -1,3 +1,4 @@
+import { stableToolKey } from "../chat-tool-cache";
 import { z } from "zod";
 import { field, type Step } from "./schema";
 
@@ -31,7 +32,45 @@ export function processData(
   processing: NonNullable<Step["processing"]>,
 ): unknown {
   const { input, path, operator, value } = processing;
+  if (Array.isArray(input) && input.length > 10000)
+    throw new Error(
+      "Processing exceeds 10,000 records. Select a bounded page first.",
+    );
   switch (processing.operation) {
+    case "count": {
+      if (!Array.isArray(input))
+        throw new Error("Counting requires a record array.");
+      return input.length;
+    }
+    case "deduplicate": {
+      if (!Array.isArray(input))
+        throw new Error("Deduplication requires a record array.");
+      const seen = new Set<string>();
+      return input.filter((item) => {
+        const key = path ? field(item, path) : item;
+        if (key === undefined)
+          throw new Error("Missing source data for deduplication.");
+        const id = stableToolKey(key);
+        if (seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      });
+    }
+    case "group": {
+      if (!Array.isArray(input) || !path)
+        throw new Error("Grouping requires a record array and field path.");
+      const groups = new Map<string, { key: unknown; records: unknown[] }>();
+      for (const item of input) {
+        const key = field(item, path);
+        if (key === undefined)
+          throw new Error("Missing source data for grouping.");
+        const id = stableToolKey(key);
+        const group = groups.get(id) || { key, records: [] };
+        group.records.push(item);
+        groups.set(id, group);
+      }
+      return [...groups.values()];
+    }
     case "select": {
       const selected = path ? field(input, path) : input;
       if (selected === undefined)

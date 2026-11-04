@@ -1,4 +1,19 @@
 import "server-only";
+import { schemaFingerprint } from "./procedure-memory";
+import { meterWorkspace } from "./billing";
+import { WorkspaceUsage } from "./workspace-usage";
+import { createHash } from "node:crypto";
+import { authorizedCatalog } from "./capability-catalog";
+import {
+  assertSheetReadScope,
+  isSheetValueReader,
+} from "./retrieval-capabilities";
+import { routineAction } from "./workflows/policy";
+import { leadCampaignObjective } from "./lead-preview";
+import { observeToolResult } from "./tool-observation";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { chatToolCache, stableToolKey } from "./chat-tool-cache";
+import { permissionRows } from "./integration-permissions";
 import { chatWorkflow } from "./workflows/chat";
 import { normalizeToolResult } from "./tool-result";
 import { permissionMode } from "./integration-permissions";
@@ -30,45 +45,218 @@ export function chatToolServices(
     args: Record<string, unknown>;
     accountId: string;
   },
+  execution?: {
+    database: SupabaseClient;
+    readOnly: boolean;
+    authorize?: () => Promise<void>;
+    onOperation?: (operation: string, elapsedMs: number) => void;
+  },
 ): ChatToolServices {
-  return {
-    workflow: (input) => chatWorkflow(viewer, turn, input, signal),
-    catalog: integrationCatalog,
-    connected: async () => (await connectedIntegrations(viewer)).connected,
-    discover: async (toolkits, query) => {
-      const tools = await getComposio().tools.getRawComposioTools(
-        { toolkits, search: query, limit: 1000 },
-        undefined,
-        { signal },
+  const measure = async <T>(operation: string, run: () => Promise<T>) => {
+    const started = Date.now();
+    try {
+      return await run();
+    } finally {
+      execution?.onOperation?.(operation, Date.now() - started);
+    }
+  };
+  let authorized:
+    | Promise<{
+        connected: string[];
+        scope: string;
+        authConfigs: Record<string, string[]>;
+      }>
+    | undefined;
+  const authorization = () =>
+    (authorized ??= (async () => {
+      const live = await measure("connection_lookup", () =>
+        connectedIntegrations(viewer),
       );
-      return rankAppTools(tools, query)
-        .slice(0, 12)
-        .map((tool) => ({
+      const database = execution?.database || (await createClient());
+      const conversation = turn
+        ? await database
+            .from("chat_conversations")
+            .select("agent_id")
+            .eq("id", turn.conversationId)
+            .eq("user_id", viewer.id)
+            .eq("organization_id", viewer.orgId)
+            .single()
+        : undefined;
+      if (turn && (conversation?.error || !conversation?.data))
+        throw new Error(
+          "Could not verify the current conversation authorization.",
+        );
+      const employee = conversation?.data?.agent_id;
+      const rows = permissionRows(db(), viewer);
+      const accounts = live.accounts.filter(
+        (a) =>
+          employee && permissionMode(db(), viewer, a.id, employee) !== "block",
+      );
+      const identity = stableToolKey([viewer.orgId, viewer.id, employee]);
+      const scope = chatToolCache.scope(
+        identity,
+        stableToolKey({
+          accounts: live.accounts.sort((a, b) => a.id.localeCompare(b.id)),
+          permissions: rows.sort((a, b) =>
+            stableToolKey(a).localeCompare(stableToolKey(b)),
+          ),
+        }),
+      );
+      const authConfigs: Record<string, string[]> = {};
+      for (const account of accounts)
+        if (account.authConfigId)
+          (authConfigs[account.slug] ??= []).push(account.authConfigId);
+      return {
+        connected: [...new Set(accounts.map((a) => a.slug))],
+        scope,
+        authConfigs,
+      };
+    })());
+  let objective = "";
+  const metadataDefinitions = new Map<
+    string,
+    import("./chat-tools").AppToolDefinition
+  >();
+  const discover: ChatToolServices["discover"] = async (toolkits, query) => {
+    const auth = await authorization();
+    const allowed = toolkits.filter((t) => auth.connected.includes(t)).sort();
+    if (!allowed.length) return [];
+    const definitions: import("./chat-tools").AppToolDefinition[] = [];
+    // Cache per toolkit, avoiding a combined provider result cap starving one app's tools.
+    for (let offset = 0; offset < allowed.length; offset += 3) {
+      const batch = await Promise.allSettled(
+        allowed.slice(offset, offset + 3).map((toolkit) =>
+          chatToolCache.get(auth.scope, "toolkit:" + toolkit, async () => {
+            const tools = await measure("metadata_discovery", () =>
+              authorizedCatalog(
+                {
+                  scope: auth.scope,
+                  toolkit,
+                  authConfigIds: auth.authConfigs[toolkit] || [],
+                },
+                (query) =>
+                  getComposio().tools.getRawComposioTools(query, undefined, {
+                    signal,
+                  }),
+              ),
+            );
+            return tools
+              .filter((t) => t.toolkit?.slug === toolkit)
+              .map((tool) => ({
+                slug: tool.slug,
+                name: tool.name,
+                description: tool.description || "",
+                toolkit,
+                version: tool.version || "",
+                inputParameters: tool.inputParameters || {
+                  type: "object",
+                  properties: {},
+                },
+              }));
+          }),
+        ),
+      );
+      for (const result of batch)
+        if (result.status === "fulfilled") definitions.push(...result.value);
+      signal.throwIfAborted();
+    }
+    definitions.forEach((d) => metadataDefinitions.set(d.slug, d));
+    return rankAppTools(definitions, query)
+      .slice(0, 12)
+      .map(({ slug, name, description, toolkit }) => ({
+        slug,
+        name,
+        description,
+        toolkit,
+      }));
+  };
+  const describe: NonNullable<ChatToolServices["describe"]> = async (slug) => {
+    const auth = await authorization();
+    const known = metadataDefinitions.get(slug);
+    if (
+      known?.version &&
+      known.version !== "latest" &&
+      auth.connected.includes(known.toolkit)
+    )
+      return known;
+    const definition = await chatToolCache.get(
+      auth.scope,
+      "schema:" + slug,
+      async () => {
+        const tool = await measure("schema_lookup", () =>
+          getComposio().tools.getRawComposioToolBySlug(slug, undefined, {
+            signal,
+          }),
+        );
+        return {
           slug: tool.slug,
           name: tool.name,
           description: tool.description || "",
           toolkit: tool.toolkit?.slug || "",
-        }));
-    },
-    describe: async (slug) => {
-      const tool = await getComposio().tools.getRawComposioToolBySlug(
-        slug,
-        undefined,
-        { signal },
+          version: tool.version || "",
+          inputParameters: tool.inputParameters || {
+            type: "object",
+            properties: {},
+          },
+        };
+      },
+    );
+    if (!auth.connected.includes(definition.toolkit))
+      throw new Error("This tool is no longer authorized.");
+    return definition;
+  };
+  return {
+    prepare: async (question) => {
+      objective = question;
+      const auth = await authorization();
+      // A multi-app objective may name Gmail while its source is Sheets. Rank all authorized capabilities.
+      const normalized = question.toLowerCase().replace(/[^a-z0-9]/g, "");
+      const explicit = auth.connected.filter((toolkit) =>
+        normalized.includes(toolkit.replace(/[^a-z0-9]/g, "")),
+      );
+      const readQuestion =
+        !/send|reply|create|update|delete|prepare|draft|follow.?up|handle/i.test(
+          question,
+        );
+      const selected =
+        readQuestion && explicit.length ? explicit : auth.connected;
+      const query = question;
+      await discover(selected, query);
+      const candidates = [...metadataDefinitions.values()].filter(
+        (t) => selected.includes(t.toolkit) && !needsToolApproval(t.slug),
+      );
+      const reads = rankAppTools(candidates, query).slice(0, 4);
+      const prepared = await Promise.allSettled(
+        reads.map((t) => describe(t.slug)),
+      );
+      const definitions = prepared.flatMap((r) =>
+        r.status === "fulfilled" ? [r.value] : [],
       );
       return {
-        slug: tool.slug,
-        name: tool.name,
-        description: tool.description || "",
-        toolkit: tool.toolkit?.slug || "",
-        version: tool.version || "",
-        inputParameters: tool.inputParameters || {
-          type: "object",
-          properties: {},
-        },
+        connected: auth.connected,
+        definitions,
+        authorizationKey: createHash("sha256").update(auth.scope).digest("hex"),
       };
     },
+    workflow: (input) =>
+      execution?.readOnly
+        ? Promise.resolve({
+            error:
+              "Background chat continuation supports reads only. Request changes in chat for review.",
+          })
+        : chatWorkflow(viewer, turn, input, signal),
+    catalog: integrationCatalog,
+    connected: async () => (await authorization()).connected,
+    discover,
+    describe,
     execute: async (tool, args) => {
+      await execution?.authorize?.();
+      if (execution?.readOnly && needsToolApproval(tool.slug))
+        return {
+          successful: false,
+          error:
+            "Background chat continuation cannot execute changes. Request this action in chat for approval.",
+        };
       if (!turn)
         return {
           successful: false,
@@ -82,9 +270,26 @@ export function chatToolServices(
         };
       try {
         validateToolArguments(tool.inputParameters, args);
+        if (isSheetValueReader(tool)) assertSheetReadScope(objective, args);
       } catch (error) {
         return { successful: false, error: (error as Error).message };
       }
+      const currentTool = await getComposio().tools.getRawComposioToolBySlug(
+        tool.slug,
+        undefined,
+        { signal },
+      );
+      if (
+        currentTool.version !== tool.version ||
+        currentTool.toolkit?.slug !== tool.toolkit ||
+        schemaFingerprint(currentTool.inputParameters) !==
+          schemaFingerprint(tool.inputParameters)
+      )
+        return {
+          successful: false,
+          error:
+            "The app's tool schema changed. Prepare a fresh action for review.",
+        };
       // Resolve credentials afresh, on the server, immediately before every call.
       // Never accept account IDs, user identity, or authentication from Gemini.
       const accounts = await getComposio().connectedAccounts.list(
@@ -110,7 +315,7 @@ export function chatToolServices(
             ? "Multiple accounts are connected for this app. Choose one account in Integrations before executing this action."
             : "This app is no longer connected. Ask the user to reconnect it.",
         };
-      const database = await createClient();
+      const database = execution?.database || (await createClient());
       const conversation = await database
         .from("chat_conversations")
         .select("agent_id,pending_request")
@@ -126,6 +331,31 @@ export function chatToolServices(
           successful: false,
           error: "This chat action was stopped or is no longer active.",
         };
+      if (/^GMAIL_.*(SEND|REPLY)/.test(tool.slug)) {
+        // Recover the original request on approval callbacks; approval never broadens its scope.
+        if (!objective) {
+          const original = await database
+            .from("chat_messages")
+            .select("content")
+            .eq("conversation_id", turn.conversationId)
+            .eq("request_id", turn.requestId)
+            .eq("role", "user")
+            .single();
+          if (original.error || !original.data)
+            return {
+              successful: false,
+              error:
+                "The original email request could not be verified. Request fresh approval.",
+            };
+          objective = original.data.content;
+        }
+        if (leadCampaignObjective(objective))
+          return {
+            successful: false,
+            error:
+              "Campaign sending requires verified suppressions, Gmail capacity, a complete exact recipient preview and explicit batch approval. Per-message approval alone does not authorize this campaign.",
+          };
+      }
       const mode = permissionMode(
         db(),
         viewer,
@@ -151,7 +381,9 @@ export function chatToolServices(
         };
       if (
         needsToolApproval(tool.slug) &&
-        (mode !== "allow" || requiresSensitiveConfirmation(tool.slug)) &&
+        (mode !== "allow" ||
+          requiresSensitiveConfirmation(tool.slug) ||
+          !routineAction(tool.slug)) &&
         !(
           approvedTool?.slug === tool.slug &&
           JSON.stringify(approvedTool.args) === JSON.stringify(args)
@@ -169,6 +401,7 @@ export function chatToolServices(
               ...turn,
               tool: tool.slug,
               version: tool.version,
+              schemaFingerprint: schemaFingerprint(tool.inputParameters),
               args,
               expires: Date.now() + 10 * 60 * 1000,
             }),
@@ -179,25 +412,66 @@ export function chatToolServices(
       signal.throwIfAborted();
       return executeOnce(
         db(),
-        { organizationId: viewer.orgId, userId: viewer.id, ...turn },
+        {
+          organizationId: viewer.orgId,
+          userId: viewer.id,
+          ...turn,
+          toolVersion: tool.version,
+          accountId: active[0].id,
+          readOnly: !needsToolApproval(tool.slug),
+        },
         tool.slug,
         args,
         async () => {
           signal.throwIfAborted();
+          await meterWorkspace(
+            database,
+            viewer,
+            "tool_calls",
+            `chat:${turn.requestId}:${active[0].id}:${tool.slug}:${createHash("sha256").update(stableToolKey(args)).digest("hex")}`,
+          );
           // Disable transport retries: an uncertain write must not be sent twice.
-          const result = await getComposio()
-            .getClient()
-            .withOptions({ maxRetries: 0 })
-            .tools.execute(
-              tool.slug,
-              {
-                user_id: composioUserId(viewer),
-                connected_account_id: active[0].id,
-                version: tool.version,
-                arguments: args,
-              },
-              { signal },
-            );
+          const result = await measure("app_execution", () =>
+            getComposio()
+              .getClient()
+              .withOptions({ maxRetries: 0 })
+              .tools.execute(
+                tool.slug,
+                {
+                  user_id: composioUserId(viewer),
+                  connected_account_id: active[0].id,
+                  version: tool.version,
+                  arguments: args,
+                },
+                { signal },
+              ),
+          );
+          if (
+            needsToolApproval(tool.slug) &&
+            confirmedToolResult(result) &&
+            !result.log_id
+          )
+            return {
+              successful: false,
+              outcomeUnknown: true,
+              error:
+                "The provider did not return a verifiable execution receipt. Inspect the destination; this action will not be repeated automatically.",
+              toolVersion: tool.version,
+              checkedAt: new Date().toISOString(),
+            };
+          if (confirmedToolResult(result) && result.log_id) {
+            try {
+              new WorkspaceUsage(db()).record(
+                viewer.orgId,
+                "verified_operations",
+                result.log_id,
+              );
+            } catch {
+              console.error(
+                "Verified operation usage persistence unavailable.",
+              );
+            }
+          }
           return {
             ...toolResultPayload({
               data: result.data,
@@ -207,6 +481,9 @@ export function chatToolServices(
                 : toolFailureMessage(result, tool.toolkit),
               logId: result.log_id,
             }),
+            accountId: active[0].id,
+            observation: observeToolResult(result.data),
+            toolVersion: tool.version,
             presentation: normalizeToolResult(result.data),
             checkedAt: new Date().toISOString(),
           };

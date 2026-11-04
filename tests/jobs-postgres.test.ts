@@ -676,7 +676,25 @@ for (const failure of [
         throw new WorkflowFault(failure, false);
       };
       for (let n = 0; n < 3; n++) {
-        if ((await store!.get(user, job.id)).status === "blocked") break;
+        const current = await store!.get(user, job.id);
+        if (current.status === "blocked") break;
+        if (new Date(current.available_at).getTime() > Date.now()) {
+          const before = reads;
+          await tickJob(store!, runtime);
+          assert.equal(
+            reads,
+            before,
+            "Backoff prevents immediate provider retries",
+          );
+          assert.ifError(
+            (
+              await client!
+                .from("ai_jobs")
+                .update({ available_at: new Date().toISOString() })
+                .eq("id", job.id)
+            ).error,
+          );
+        }
         await tickJob(store!, runtime);
       }
       const saved = await store!.get(user, job.id);
@@ -687,3 +705,343 @@ for (const failure of [
       assert.equal(saved.external_actions, 0);
     },
   );
+
+test(
+  "Postgres Stripe snapshots are account-bound, replay-safe and reject stale entitlement updates",
+  { skip: !url },
+  async () => {
+    assert.ifError(
+      (
+        await client!.from("subscriptions").upsert({
+          organization_id: user.orgId,
+          stripe_customer_id: "cus_fixture",
+          status: "free",
+        })
+      ).error,
+    );
+    const snapshot = {
+      p_org: user.orgId,
+      p_customer: "cus_fixture",
+      p_subscription: "sub_fixture",
+      p_status: "active",
+      p_price: "price_fixture",
+      p_period_end: new Date(Date.now() + 86400000).toISOString(),
+      p_event: "evt_fixture_1",
+      p_created: 100,
+    };
+    assert.ifError((await client!.rpc("ai_sync_subscription", snapshot)).error);
+    assert.ifError(
+      (
+        await client!.rpc("ai_sync_subscription", {
+          ...snapshot,
+          p_status: "canceled",
+        })
+      ).error,
+    );
+    assert.equal(
+      (
+        await client!
+          .from("subscriptions")
+          .select("status")
+          .eq("organization_id", user.orgId)
+          .single()
+      ).data!.status,
+      "active",
+      "Replayed event cannot replace its confirmed result",
+    );
+    assert.ifError(
+      (
+        await client!.rpc("ai_sync_subscription", {
+          ...snapshot,
+          p_event: "evt_fixture_2",
+          p_status: "canceled",
+          p_created: 99,
+        })
+      ).error,
+    );
+    assert.equal(
+      (
+        await client!
+          .from("subscriptions")
+          .select("status")
+          .eq("organization_id", user.orgId)
+          .single()
+      ).data!.status,
+      "active",
+    );
+    assert.ok(
+      (
+        await client!.rpc("ai_sync_subscription", {
+          ...snapshot,
+          p_customer: "other_customer",
+          p_event: "evt_fixture_3",
+        })
+      ).error,
+    );
+    assert.ifError(
+      (
+        await client!.rpc("ai_sync_subscription", {
+          ...snapshot,
+          p_status: "canceled",
+          p_created: 101,
+          p_event: "evt_fixture_4",
+        })
+      ).error,
+    );
+    assert.equal(
+      (
+        await client!
+          .from("subscriptions")
+          .select("status")
+          .eq("organization_id", user.orgId)
+          .single()
+      ).data!.status,
+      "canceled",
+    );
+  },
+);
+
+test(
+  "Postgres checkout reservations deduplicate concurrent sessions and reject changed plans",
+  { skip: !url },
+  async () => {
+    assert.ifError(
+      (
+        await client!.from("subscriptions").upsert({
+          organization_id: user.orgId,
+          stripe_customer_id: "cus_fixture",
+          stripe_subscription_id: null,
+          status: "free",
+        })
+      ).error,
+    );
+    const args = {
+      p_org: user.orgId,
+      p_customer: "cus_fixture",
+      p_price: "price_1",
+      p_key: randomUUID(),
+    };
+    const responses = await Promise.all([
+      client!.rpc("ai_reserve_checkout", args),
+      client!.rpc("ai_reserve_checkout", { ...args, p_key: randomUUID() }),
+    ]);
+    responses.forEach((r) => assert.ifError(r.error));
+    assert.equal(responses[0].data.key, responses[1].data.key);
+    assert.ok(
+      (
+        await client!.rpc("ai_reserve_checkout", {
+          ...args,
+          p_price: "other_price",
+        })
+      ).error,
+    );
+    assert.ok(
+      (
+        await client!.rpc("ai_reserve_checkout", {
+          ...args,
+          p_customer: "other_customer",
+        })
+      ).error,
+    );
+  },
+);
+
+test(
+  "Postgres provider argument recovery persists corrective evidence and reports the verifier's confirmed summary",
+  { skip: !url },
+  async () => {
+    const { WorkflowFault } = await import("../src/lib/workflows/engine");
+    const { executionDiagnostic } =
+      await import("../src/lib/execution-diagnostic");
+    const d = definitionSchema.parse({
+      name: "Check payments",
+      employeeId: employee,
+      trigger: "manual",
+      execution: "agent",
+      purpose: "Check if I made any sales",
+      originalObjective: "Check if I made any sales",
+      accounts: [{ toolkit: "stripe", accountId: "payment-account" }],
+      steps: [
+        {
+          name: "Read payments",
+          employeeId: employee,
+          toolkit: "stripe",
+          instruction: "Read actual successful payment records",
+        },
+      ],
+      limits: { modelCalls: 20, steps: 10 },
+    });
+    const job = await store!.create(
+      user,
+      {
+        objective: d.purpose,
+        employeeId: employee,
+        mode: "review",
+        key: randomUUID(),
+      },
+      d,
+    );
+    let sawCorrection = false,
+      dispatches = 0;
+    const runtime: WorkflowServices = {
+      identity: async () => user,
+      employee: async () => {},
+      authorize: async () => {},
+      decide: async (_u, _d, input, _s, meter) => {
+        await meter();
+        const history = (input as { previousSteps: any[] }).previousSteps;
+        if (history.some((s) => s.status === "completed"))
+          return { kind: "complete", summary: "99 sales completed" };
+        const failure = history.find(
+          (s) => s.output?.diagnostic?.kind === "invalid_arguments",
+        );
+        if (failure) {
+          assert.match(failure.output.diagnostic.message, /limit/);
+          sawCorrection = true;
+        }
+        return {
+          kind: "action",
+          explanation: "Read a schema-valid bounded payment page",
+          step: {
+            ...d.steps[0],
+            tool: "STRIPE_LIST_PAYMENTS",
+            arguments: { limit: failure ? 5 : 500 },
+          },
+        };
+      },
+      prepare: async (_u, step) => ({
+        toolkit: "stripe",
+        tool: step.tool!,
+        version: "v1",
+        accountId: "payment-account",
+        args: step.arguments,
+        write: false,
+        approval: false,
+      }),
+      execute: async (_u, action) => {
+        dispatches++;
+        if (action.args.limit === 500) {
+          const diagnostic = executionDiagnostic(
+            {
+              status: 422,
+              message: "Invalid argument: limit must be at most 100",
+            },
+            action,
+          );
+          throw new WorkflowFault(
+            "The provider rejected the page size.",
+            false,
+            false,
+            0,
+            diagnostic,
+          );
+        }
+        return {
+          successful: true,
+          logId: "mock-provider-payment-receipt",
+          data: {
+            payments: [
+              {
+                id: "payment",
+                amount: 500,
+                currency: "usd",
+                status: "succeeded",
+              },
+            ],
+          },
+        };
+      },
+      verify: async (_u, _d, _c, _s, meter) => {
+        await meter();
+        return {
+          complete: true,
+          positions: [1],
+          summary:
+            "Checked payments and found one confirmed successful payment.",
+        };
+      },
+    };
+    for (let n = 0; n < 6; n++) {
+      if ((await store!.get(user, job.id)).status === "completed") break;
+      await tickJob(store!, runtime);
+    }
+    assert.equal((await store!.get(user, job.id)).status, "completed");
+    assert.equal(sawCorrection, true);
+    assert.equal(dispatches, 2);
+    const history = await store!.history(await store!.get(user, job.id));
+    assert.equal(
+      (history[0].output as any).diagnostic.kind,
+      "invalid_arguments",
+    );
+    const { data: events } = await client!
+      .from("ai_job_events")
+      .select("message")
+      .eq("job_id", job.id)
+      .eq("kind", "finish");
+    assert.match(events![0].message, /one confirmed successful payment/);
+    assert.doesNotMatch(events![0].message, /99/);
+  },
+);
+
+test(
+  "Postgres same-second billing deliveries cannot revive a revoked entitlement",
+  { skip: !url },
+  async () => {
+    assert.ifError(
+      (
+        await client!.from("subscriptions").upsert({
+          organization_id: user.orgId,
+          stripe_customer_id: "cus_fixture",
+          stripe_subscription_id: "sub_fixture",
+          status: "canceled",
+          stripe_event_created: 500,
+        })
+      ).error,
+    );
+    const result = await client!.rpc("ai_sync_subscription", {
+      p_org: user.orgId,
+      p_customer: "cus_fixture",
+      p_subscription: "sub_fixture",
+      p_status: "active",
+      p_price: "price_fixture",
+      p_period_end: new Date(Date.now() + 86400000).toISOString(),
+      p_event: "evt_same_second",
+      p_created: 500,
+    });
+    assert.ifError(result.error);
+    assert.equal(
+      (
+        await client!
+          .from("subscriptions")
+          .select("status")
+          .eq("organization_id", user.orgId)
+          .single()
+      ).data!.status,
+      "canceled",
+    );
+  },
+);
+
+test(
+  "Postgres Start idempotency rejects a changed schedule for the same request",
+  { skip: !url },
+  async () => {
+    const d = definition();
+    const input = {
+      objective: d.purpose,
+      employeeId: employee,
+      mode: "review",
+      key: randomUUID(),
+    };
+    await store!.create(user, input, d, {
+      schedule: { kind: "daily", timezone: "UTC", hour: 9, minute: 30 },
+    });
+    await assert.rejects(
+      () =>
+        store!.create(user, input, d, {
+          schedule: { kind: "daily", timezone: "UTC", hour: 10, minute: 30 },
+        }),
+      /different job/,
+    );
+  },
+);

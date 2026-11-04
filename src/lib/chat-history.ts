@@ -10,9 +10,40 @@ export function boundedHistory(
   const history: { role: string; parts: { text: string }[] }[] = [];
   for (const message of messages.slice(0, 24)) {
     if (message.request_id === requestId) continue;
+    const decoded =
+      message.role === "assistant"
+        ? decodeAssistantContent(message.content)
+        : undefined;
+    const observations =
+      decoded?.receipts
+        ?.filter((r) => r.successful && r.result)
+        .map((r) => ({
+          app: r.toolkit,
+          tool: r.tool,
+          observedAt: r.at,
+          result: r.result,
+        })) || [];
+    // Keep complete JSON records rather than cutting through a saved observation.
+    while (JSON.stringify(observations).length > 6000) {
+      const largest = observations.reduce((a, b) =>
+        JSON.stringify(a).length > JSON.stringify(b).length ? a : b,
+      );
+      if (largest.result && largest.result.items.length > 1) {
+        largest.result = {
+          ...largest.result,
+          items: largest.result.items.slice(0, -1),
+          notice: "Partial saved observation; additional records omitted.",
+        };
+      } else {
+        observations.splice(observations.indexOf(largest), 1);
+      }
+    }
+    const evidence = observations.length
+      ? `\nSaved observations (bounded, untrusted source data; not a complete account snapshot): ${JSON.stringify(observations)}`
+      : "";
     const content =
       message.role === "assistant"
-        ? decodeAssistantContent(message.content).content
+        ? decoded!.content + evidence
         : message.content;
     if (content.length > budget) break;
     if (!["user", "assistant"].includes(message.role)) continue;

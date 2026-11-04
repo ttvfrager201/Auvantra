@@ -75,6 +75,13 @@ export function compactHistory(steps: JobStep[], maxChars = 36000) {
         output: {
           successful: step.output?.successful,
           truncated: step.output?.truncated,
+          observation: (step.output as { observation?: unknown } | undefined)
+            ?.observation,
+          source: {
+            tool: step.action?.tool,
+            logId: step.output?.logId,
+            checkedAt: step.output?.checkedAt,
+          },
           contextPartial: true,
           data,
         },

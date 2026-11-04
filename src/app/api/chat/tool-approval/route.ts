@@ -1,3 +1,4 @@
+import { schemaFingerprint } from "@/lib/procedure-memory";
 import { db } from "@/lib/db";
 import { savePermission, permissionMode } from "@/lib/integration-permissions";
 import { connectedIntegrations } from "@/lib/integrations";
@@ -74,7 +75,11 @@ export async function POST(req: Request) {
       },
     );
     const tool = await services.describe!(proposal.tool);
-    if (tool.version !== proposal.version)
+    if (
+      tool.version !== proposal.version ||
+      (proposal.schemaFingerprint &&
+        proposal.schemaFingerprint !== schemaFingerprint(tool.inputParameters))
+    )
       throw new Error(
         "The tool version changed. Request a fresh action before approving.",
       );

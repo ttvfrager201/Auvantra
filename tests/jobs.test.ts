@@ -14,6 +14,30 @@ test("Review starts from an objective and employee without technical steps or ad
   assert.deepEqual(job.scopes, []);
   assert.equal(job.limits.steps, 20);
 });
+test("Review accepts the explicit empty scopes array sent by the Start form", () => {
+  const job = jobInput.parse({
+    ...input,
+    mode: "review",
+    confirmation: false,
+    scopes: [],
+  });
+  assert.equal(job.mode, "review");
+  assert.deepEqual(job.scopes, []);
+});
+test("Autopilot with empty scopes returns an actionable authorization error", () => {
+  const parsed = jobInput.safeParse({
+    ...input,
+    mode: "autopilot",
+    confirmation: true,
+    scopes: [],
+  });
+  assert.equal(parsed.success, false);
+  if (!parsed.success)
+    assert.equal(
+      parsed.error.issues[0].message,
+      "Confirm an explicit Autopilot scope before Start.",
+    );
+});
 test("Autopilot requires explicit scoped confirmation, and event discovery needs no customer-selected source", () => {
   assert.equal(
     jobInput.safeParse({ ...input, mode: "autopilot" }).success,

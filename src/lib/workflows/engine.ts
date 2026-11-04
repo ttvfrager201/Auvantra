@@ -12,12 +12,19 @@ import {
   gmailReplyEvidence,
   needsEmailContents,
 } from "./evidence";
+export type WorkflowMeter = (() => void | Promise<void>) & {
+  usage?: (
+    usage: import("../workspace-usage").ModelUsage,
+    model: string,
+  ) => void | Promise<void>;
+};
 export class WorkflowFault extends Error {
   constructor(
     message: string,
     public retry = false,
     public pause = false,
     public retryAfterMs = 0,
+    public diagnostic?: import("../execution-diagnostic").ExecutionDiagnostic,
   ) {
     super(message);
   }
@@ -26,26 +33,42 @@ export type Decision =
   | { kind: "action"; step: Step; explanation: string }
   | { kind: "complete" | "blocked"; summary: string };
 export interface WorkflowServices {
-  discover?(definition: Definition, signal: AbortSignal): Promise<unknown>;
+  recordModelUsage?(
+    user: Viewer,
+    key: string,
+    model: string,
+    usage: import("../workspace-usage").ModelUsage,
+  ): void | Promise<void>;
+  meter?(
+    user: Viewer,
+    kind: "model_requests" | "tool_calls",
+    key: string,
+  ): Promise<void>;
+  discover?(
+    definition: Definition,
+    signal: AbortSignal,
+    user?: Viewer,
+    meter?: WorkflowMeter,
+  ): Promise<unknown>;
   verify?(
     user: Viewer,
     definition: Definition,
     context: unknown,
     signal: AbortSignal,
-    meter: () => void | Promise<void>,
+    meter: WorkflowMeter,
   ): Promise<{ complete: boolean; summary: string; positions: number[] }>;
   process?(
     step: Step,
     input: unknown,
     signal: AbortSignal,
-    meter: () => void | Promise<void>,
+    meter: WorkflowMeter,
   ): Promise<unknown>;
   decide?(
     user: Viewer,
     definition: Definition,
     context: unknown,
     signal: AbortSignal,
-    meter: () => void | Promise<void>,
+    meter: WorkflowMeter,
   ): Promise<Decision>;
   identity(run: Run): Promise<Viewer>;
   employee(user: Viewer, id: string, budget: number): Promise<void>;
@@ -54,7 +77,7 @@ export interface WorkflowServices {
     step: Step,
     context: unknown,
     signal: AbortSignal,
-    meter?: () => void | Promise<void>,
+    meter?: WorkflowMeter,
   ): Promise<Action>;
   authorize(
     user: Viewer,
@@ -74,6 +97,20 @@ export async function tick(store: WorkflowStore, services: WorkflowServices) {
   let action: Action | undefined;
   try {
     const user = await services.identity(run);
+    let modelKey = "";
+    const modelMeter: WorkflowMeter = Object.assign(
+      () => {
+        store.charge(run, "model_calls");
+        modelKey = `${run.id}:model:${crypto.randomUUID()}`;
+        return services.meter?.(user, "model_requests", modelKey);
+      },
+      {
+        usage: (
+          usage: import("../workspace-usage").ModelUsage,
+          model: string,
+        ) => services.recordModelUsage?.(user, modelKey, model, usage),
+      },
+    );
     const definition = store.definition(run);
     if (definition.execution === "agent" && !services.decide)
       throw new WorkflowFault(
@@ -125,7 +162,7 @@ export async function tick(store: WorkflowStore, services: WorkflowServices) {
           untrustedPreviousRunSummaries: store.memory(run),
         },
         operationSignal(),
-        () => store.charge(run, "model_calls"),
+        modelMeter,
       );
       if (!store.live(run)) return true;
       if (decision.kind !== "action") {
@@ -219,7 +256,7 @@ export async function tick(store: WorkflowStore, services: WorkflowServices) {
             step,
             processing.input,
             operationSignal(),
-            () => store.charge(run, "model_calls"),
+            modelMeter,
           );
           validateProcessingOutput(processing.outputSchema, result);
         } else {
@@ -252,7 +289,7 @@ export async function tick(store: WorkflowStore, services: WorkflowServices) {
           step,
           { ...context, alreadyProcessedRecords: store.processed(run) },
           signal,
-          () => store.charge(run, "model_calls"),
+          modelMeter,
         );
     if (run.request_key.startsWith("test:") && action?.write)
       throw new WorkflowFault(
@@ -322,6 +359,7 @@ export async function tick(store: WorkflowStore, services: WorkflowServices) {
     store.charge(run, "tool_calls");
     store.dispatch(run, action);
     dispatched = true;
+    await services.meter?.(user, "tool_calls", `${run.id}:tool:${run.cursor}`);
     const output = await services.execute(user, action, operationSignal());
     store.complete(run, output);
   } catch (error) {
