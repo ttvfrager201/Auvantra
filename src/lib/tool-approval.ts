@@ -52,6 +52,15 @@ export function needsToolApproval(slug: string) {
     return true;
   const readVerb =
     "GET|LIST|FETCH|SEARCH|READ|FIND|RETRIEVE|DESCRIBE|CHECK|LOOKUP|COUNT";
+  // RUN can name a resource after a read verb, but RUN_GET is an execution
+  // capability rather than a safe suffix-style lookup.
+  if (
+    /(^|_)(RUN|CHARGE|CAPTURE|DEBIT|CREDIT|PAYOUT|AUTHORIZE|WITHDRAW|SETTLE)(_|$)/.test(
+      operation,
+    ) &&
+    !new RegExp(`^(${readVerb})(_|$)`).test(operation)
+  )
+    return true;
   // Providers use both GET_RESOURCE and RESOURCE_GET. Reject mutation/escape verbs above first.
   return !(
     new RegExp(`^(${readVerb}|BATCH_GET)(_|$)`).test(operation) ||

@@ -87,7 +87,8 @@ export class ChatContinuationStore {
       )
       .run(
         status,
-        Date.now(),
+        // Failed result persistence must not spin the worker against an outage.
+        Date.now() + (status === "finalizing" ? 30000 : 0),
         conversationId,
         requestId,
         viewer.orgId,

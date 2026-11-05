@@ -1,6 +1,6 @@
 # AgentOS implementation and release verification
 
-Date: 2026-11-03. This report supersedes the implementation status in the initial [audit](PRODUCTION-READINESS-AUDIT.md). It describes the working tree; it is not a production deployment certificate.
+Release verification: 2026-11-04. This report supersedes the implementation status in the initial [audit](PRODUCTION-READINESS-AUDIT.md). It describes the working tree; it is not a production deployment certificate.
 
 ## Implemented in this pass
 
@@ -28,11 +28,11 @@ Deterministic processing now includes grouping, deduplication and counting along
 
 ### Continuations, workers, and deployment packaging
 
-Continuation claims have fencing tokens. Exhausted slices are finalized durably rather than silently discarded. Final-result persistence can retry independently of inference/tool execution. Stale claims cannot overwrite a newer checkpoint or finalize a newer turn.
+Continuation claims have fencing tokens. Exhausted slices are finalized durably rather than silently discarded. Final-result persistence can retry independently of inference/tool execution, with a storage backoff to prevent outage retry loops. Stale claims cannot overwrite a newer checkpoint or finalize a newer turn.
 
 The existing worker consumes chat, legacy workflows and autonomous jobs in independent bounded slices. It persists queue health and heartbeats, detects changes across its library sources, and preserves existing lease/receipt recovery. Compose now includes a dedicated worker target sharing the app's persistent data volume. The web image remains the default Docker target. Worker-image module loading was checked with networking disabled; this does not prove live queue consumption on a production host.
 
-Simple greetings and product explanations skip Composio preparation. The greeting regression requires one Gemini response and zero app calls. Application latency under live provider/quota load was not benchmarked in this pass.
+Simple greetings and product explanations skip Composio preparation. The greeting regression requires one Gemini response and zero app calls. Read-versus-write classification preserves payment lookups and workflow-run reads while blocking execution capabilities such as RUN_GET and combined read/write operations. Application latency under live provider/quota load was not benchmarked in this pass.
 
 ### Billing, quotas, and customer controls
 
@@ -50,9 +50,9 @@ Settings exposes real billing state, usage and optional procedure/worker control
 
 Provider execution is mocked unless explicitly stated otherwise. PostgreSQL tests use disposable local containers, real RPCs and RLS; Stripe signature tests use the real SDK with fixture keys and make no payment requests.
 
-- Unit/capability suite: **256 passed**, **19 database-dependent tests skipped** in the default unit command.
+- Unit/capability suite: **260 passed**, **19 database-dependent tests skipped** in the default unit command.
 - Separate disposable PostgreSQL suite: **19 passed**, zero skips. Covers lease/restart safety, late receipts, approvals, duplicate events, recovery, billing replay and checkout races.
-- Browser renderer suite: **34 passed**, including mobile widths, exact campaign review and approval controls on the final implementation.
+- Browser renderer suite: **35 passed**, including mobile widths, exact campaign review and approval controls on the final implementation.
 - TypeScript: passed.
 - Production build: passed on the final implementation.
 - Worker Docker image: built; runtime modules loaded with `--network none`.
@@ -75,5 +75,5 @@ This is not completion of every requirement in the original brief.
 2. Set `SUPABASE_SERVICE_ROLE_KEY`, existing Gemini/Composio settings and a public `APP_URL`. Preserve `AGENTOS_DATA_DIR` when moving the deployment.
 3. Configure `/api/webhooks/stripe` for the three `customer.subscription.created/updated/deleted` events, provide price IDs and verify delivery before enabling paid enforcement. Composio delivery retains its existing signed webhook setup.
 4. Build/start both Compose services or install the existing systemd worker service. Check `/api/worker-health` as a workspace owner and the worker container health check.
-5. Run opt-in read-only provider tests using an explicitly authorized test identity, then a supervised restart test with writes disabled. Keep mock and live findings separate.
+5. Set AGENTOS_TEST_ORG_ID, AGENTOS_TEST_USER_ID and AGENTOS_TEST_EMPLOYEE_ID for opt-in live read tests; the harness refuses to choose the latest customer job. Run these tests using that explicitly authorized identity, then a supervised restart test with writes disabled. Keep mock and live findings separate.
 6. Finish the bulk and reconciliation work above before claiming complete production readiness for those capabilities.

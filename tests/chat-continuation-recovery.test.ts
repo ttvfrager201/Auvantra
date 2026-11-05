@@ -51,6 +51,11 @@ test("six exhausted slices are claimed for terminal finalization, including afte
       "finalizing",
       final.leaseToken,
     );
+    assert.equal(
+      store.claim(),
+      undefined,
+      "Finalization retries respect storage backoff",
+    );
     database.prepare("UPDATE chat_continuations SET lease_until=0").run();
     const retry = store.claim()!;
     assert.equal(retry.exhausted, true);
