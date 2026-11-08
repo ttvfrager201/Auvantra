@@ -1,4 +1,8 @@
 "use client";
+import {
+  DEFAULT_EMPLOYEE_TOOL_LIMIT,
+  MAX_EMPLOYEE_TOOL_LIMIT,
+} from "@/lib/employee-limits";
 import { useJobNotifications } from "./use-job-notifications";
 import { BrandLogo } from "@/components/brand-logo";
 
@@ -114,7 +118,9 @@ export function Dashboard({
         role: fields.get("role"),
         instructions: fields.get("instructions"),
         status: fields.get("status"),
-        toolLimit: editing?.toolLimit || 4,
+        toolLimit: Number(
+          fields.get("toolLimit") || DEFAULT_EMPLOYEE_TOOL_LIMIT,
+        ),
       };
       await request(
         editing ? `agents/${editing.id}` : "agents",
@@ -401,6 +407,23 @@ export function Dashboard({
                       defaultValue={editing?.instructions}
                       placeholder="Describe what this agent should help with and how it should respond."
                     />
+                  </label>
+                  <label>
+                    App calls per job
+                    <input
+                      name="toolLimit"
+                      type="number"
+                      min={1}
+                      max={MAX_EMPLOYEE_TOOL_LIMIT}
+                      required
+                      defaultValue={
+                        editing?.toolLimit ?? DEFAULT_EMPLOYEE_TOOL_LIMIT
+                      }
+                    />
+                    <small>
+                      Searches, reads, and changes share this bounded allowance.
+                      Saved results are reused when possible.
+                    </small>
                   </label>
                   <label>
                     Status

@@ -87,6 +87,18 @@ export function recoveryFixture() {
         job.state = {};
         job.status = "queued";
       }
+      if (operation === "processed") {
+        history.push({
+          position: job.cursor,
+          status: "completed",
+          action: job.state.pending,
+          step: job.state.planned,
+          output: payload.output as JobStep["output"],
+        });
+        job.cursor++;
+        job.state = {};
+        job.status = "queued";
+      }
       if (operation === "failure") {
         job.status = "queued";
         job.attempts++;

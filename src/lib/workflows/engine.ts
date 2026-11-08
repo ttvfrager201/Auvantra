@@ -1,3 +1,4 @@
+import { reusableRead, readReuseContext } from "../jobs/read-reuse";
 import { IntentPolicyError } from "../intent-policy";
 import { requireServiceIntent } from "../intent-gate";
 import {
@@ -208,6 +209,9 @@ export async function tick(store: WorkflowStore, services: WorkflowServices) {
         definition,
         {
           previousSteps: store.outputs(run),
+          savedReads: readReuseContext(store.outputs(run)),
+          efficiencyRules:
+            "Use successful saved observations and step references. Do not repeat identical app searches, metadata lookups, listings, or record fetches already saved in this run. Paginate only when a continuation requires more records. Do not replay writes. Finish with an evidence-based summary once the requested outcomes are confirmed.",
           previousFailures: store.failures(run),
           recovery: recoveryHints([
             ...store.failures(run),
@@ -296,11 +300,11 @@ export async function tick(store: WorkflowStore, services: WorkflowServices) {
     store.renew(run);
     const used = store.database
       .prepare(
-        "SELECT COUNT(*) AS total FROM wf_step_runs WHERE run_id=? AND employee_id=? AND position<>? AND status IN ('completed','dispatched')",
+        "SELECT COUNT(*) AS total FROM wf_step_runs WHERE run_id=? AND employee_id=? AND position<>? AND status IN ('completed','dispatched') AND action IS NOT NULL AND json_extract(output,'$.reusedFrom') IS NULL",
       )
       .get(run.id, step.employeeId, run.cursor) as { total: number };
     const employeeBudget = used.total + 1;
-    await services.employee(user, step.employeeId, employeeBudget);
+    await services.employee(user, step.employeeId, Math.max(1, used.total));
     const outputs = store.outputs(run);
     if (step.condition) {
       const previous = outputs.find(
@@ -460,6 +464,15 @@ export async function tick(store: WorkflowStore, services: WorkflowServices) {
     await services.authorize(user, step, action, signal, definition);
     if (!store.live(run)) return true;
     if (action.approval && !store.approval(run, action)) return true;
+    const cachedRead = reusableRead(action, outputs);
+    if (cachedRead?.output) {
+      store.complete(run, {
+        ...cachedRead.output,
+        reusedFrom: cachedRead.position,
+      });
+      return true;
+    }
+    await services.employee(user, step.employeeId, employeeBudget);
     store.renew(run);
     store.charge(run, "tool_calls");
     store.dispatch(run, action);

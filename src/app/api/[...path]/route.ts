@@ -1,3 +1,7 @@
+import {
+  DEFAULT_EMPLOYEE_TOOL_LIMIT,
+  MAX_EMPLOYEE_TOOL_LIMIT,
+} from "@/lib/employee-limits";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import {
@@ -39,7 +43,12 @@ const agentSchema = z.object({
   role: z.enum(["Supervisor", "Sales", "Booking"]),
   instructions: z.string().trim().min(10).max(3000),
   status: z.enum(["active", "paused"]).default("active"),
-  toolLimit: z.number().int().min(1).max(10).default(4),
+  toolLimit: z
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_EMPLOYEE_TOOL_LIMIT)
+    .default(DEFAULT_EMPLOYEE_TOOL_LIMIT),
 });
 const businessSchema = z.object({
   name: z.string().trim().min(2).max(100),

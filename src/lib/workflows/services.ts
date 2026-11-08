@@ -551,7 +551,7 @@ export function workflowServices(database: SupabaseClient): WorkflowServices {
         ) < budget
       )
         throw new WorkflowFault(
-          `This employee's configured limit is ${data.tool_limit} tool calls per job; the next operation requires call ${budget}. Increase the employee tool-call limit to continue reading the remaining rows.`,
+          `This employee's configured limit is ${data.tool_limit} tool calls per job; the next operation requires call ${budget}. Review the saved results, increase the bounded employee allowance, and retry to continue the remaining work.`,
           false,
           true,
         );

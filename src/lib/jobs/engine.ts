@@ -1,3 +1,4 @@
+import { reusableRead, readReuseContext } from "./read-reuse";
 import { operationLabel } from "./approval-rules";
 import { sameOperation } from "./scoped-approval";
 import {
@@ -350,7 +351,7 @@ export async function tickJob(
       return true;
     }
     const context: WorkflowContext = {
-      executionKind:"ai_job",
+      executionKind: "ai_job",
       recovery: recoveryHints(history),
       previousFailures: compactHistory(
         history.filter((s) => s.status === "failed"),
@@ -534,6 +535,9 @@ export async function tickJob(
                   "Exact recipient/subject/body preview is available from saved row receipts. This does not authorize sending.",
               }
             : undefined,
+          savedReads: readReuseContext(history),
+          efficiencyRules:
+            "Use successful saved observations and step references before requesting another app call. Do not repeat the same search, listing, metadata lookup, or full-record fetch already present in this job. Process independent records from the returned page directly; paginate only when a continuation is present and more records are needed. After a write, fetch only what is necessary to verify its outcome. A final evidence-based summary does not require another app call. Never claim completion without confirmed results, and do not replay writes.",
           remainingActions: definition.limits.steps - job.cursor,
           remainingToolCalls: definition.limits.toolCalls - job.tool_calls,
           gradePolicy:
@@ -848,6 +852,15 @@ export async function tickJob(
         elapsed: elapsed(),
         message:
           "Waiting for your approval. Review the exact proposed change and source.",
+      });
+      return true;
+    }
+    const cachedRead = reusableRead(action, history);
+    if (cachedRead?.output) {
+      await mutate("processed", {
+        output: { ...cachedRead.output, reusedFrom: cachedRead.position },
+        elapsed: elapsed(),
+        message: `Reused the saved ${action.toolkit} result. No additional app call was needed.`,
       });
       return true;
     }

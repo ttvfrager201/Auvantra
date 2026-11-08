@@ -1,3 +1,4 @@
+import { DEFAULT_EMPLOYEE_TOOL_LIMIT } from "./employee-limits";
 import { runtimeRole } from "./deployment";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
@@ -72,7 +73,7 @@ export function seedWorkspace(name: string): Workspace {
         instructions:
           "Route inquiries to sales and booking. Require owner approval for every external action.",
         status: "active",
-        toolLimit: 4,
+        toolLimit: DEFAULT_EMPLOYEE_TOOL_LIMIT,
       },
     ],
     tasks: [],

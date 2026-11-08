@@ -257,7 +257,11 @@ export class WorkflowStore {
       for (const w of rows) {
         const policy = deterministicIntent(w.definition);
         if (policy && policy.category === "BLOCKED") {
-          this.database.prepare("UPDATE wf_definitions SET status='paused',next_at=NULL WHERE id=? AND org_id=?").run(w.id,w.org_id);
+          this.database
+            .prepare(
+              "UPDATE wf_definitions SET status='paused',next_at=NULL WHERE id=? AND org_id=?",
+            )
+            .run(w.id, w.org_id);
           continue;
         }
         this.enqueueInside(w, "schedule:" + w.next_at);
@@ -493,6 +497,7 @@ export class WorkflowStore {
       .all(r.id)
       .map((s) => ({
         position: Number(s.position),
+        status: "completed" as const,
         action: s.action ? JSON.parse(String(s.action)) : undefined,
         output: JSON.parse(String(s.output || "null")),
       }));
