@@ -1,3 +1,5 @@
+import { runtimeRole } from "@/lib/deployment";
+import { backendJson } from "@/lib/backend-workspace";
 import { requireBillingAdmin } from "@/lib/billing-admin";
 import { workerDatabase } from "@/lib/workflows/services";
 import { PLAN_LIMITS } from "@/lib/billing";
@@ -5,7 +7,14 @@ import { financialSummary, type CostObservation } from "@/lib/billing-finances";
 export const dynamic = "force-dynamic";
 export default async function BillingAdmin() {
   await requireBillingAdmin();
-  const { data, error } = await workerDatabase().rpc("ai_billing_finances");
+  const { data, error } =
+    runtimeRole() === "frontend"
+      ? {
+          data: (await backendJson<{ plans: unknown[] }>("/api/admin/billing"))
+            .plans,
+          error: null,
+        }
+      : await workerDatabase().rpc("ai_billing_finances");
   if (error) throw new Error("Financial reporting unavailable");
   const rows = data as {
     plan: "starter" | "pro" | "business";

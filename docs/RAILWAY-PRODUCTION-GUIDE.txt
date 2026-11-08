@@ -1,3 +1,6 @@
+For the selected Vercel website + Railway API/worker setup, use
+VERCEL-RAILWAY-HOSTING.txt. This older guide describes the all-Railway option.
+
 AUVANTRA: BACKGROUND WORKERS AND RAILWAY PRODUCTION
 
 HOW BACKGROUND WORKERS WORK

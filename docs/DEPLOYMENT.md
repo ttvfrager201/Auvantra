@@ -1,3 +1,8 @@
+> For the Vercel website + Railway API/worker launch configuration, follow
+> [VERCEL-RAILWAY-HOSTING.txt](VERCEL-RAILWAY-HOSTING.txt).
+> The frontend proxies API requests and authenticated SSR workspace reads to
+> the persistent backend; it does not share a local disk across providers.
+
 # Deploying and moving AgentOS
 
 The repository is portable between machines and Node/Docker hosts. No source file contains your project URL, publishable key, current preview URL, or Codespaces path. Configure each deployment through its environment.

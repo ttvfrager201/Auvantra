@@ -99,7 +99,7 @@ async function main() {
     );
   } finally {
     try {
-      docker(["rm", "-f", name]);
+      docker(["rm", "-f", "-v", name]);
     } catch {}
   }
 }

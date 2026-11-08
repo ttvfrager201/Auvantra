@@ -4,11 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
-import {
-  scopeFixture,
-  scopeOrg,
-  scopeUser,
-} from "../tests/support/job-scope-fixture";
+import { scopeFixture, scopeOrg, scopeUser } from "./support/job-scope-fixture";
 import { hash, dispatchHash } from "../src/lib/workflows/store";
 import type { Action } from "../src/lib/workflows/schema";
 const name = `agentos-native-batch-${process.pid}`;
@@ -138,13 +134,13 @@ async function main() {
         await delay(300);
       }
     }
-    sql(readFileSync("tests/support/jobs-bootstrap.sql", "utf8"));
+    sql(readFileSync("scripts/support/jobs-bootstrap.sql", "utf8"));
     const migrations = readdirSync("supabase/migrations")
       .filter((file) => file.endsWith(".sql"))
       .sort();
     for (const file of migrations)
       sql(readFileSync(`supabase/migrations/${file}`, "utf8"));
-    sql(readFileSync("tests/support/jobs-fixtures.sql", "utf8"));
+    sql(readFileSync("scripts/support/jobs-fixtures.sql", "utf8"));
     assert.equal(
       sql(
         "select has_function_privilege('anon','public.ai_job_mutate(uuid,uuid,text,jsonb)','execute');",

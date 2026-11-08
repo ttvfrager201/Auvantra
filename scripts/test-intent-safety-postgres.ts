@@ -54,12 +54,12 @@ async function main() {
       }
     }
     for (const file of [
-      "tests/support/jobs-bootstrap.sql",
+      "scripts/support/jobs-bootstrap.sql",
       "supabase/migrations/202610240001_foundation.sql",
       "supabase/migrations/202610240002_employee_storage.sql",
       "supabase/migrations/202610300001_autonomous_jobs.sql",
       "supabase/migrations/202611030001_job_diagnostics.sql",
-      "tests/support/jobs-fixtures.sql",
+      "scripts/support/jobs-fixtures.sql",
       "supabase/migrations/202611060001_campaign_delivery.sql",
     ])
       sql(readFileSync(file, "utf8"));

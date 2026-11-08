@@ -7,7 +7,7 @@ import { writeFileSync } from "node:fs";
 import { tickJob } from "../src/lib/jobs/engine";
 import { WorkflowFault } from "../src/lib/workflows/engine";
 import { executionDiagnostic } from "../src/lib/execution-diagnostic";
-import { recoveryFixture } from "../tests/support/agent-recovery-fixture";
+import { recoveryFixture } from "./support/agent-recovery-fixture";
 async function run(ablate: boolean) {
   const f = recoveryFixture();
   if (ablate) f.ablatePreparedReuse();

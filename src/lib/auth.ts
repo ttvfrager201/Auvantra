@@ -1,4 +1,5 @@
 import "server-only";
+import { runtimeRole } from "./deployment";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { createClient } from "./supabase/server";
@@ -47,7 +48,8 @@ export const viewer = cache(async (): Promise<Viewer | null> => {
     role: membership.role,
   };
   // Only simulator content is local. Supabase owns identity and membership.
-  ensureDemoWorkspace(result, organization.name, organization.owner_id);
+  if (runtimeRole() !== "frontend")
+    ensureDemoWorkspace(result, organization.name, organization.owner_id);
   return result;
 });
 export async function requireViewer(owner = false) {

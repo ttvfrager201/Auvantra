@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { backendOrigin } from "./src/lib/deployment";
 const config: NextConfig = {
   poweredByHeader: false,
   output: process.env.BUILD_STANDALONE === "true" ? "standalone" : undefined,
@@ -15,6 +16,22 @@ const config: NextConfig = {
     ],
   },
   distDir: process.env.NEXT_DIST_DIR || ".next",
+  async rewrites() {
+    const origin = backendOrigin();
+    return {
+      beforeFiles: origin
+        ? [
+            { source: "/api/:path*", destination: `${origin}/api/:path*` },
+            {
+              source: "/unsubscribe/:path*",
+              destination: `${origin}/unsubscribe/:path*`,
+            },
+          ]
+        : [],
+      afterFiles: [],
+      fallback: [],
+    };
+  },
   async headers() {
     return [
       {
@@ -31,7 +48,12 @@ const config: NextConfig = {
       },
       {
         source: "/api/:path*",
-        headers: [{ key: "Cache-Control", value: "private, no-store" }],
+        headers: [
+          { key: "Cache-Control", value: "private, no-store" },
+          { key: "CDN-Cache-Control", value: "no-store" },
+          { key: "Vercel-CDN-Cache-Control", value: "no-store" },
+          { key: "x-vercel-enable-rewrite-caching", value: "0" },
+        ],
       },
     ];
   },

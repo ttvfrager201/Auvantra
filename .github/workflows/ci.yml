@@ -5,6 +5,7 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -14,13 +15,18 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - run: npm run test:billing:postgres
       - run: npx playwright install --with-deps chromium
-      - run: npm run supabase:start
-      - run: npx supabase db query --local --file supabase/tests/tenant-isolation.sql
-      # Browser suite builds and runs an isolated production server.
-      - run: npm run test:e2e
+      # Builds two production servers with local fake Supabase; no cloud credentials.
+      - run: npm run test:deployment:browser
+      - run: docker build --target production -t auvantra-production .
+      - name: Verify packaged worker modules without network access
+        run: >-
+          docker run --rm --network none --entrypoint node auvantra-production
+          --conditions=react-server --import tsx --input-type=module
+          -e "import { existsSync } from 'node:fs'; if (!existsSync('server.js') || !existsSync('scripts/workflow-worker.ts')) process.exit(1); await import('./src/lib/jobs/engine.ts'); await import('./src/lib/workflows/services.ts'); console.log('Packaged runtime modules loaded');"
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: browser-test-results
-          path: test-results/
+          name: deployment-test-artifacts
+          path: /tmp/auvantra-deployment-*/*.png

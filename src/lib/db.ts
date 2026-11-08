@@ -1,3 +1,4 @@
+import { runtimeRole } from "./deployment";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
@@ -5,6 +6,10 @@ import { randomUUID } from "node:crypto";
 import type { Viewer, Workspace } from "./types";
 let database: DatabaseSync;
 export function db() {
+  if (runtimeRole() === "frontend")
+    throw new Error(
+      "Persistent storage is only available on the Railway backend. Frontend requests must use the backend API.",
+    );
   if (!database) {
     const dir = path.resolve(
       /* turbopackIgnore: true */ process.env.AGENTOS_DATA_DIR || ".data",

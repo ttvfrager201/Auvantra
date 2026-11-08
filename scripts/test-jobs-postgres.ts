@@ -34,12 +34,12 @@ async function main() {
       }
     }
     for (const file of [
-      "tests/support/jobs-bootstrap.sql",
+      "scripts/support/jobs-bootstrap.sql",
       "supabase/migrations/202610240001_foundation.sql",
       "supabase/migrations/202610300001_autonomous_jobs.sql",
       "supabase/migrations/202611030001_job_diagnostics.sql",
       "supabase/migrations/202611030002_billing_events.sql",
-      "tests/support/jobs-fixtures.sql",
+      "scripts/support/jobs-fixtures.sql",
       "supabase/migrations/202611060001_campaign_delivery.sql",
     ])
       docker(
@@ -83,7 +83,9 @@ async function main() {
       await delay(500);
     }
     for (const file of [
-      ...(process.env.CAMPAIGN_TEST_ONLY ? [] : ["tests/jobs-postgres.test.ts"]),
+      ...(process.env.CAMPAIGN_TEST_ONLY
+        ? []
+        : ["tests/jobs-postgres.test.ts"]),
       "tests/campaign-postgres.test.ts",
     ]) {
       const result = spawnSync(

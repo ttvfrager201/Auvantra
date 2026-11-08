@@ -1,10 +1,13 @@
 import "server-only";
+import { runtimeRole } from "./deployment";
+import { backendWorkspace } from "./backend-workspace";
 import type { Viewer } from "./types";
 import { readWorkspace, saveWorkspace, transaction } from "./db";
 import { createClient } from "./supabase/server";
 import { listAgents, agentError } from "./supabase/agents";
 /** Supabase is authoritative for employees and demo plans. Local task code gets a fresh mirror. */
 export async function loadWorkspace(user: Viewer) {
+  if (runtimeRole() === "frontend") return backendWorkspace(user);
   const client = await createClient();
   const local = readWorkspace(user.orgId);
   let { data: org, error } = await client

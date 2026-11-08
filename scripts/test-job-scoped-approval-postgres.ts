@@ -5,11 +5,7 @@ import { readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import {
-  scopeFixture,
-  scopeOrg,
-  scopeUser,
-} from "../tests/support/job-scope-fixture";
+import { scopeFixture, scopeOrg, scopeUser } from "./support/job-scope-fixture";
 import { jobApprovalRules } from "../src/lib/jobs/approval-rules";
 import { buildJobApproval } from "../src/lib/jobs/scoped-approval";
 import { hash, dispatchHash } from "../src/lib/workflows/store";
@@ -133,11 +129,11 @@ async function main() {
       }
     }
     for (const file of [
-      "tests/support/jobs-bootstrap.sql",
+      "scripts/support/jobs-bootstrap.sql",
       "supabase/migrations/202610240001_foundation.sql",
       "supabase/migrations/202610300001_autonomous_jobs.sql",
       "supabase/migrations/202611030001_job_diagnostics.sql",
-      "tests/support/jobs-fixtures.sql",
+      "scripts/support/jobs-fixtures.sql",
       "supabase/migrations/202611060001_campaign_delivery.sql",
       "supabase/migrations/202611070001_intent_safety.sql",
       "supabase/migrations/202611070003_job_scoped_approval.sql",
