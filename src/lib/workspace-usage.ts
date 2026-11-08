@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 export type UsageKind =
-  "model_requests" | "tool_calls" | "verified_operations" | "tokens";
+  "model_requests" | "tool_calls" | "verified_operations" | "tokens" | "workflow_runs";
 export class WorkspaceUsage {
   constructor(private database: DatabaseSync) {
     database.exec(`CREATE TABLE IF NOT EXISTS workspace_usage (

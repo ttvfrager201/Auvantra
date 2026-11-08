@@ -1,10 +1,14 @@
 "use client";
+import { useJobNotifications } from "./use-job-notifications";
+import { BrandLogo } from "@/components/brand-logo";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
   Bot,
+  House,
   Settings,
+  CreditCard,
   Plug,
   Layers3,
   LogOut,
@@ -18,10 +22,11 @@ import {
 } from "lucide-react";
 import type { Agent, Snapshot } from "@/lib/types";
 
+import { DashboardOverview } from "./dashboard-overview";
 import { AgentChat } from "./agent-chat";
 import { Jobs } from "./jobs";
 import { WorkspaceControls } from "./workspace-controls";
-import { AIUsage } from "./ai-usage";
+import { BusinessSettings } from "./business-settings";
 import { Integrations } from "./integrations";
 
 export function Dashboard({
@@ -40,6 +45,24 @@ export function Dashboard({
   const pending = operation !== null;
   const [error, setError] = useState("");
   const owner = initial.viewer.role === "owner";
+  const jobNotifications = useJobNotifications(
+    initial.viewer.id,
+    initial.viewer.orgId,
+    owner,
+  );
+  const completionBadge =
+    jobNotifications.unread.length > 0 ? (
+      <span
+        className="job-completion-badge"
+        role="status"
+        aria-label={`${jobNotifications.unread.length} unread completed ${jobNotifications.unread.length === 1 ? "job" : "jobs"}`}
+      >
+        {jobNotifications.unread.length > 99
+          ? "99+"
+          : jobNotifications.unread.length}
+      </span>
+    ) : null;
+
   const assistantPanel = useRef<HTMLElement>(null);
   const assistantLauncher = useRef<HTMLButtonElement>(null);
   function closeAssistant() {
@@ -106,30 +129,32 @@ export function Dashboard({
     });
   }
   return (
-    <div className="app-shell week-two">
+    <div className="app-shell week-two final-dashboard">
       <aside className="sidebar">
         <Link href="/dashboard" className="brand">
           <span className="brand-mark">
-            <Layers3 size={23} />
+            <BrandLogo size={48} />
           </span>
-          AgentOS
-        </Link>
-        <div className="workspace-switch">
-          <span className="workspace-letter">{initial.business.name[0]}</span>
           <span>
-            <strong>{initial.business.name}</strong>
-            <small>Workspace</small>
+            Auvantra<small>AI Employees</small>
           </span>
-        </div>
-        <span className="w-nav-caption">WORKSPACE</span>
+        </Link>
         <nav aria-label="Main navigation">
           <Link
             href="/dashboard"
             aria-current={section === "overview" ? "page" : undefined}
             className={`nav-link ${section === "overview" ? "selected" : ""}`}
           >
+            <House size={18} />
+            Dashboard
+          </Link>
+          <Link
+            href="/dashboard/chat"
+            className={`nav-link ${section === "chat" ? "selected" : ""}`}
+            aria-current={section === "chat" ? "page" : undefined}
+          >
             <Bot size={18} />
-            Ask Alex
+            Chat with Alex
           </Link>
           <Link
             href="/dashboard/agents"
@@ -137,7 +162,7 @@ export function Dashboard({
             className={`nav-link ${section === "agents" ? "selected" : ""}`}
           >
             <Users size={18} />
-            AI Team <span className="w-count">{agents.length}</span>
+            AI Employees <span className="w-count">{agents.length}</span>
           </Link>
           <Link
             href="/dashboard/integrations"
@@ -145,16 +170,27 @@ export function Dashboard({
             className={`nav-link ${section === "integrations" ? "selected" : ""}`}
           >
             <Plug size={18} />
-            Connected Apps
+            Integrations
           </Link>
           <Link
             href="/dashboard/workflows"
-            className={`nav-link ${section === "workflows" ? "selected" : ""}`}
+            className={`nav-link jobs-nav-link ${section === "workflows" ? "selected" : ""}`}
             aria-current={section === "workflows" ? "page" : undefined}
           >
             <Layers3 size={18} />
-            Activity
+            Jobs & Workflows
+            {completionBadge}
           </Link>
+          {owner && (
+            <Link
+              href="/dashboard/billing"
+              className={`nav-link ${section === "billing" ? "selected" : ""}`}
+              aria-current={section === "billing" ? "page" : undefined}
+            >
+              <CreditCard size={18} />
+              Billing &amp; usage
+            </Link>
+          )}
           {owner && (
             <Link
               href="/dashboard/settings"
@@ -167,13 +203,6 @@ export function Dashboard({
           )}
         </nav>
         <div className="sidebar-bottom">
-          <div className="w-sidebar-note">
-            <ShieldCheck size={16} />
-            <div>
-              <strong>Your workspace, private.</strong>
-              <p>Agents and settings belong to your organization.</p>
-            </div>
-          </div>
           <div className="profile">
             <span className="user-avatar">{initial.viewer.name[0]}</span>
             <span>
@@ -201,47 +230,64 @@ export function Dashboard({
         </div>
       </aside>
       <div className="main-shell">
-        <header className="topbar">
+        <header className={`topbar ${section === "chat" ? "chat-topbar" : ""}`}>
           <div className="w-breadcrumb">
-            <span>Workspace</span>
-            <ChevronRight size={13} />
             <strong>
               {section === "workflows"
-                ? "AI Jobs"
-                : section === "settings"
-                  ? "Settings"
-                  : section === "integrations"
-                    ? "Integrations"
-                    : section === "agents"
-                      ? "Agents"
-                      : "Agent chat"}
+                ? "Jobs & activity"
+                : section === "billing"
+                  ? "Billing & usage"
+                  : section === "settings"
+                    ? "Settings"
+                    : section === "integrations"
+                      ? "Integrations"
+                      : section === "agents"
+                        ? "AI Team"
+                        : section === "chat"
+                          ? "Chat with Alex"
+                          : "Dashboard"}
             </strong>
           </div>
           <nav className="w-mobile-nav" aria-label="Workspace pages">
             <Link
+              href="/dashboard/chat"
+              aria-current={section === "chat" ? "page" : undefined}
+            >
+              Chat with Alex
+            </Link>
+            <Link
               href="/dashboard/workflows"
               aria-current={section === "workflows" ? "page" : undefined}
             >
-              Activity
+              Jobs
+              {completionBadge}
             </Link>
             <Link
               href="/dashboard"
               aria-current={section === "overview" ? "page" : undefined}
             >
-              Ask Alex
+              Dashboard
             </Link>
             <Link
               href="/dashboard/agents"
               aria-current={section === "agents" ? "page" : undefined}
             >
-              AI Team
+              AI Employees
             </Link>
             <Link
               href="/dashboard/integrations"
               aria-current={section === "integrations" ? "page" : undefined}
             >
-              Connected Apps
+              Integrations
             </Link>
+            {owner && (
+              <Link
+                href="/dashboard/billing"
+                aria-current={section === "billing" ? "page" : undefined}
+              >
+                Billing &amp; usage
+              </Link>
+            )}
             {owner && (
               <Link
                 href="/dashboard/settings"
@@ -251,12 +297,6 @@ export function Dashboard({
               </Link>
             )}
           </nav>
-          <span
-            className={`w-provider ${initial.geminiEnabled ? "is-live" : ""}`}
-          >
-            <span />
-            {initial.geminiEnabled ? "Gemini enabled" : "Template mode"}
-          </span>
           <button
             className="icon-button w-mobile-logout"
             aria-label="Sign out"
@@ -276,16 +316,15 @@ export function Dashboard({
         >
           <main
             key={section}
-            className={`main-content ${section === "overview" ? "ac-main-content" : ""}`}
+            className={`main-content ${section === "chat" ? "ac-main-content" : ""}`}
           >
             {section === "agents" && (
               <div className="page-heading">
                 <div>
-                  <span className="w-eyebrow">YOUR AI WORKSPACE</span>
-                  <h1>{section === "agents" ? "Your agents" : "Agent chat"}</h1>
+                  <h1>{section === "agents" ? "Your AI team" : "Alex"}</h1>
                   <p>
                     {section === "agents"
-                      ? "Create agents and give them clear instructions."
+                      ? "A small team. Clear roles. Work that moves forward."
                       : "Try an inquiry and inspect the structured response."}
                   </p>
                 </div>
@@ -299,7 +338,7 @@ export function Dashboard({
                     }}
                   >
                     <Plus size={17} />
-                    Create agent
+                    Add employee
                   </button>
                 )}
               </div>
@@ -319,7 +358,7 @@ export function Dashboard({
                   <Bot size={18} />
                 </span>
                 <div>
-                  <h2>{editing ? "Edit agent" : "Create agent"}</h2>
+                  <h2>{editing ? "Edit agent" : "Add employee"}</h2>
                   <p>A clear purpose. A little direction. Ready to help.</p>
                 </div>
               </div>
@@ -343,6 +382,12 @@ export function Dashboard({
                       <option>Supervisor</option>
                       <option>Sales</option>
                       <option>Booking</option>
+                      <option>Customer Support</option>
+                      <option>Marketing</option>
+                      <option>Research</option>
+                      <option>Operations</option>
+                      <option>Finance</option>
+                      <option>Custom</option>
                     </select>
                   </label>
                   <label>
@@ -394,10 +439,12 @@ export function Dashboard({
                   </span>
                   <div>
                     <h2>
-                      All agents{" "}
+                      Your employees{" "}
                       <span className="w-count">{agents.length}</span>
                     </h2>
-                    <p>Your team, ready when you are.</p>
+                    <p>
+                      Set the direction. Give each employee a clear purpose.
+                    </p>
                   </div>
                 </div>
                 {agents.length ? (
@@ -424,10 +471,30 @@ export function Dashboard({
                                 <span className="w-agent-avatar">
                                   <Bot size={19} />
                                 </span>
-                                <strong>{agent.name}</strong>
+                                <span>
+                                  <strong>{agent.name}</strong>
+                                  <small className="employee-purpose">
+                                    {agent.role === "Supervisor"
+                                      ? "Coordinates your team"
+                                      : agent.role === "Sales"
+                                        ? "Moves conversations forward"
+                                        : "Keeps your calendar moving"}
+                                  </small>
+                                </span>
                               </span>
                             </td>
-                            <td>{agent.role}</td>
+                            <td>
+                              <details className="employee-profile">
+                                <summary>
+                                  {agent.role}
+                                  <ChevronRight size={13} />
+                                </summary>
+                                <p>
+                                  {agent.instructions ||
+                                    "No instructions yet. Ask your workspace owner to define this employee’s role."}
+                                </p>
+                              </details>
+                            </td>
                             <td>
                               <span className={`w-status ${agent.status}`}>
                                 <i />
@@ -436,16 +503,46 @@ export function Dashboard({
                             </td>
                             <td>
                               {owner && (
-                                <button
-                                  className="button"
-                                  disabled={pending}
-                                  onClick={() => {
-                                    setEditing(agent);
-                                    setShowForm(true);
-                                  }}
-                                >
-                                  Edit
-                                </button>
+                                <>
+                                  <button
+                                    className="button"
+                                    disabled={pending}
+                                    onClick={() => {
+                                      setEditing(agent);
+                                      setShowForm(true);
+                                    }}
+                                  >
+                                    Edit
+                                  </button>{" "}
+                                  <button
+                                    className="button"
+                                    disabled={pending}
+                                    onClick={() => {
+                                      if (
+                                        !window.confirm(
+                                          `Remove ${agent.name} from your team?`,
+                                        )
+                                      )
+                                        return;
+                                      void perform(async () => {
+                                        await request(
+                                          `agents/${agent.id}`,
+                                          {},
+                                          "DELETE",
+                                        );
+                                        const response =
+                                          await fetch("/api/agents");
+                                        if (!response.ok)
+                                          throw new Error(
+                                            "Could not refresh employees.",
+                                          );
+                                        setAgents(await response.json());
+                                      });
+                                    }}
+                                  >
+                                    Remove
+                                  </button>
+                                </>
                               )}{" "}
                               <button
                                 className="button"
@@ -471,18 +568,41 @@ export function Dashboard({
                 )}
               </section>
             ) : section === "workflows" ? (
-              <Jobs agents={agents} owner={owner} />
+              <Jobs
+                agents={agents}
+                owner={owner}
+                notifications={jobNotifications}
+              />
+            ) : section === "billing" ? (
+              <WorkspaceControls />
             ) : section === "settings" ? (
               owner ? (
                 <>
-                  <WorkspaceControls />
-                  <AIUsage />
+                  <BusinessSettings business={initial.business} />
+                  <a className="button" href="/dashboard/billing">
+                    Billing &amp; usage
+                  </a>
                 </>
               ) : (
-                <p>AI Usage is available to workspace owners.</p>
+                <p>Settings are available to workspace owners.</p>
               )
             ) : section === "integrations" ? (
               <Integrations />
+            ) : section === "overview" ? (
+              <DashboardOverview
+                name={initial.viewer.name}
+                onboardingKey={`${initial.viewer.orgId}:${initial.viewer.id}`}
+                agents={agents}
+                owner={owner}
+                onChat={(draft) => {
+                  sessionStorage.setItem("alex-dashboard-draft", draft);
+                  window.location.href = "/dashboard/chat";
+                }}
+                onCreate={() => {
+                  setEditing(null);
+                  setShowForm(true);
+                }}
+              />
             ) : (
               <AgentChat
                 agents={agents}
@@ -505,7 +625,7 @@ export function Dashboard({
               className="agent-assistant"
               hidden={!assistantOpen}
               inert={!assistantOpen}
-              aria-label="AgentOS AI assistant"
+              aria-label="Auvantra AI assistant"
             >
               <AgentChat
                 compact

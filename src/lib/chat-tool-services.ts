@@ -1,6 +1,19 @@
+import { createInternalEmployees } from "./internal-employees";
+import { employeeRequest } from "./employee-intent";
+import { saveChatSource, assertChatReplySource } from "./chat-source-evidence";
+import { reserveMessaging } from "./messaging-budget";
+import { enforcePolicy, actionPolicy, invitationPolicy } from "./intent-policy";
+import { requireSafeIntent, requireSafeActionIntent } from "./intent-gate";
+import { executionDiagnostic } from "./execution-diagnostic";
+import {
+  bulkMailSend,
+  bulkCampaignBlockedMessage,
+} from "./mail-capability-policy";
 import "server-only";
 import { schemaFingerprint } from "./procedure-memory";
-import { meterWorkspace } from "./billing";
+import { meterWorkspace, workspaceEntitlement } from "./billing";
+import { assertApplicationAccess } from "./application-entitlements";
+import { workerDatabase } from "./workflows/services";
 import { WorkspaceUsage } from "./workspace-usage";
 import { createHash } from "node:crypto";
 import { authorizedCatalog } from "./capability-catalog";
@@ -118,6 +131,7 @@ export function chatToolServices(
     import("./chat-tools").AppToolDefinition
   >();
   const discover: ChatToolServices["discover"] = async (toolkits, query) => {
+    if (objective) await requireSafeIntent(objective, signal);
     const auth = await authorization();
     const allowed = toolkits.filter((t) => auth.connected.includes(t)).sort();
     if (!allowed.length) return [];
@@ -208,6 +222,9 @@ export function chatToolServices(
   return {
     prepare: async (question) => {
       objective = question;
+      await requireSafeIntent(objective, signal);
+      if (employeeRequest(question)?.operation === "internal_employee_creation")
+        return { connected: [], definitions: [] };
       const auth = await authorization();
       // A multi-app objective may name Gmail while its source is Sheets. Rank all authorized capabilities.
       const normalized = question.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -238,6 +255,42 @@ export function chatToolServices(
         authorizationKey: createHash("sha256").update(auth.scope).digest("hex"),
       };
     },
+    createEmployees: async (input) => {
+      if (!turn || execution?.readOnly)
+        throw new Error(
+          "Internal employee creation requires an active owner chat request.",
+        );
+      await execution?.authorize?.();
+      const database = execution?.database || (await createClient());
+      const active = await database
+        .from("chat_conversations")
+        .select("pending_request")
+        .eq("id", turn.conversationId)
+        .eq("organization_id", viewer.orgId)
+        .eq("user_id", viewer.id)
+        .single();
+      if (active.error || active.data?.pending_request !== turn.requestId)
+        throw new Error("This chat request is no longer active.");
+      const original = await database
+        .from("chat_messages")
+        .select("content")
+        .eq("conversation_id", turn.conversationId)
+        .eq("request_id", turn.requestId)
+        .eq("role", "user")
+        .single();
+      if (original.error || !original.data)
+        throw new Error(
+          "The original employee creation request could not be verified.",
+        );
+      // Cookie-authenticated client preserves auth.uid(); never substitute service-role authorization.
+      return createInternalEmployees(
+        await createClient(),
+        viewer,
+        original.data.content,
+        input,
+        turn.requestId,
+      );
+    },
     workflow: (input) =>
       execution?.readOnly
         ? Promise.resolve({
@@ -250,6 +303,10 @@ export function chatToolServices(
     discover,
     describe,
     execute: async (tool, args) => {
+      await requireSafeIntent(objective, signal);
+      enforcePolicy(
+        actionPolicy(tool.slug, args, needsToolApproval(tool.slug)),
+      );
       await execution?.authorize?.();
       if (execution?.readOnly && needsToolApproval(tool.slug))
         return {
@@ -284,12 +341,21 @@ export function chatToolServices(
         currentTool.toolkit?.slug !== tool.toolkit ||
         schemaFingerprint(currentTool.inputParameters) !==
           schemaFingerprint(tool.inputParameters)
-      )
+      ) {
+        const auth = await authorization();
+        chatToolCache.invalidate(auth.scope, "schema:" + tool.slug);
+        metadataDefinitions.delete(tool.slug);
         return {
           successful: false,
+          schemaChanged: true,
+          diagnostic: executionDiagnostic(
+            "The tool schema changed. Retrieve its current schema before repairing arguments.",
+            { tool: tool.slug, args },
+          ),
           error:
-            "The app's tool schema changed. Prepare a fresh action for review.",
+            "The app's tool schema changed. Retrieve the current schema and prepare a fresh action for review.",
         };
+      }
       // Resolve credentials afresh, on the server, immediately before every call.
       // Never accept account IDs, user identity, or authentication from Gemini.
       const accounts = await getComposio().connectedAccounts.list(
@@ -331,6 +397,32 @@ export function chatToolServices(
           successful: false,
           error: "This chat action was stopped or is no longer active.",
         };
+      if (!objective) {
+        const original = await database
+          .from("chat_messages")
+          .select("content")
+          .eq("conversation_id", turn.conversationId)
+          .eq("request_id", turn.requestId)
+          .eq("role", "user")
+          .single();
+        if (original.error || !original.data)
+          throw new Error("Please start a fresh request before acting.");
+        objective = original.data.content;
+      }
+      await requireSafeActionIntent(
+        objective,
+        objective,
+        {
+          tool: tool.slug,
+          toolkit: tool.toolkit,
+          args,
+          write: needsToolApproval(tool.slug),
+        },
+        signal,
+      );
+      const invitation = invitationPolicy(objective, tool.slug, args);
+      if (invitation) enforcePolicy(invitation);
+
       if (/^GMAIL_.*(SEND|REPLY)/.test(tool.slug)) {
         // Recover the original request on approval callbacks; approval never broadens its scope.
         if (!objective) {
@@ -349,19 +441,37 @@ export function chatToolServices(
             };
           objective = original.data.content;
         }
-        if (leadCampaignObjective(objective))
+        if (leadCampaignObjective(objective) || bulkMailSend(objective, args))
           return {
             successful: false,
-            error:
-              "Campaign sending requires verified suppressions, Gmail capacity, a complete exact recipient preview and explicit batch approval. Per-message approval alone does not authorize this campaign.",
+            error: bulkCampaignBlockedMessage,
           };
       }
-      const mode = permissionMode(
+      const evidenceAction = {
+        tool: tool.slug,
+        toolkit: tool.toolkit,
+        version: tool.version!,
+        accountId: active[0].id,
+        args,
+        write: needsToolApproval(tool.slug),
+        approval: true,
+      };
+      assertChatReplySource(
+        db(),
+        { ...viewer, conversationId: turn.conversationId },
+        evidenceAction,
+      );
+      const entitlement = await workspaceEntitlement(workerDatabase(), viewer);
+      const configuredMode = permissionMode(
         db(),
         viewer,
         active[0].id,
         conversation.data.agent_id,
       );
+      const mode =
+        entitlement.plan === "trial" && configuredMode === "allow"
+          ? "ask"
+          : configuredMode;
       if (mode === "block")
         return {
           successful: false,
@@ -424,8 +534,16 @@ export function chatToolServices(
         args,
         async () => {
           signal.throwIfAborted();
-          await meterWorkspace(
+          await assertApplicationAccess(workerDatabase(), viewer, tool.toolkit);
+          await reserveMessaging(
             database,
+            viewer,
+            tool.slug,
+            args,
+            needsToolApproval(tool.slug),
+          );
+          await meterWorkspace(
+            workerDatabase(),
             viewer,
             "tool_calls",
             `chat:${turn.requestId}:${active[0].id}:${tool.slug}:${createHash("sha256").update(stableToolKey(args)).digest("hex")}`,
@@ -472,6 +590,12 @@ export function chatToolServices(
               );
             }
           }
+          saveChatSource(
+            db(),
+            { ...viewer, conversationId: turn.conversationId },
+            evidenceAction,
+            { successful: confirmedToolResult(result), data: result.data },
+          );
           return {
             ...toolResultPayload({
               data: result.data,
@@ -481,6 +605,15 @@ export function chatToolServices(
                 : toolFailureMessage(result, tool.toolkit),
               logId: result.log_id,
             }),
+            ...(!confirmedToolResult(result)
+              ? {
+                  diagnostic: executionDiagnostic(result, {
+                    tool: tool.slug,
+                    accountId: active[0].id,
+                    args,
+                  }),
+                }
+              : {}),
             accountId: active[0].id,
             observation: observeToolResult(result.data),
             toolVersion: tool.version,

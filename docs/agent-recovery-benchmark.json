@@ -1,0 +1,30 @@
+{
+  "generatedAt": "2026-11-06T21:58:02.437Z",
+  "scope": "Synthetic temporary CRM read failure, cooldown, replacement worker, verified completion. Baseline disables only prepared-read reuse. No real provider or Gemini calls.",
+  "baseline": {
+    "runs": 30,
+    "completed": 30,
+    "modelRequestsPerJob": 6,
+    "toolCallsPerJob": 2,
+    "preparationsPerJob": 2,
+    "medianInProcessMs": 1.2840969999999743
+  },
+  "repaired": {
+    "runs": 30,
+    "completed": 30,
+    "modelRequestsPerJob": 4,
+    "toolCallsPerJob": 2,
+    "preparationsPerJob": 1,
+    "medianInProcessMs": 0.8812740000000758
+  },
+  "deterministicDataset": {
+    "rows": 5000,
+    "durableDataBytes": 158903,
+    "modelProjectionBytes": 543,
+    "sum": 10000,
+    "modelCallsForAggregation": 0
+  },
+  "realGeminiTokenUsage": null,
+  "realGeminiCost": null,
+  "realProviderLatencyMs": null
+}

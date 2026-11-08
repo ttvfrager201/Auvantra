@@ -306,7 +306,7 @@ export function Integrations() {
     >
       <header className="integrations-heading">
         <div>
-          <h1 id="integrations-title">Integrations</h1>
+          <h1 id="integrations-title">Connected apps</h1>
           <p>Manage your connected apps and AI permissions.</p>
         </div>
         <span className="integrations-marketplace">Marketplace</span>

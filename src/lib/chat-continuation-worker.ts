@@ -1,5 +1,6 @@
 import { recordModelUsage } from "./workspace-usage";
-import { meterWorkspace } from "./billing";
+import { reserveAllowance, settleAllowance } from "./usage-reservations";
+import { persistModelCost } from "./provider-costs";
 import { abortable } from "./abort";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -105,24 +106,42 @@ export async function tickChatContinuation(database: SupabaseClient) {
       () => {},
     );
     const { client, model } = await abortable(geminiConfig(), signal);
+    let modelReservation: string | undefined;
     const result = await generateToolChat({
       client,
       model,
-      beforeModel: (n) =>
-        meterWorkspace(
+      beforeModel: async (n) => {
+        modelReservation = await reserveAllowance(
           database,
           task.viewer,
-          "model_requests",
-          `chat:${task.requestId}:${n}`,
-        ),
-      onModelUsage: async (n, usage, actualModel) =>
+          "work_credits",
+          `chat-model:${task.requestId}:${n}:${crypto.randomUUID()}`,
+          100,
+          true,
+        );
+      },
+      onModelFailure: async () => {
+        console.warn("billing_model_usage_unknown", {
+          reservation: modelReservation,
+        });
+      },
+      onModelUsage: async (n, usage, actualModel) => {
         recordModelUsage(
           db(),
           task.viewer.orgId,
           `chat:${task.requestId}:${n}`,
           actualModel,
           usage,
-        ),
+        );
+        await persistModelCost(
+          database,
+          task.viewer,
+          `chat-model:${modelReservation}`,
+          actualModel,
+          usage,
+          modelReservation,
+        );
+      },
       contents: [],
       systemInstruction: "",
       tools,
@@ -147,6 +166,12 @@ export async function tickChatContinuation(database: SupabaseClient) {
       transition("cancelled");
       return true;
     }
+    const chatReservation = await reserveAllowance(
+      database,
+      task.viewer,
+      "chat_messages",
+      `chat-message:${task.requestId}`,
+    );
     const saved = await database.from("chat_messages").upsert(
       {
         conversation_id: task.conversationId,
@@ -168,6 +193,7 @@ export async function tickChatContinuation(database: SupabaseClient) {
       },
     );
     if (saved.error) throw new Error("Could not persist the continued reply.");
+    await settleAllowance(database, chatReservation, 1);
     const released = await database
       .from("chat_conversations")
       .update({

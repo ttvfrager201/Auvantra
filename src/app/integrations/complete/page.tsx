@@ -21,7 +21,7 @@ export default function IntegrationComplete() {
           You can close this window. Your chat will check the connection status
           automatically.
         </p>
-        <a href="/dashboard">Open AgentOS</a>
+        <a href="/dashboard">Open Auvantra</a>
       </div>
     </main>
   );

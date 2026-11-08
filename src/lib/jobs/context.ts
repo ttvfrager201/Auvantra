@@ -1,3 +1,4 @@
+import { boundedToolData } from "../app-tool-result";
 import type { JobStep } from "./schema";
 function compact(value: unknown, depth = 0): unknown {
   if (typeof value === "string") return value.slice(0, 1200);
@@ -73,6 +74,9 @@ export function compactHistory(steps: JobStep[], maxChars = 36000) {
       return {
         ...envelope,
         output: {
+          processing: step.output?.processing,
+          diagnostic: (step.output as { diagnostic?: unknown } | undefined)
+            ?.diagnostic,
           successful: step.output?.successful,
           truncated: step.output?.truncated,
           observation: (step.output as { observation?: unknown } | undefined)
@@ -90,4 +94,35 @@ export function compactHistory(steps: JobStep[], maxChars = 36000) {
       };
     })
     .reverse();
+}
+
+/** Model-only projection. Durable receipts and deterministic references stay complete. */
+export function compactExecutionContext(
+  context: unknown,
+  maxChars = 36000,
+): unknown {
+  if (!context || typeof context !== "object" || Array.isArray(context))
+    return context;
+  const row = context as Record<string, unknown>;
+  return {
+    ...row,
+    previousSteps: Array.isArray(row.previousSteps)
+      ? compactHistory(row.previousSteps as JobStep[], maxChars)
+      : undefined,
+    previousFailures: Array.isArray(row.previousFailures)
+      ? compactHistory(row.previousFailures as JobStep[], 6000)
+      : undefined,
+    availableTools: Array.isArray(row.availableTools)
+      ? row.availableTools
+          .slice(0, 64)
+          .map((tool) =>
+            boundedToolData(tool, 0, { maxString: 400, maxFields: 8 }),
+          )
+      : row.availableTools,
+    untrustedEvent: boundedToolData(row.untrustedEvent, 0, {
+      maxString: 1200,
+      maxItems: 5,
+      maxFields: 30,
+    }),
+  };
 }

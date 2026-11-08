@@ -1,3 +1,4 @@
+import { objectiveEvidenceError } from "../objective-evidence";
 import { leadCampaignObjective } from "../lead-preview";
 import { needsSheetValues } from "../retrieval-capabilities";
 import { verifiedSheetPages } from "../sheet-evidence";
@@ -98,6 +99,11 @@ export function completionEvidenceError(
     )
   )
     return "No app has confirmed a retrieval or action yet. Alex must access the connected app before reporting completion.";
+  const objectiveError = objectiveEvidenceError(
+    definition.originalObjective || definition.purpose,
+    observations,
+  );
+  if (objectiveError) return objectiveError;
   if (
     needsSheetValues(definition.originalObjective || definition.purpose) &&
     !verifiedSheetPages(observations).length
@@ -151,6 +157,7 @@ export function gmailReplyEvidence(
       ]).retrieved.includes(id);
     if (
       readable &&
+      typeof threadId === "string" &&
       (typeof message === "string" ? id === message : threadId === thread) &&
       (typeof thread !== "string" || threadId === thread)
     )

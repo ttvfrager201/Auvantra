@@ -1,7 +1,7 @@
 export type Agent = {
   id: string;
   name: string;
-  role: "Supervisor" | "Sales" | "Booking";
+  role: string;
   instructions: string;
   status: "active" | "paused";
   toolLimit: number;

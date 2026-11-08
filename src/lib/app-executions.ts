@@ -1,3 +1,4 @@
+import { executionDiagnostic } from "./execution-diagnostic";
 import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 
@@ -102,8 +103,13 @@ export async function executeOnce(
   let result: Record<string, unknown>;
   try {
     result = await execute();
-  } catch {
+  } catch (error) {
     result = {
+      diagnostic: executionDiagnostic(error, {
+        tool,
+        args,
+        accountId: identity.accountId,
+      }),
       successful: false,
       outcomeUnknown: true,
       error:

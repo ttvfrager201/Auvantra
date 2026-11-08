@@ -3,6 +3,9 @@ import { createClient } from "@/lib/supabase/server";
 import { provisionWorkspace } from "@/lib/supabase/workspace";
 export async function GET(request: NextRequest) {
   const origin = new URL(process.env.APP_URL || request.url).origin;
+  if (request.nextUrl.searchParams.has("error")) {
+    return NextResponse.redirect(origin + "/login?error=oauth");
+  }
   const code = request.nextUrl.searchParams.get("code");
   if (code) {
     const client = await createClient();
@@ -16,5 +19,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.redirect(origin + "/dashboard");
     }
   }
-  return NextResponse.redirect(origin + "/login?error=confirmation");
+  return NextResponse.redirect(
+    origin + (code ? "/login?error=oauth" : "/login?error=confirmation"),
+  );
 }

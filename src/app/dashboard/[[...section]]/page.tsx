@@ -8,13 +8,27 @@ export default async function Page({
 }: {
   params: Promise<{ section?: string[] }>;
 }) {
-  const user = await viewer();
-  if (!user) redirect((await identity()) ? "/onboarding" : "/login");
   const parts = (await params).section || [];
+  const user = await viewer();
+  if (!user)
+    redirect(
+      (await identity())
+        ? "/onboarding"
+        : parts[0] === "billing"
+          ? "/login?billing=1"
+          : "/login",
+    );
   const section = parts[0] || "overview";
   if (
     parts.length > 1 ||
-    !["overview", "agents", "integrations"].includes(section)
+    ![
+      "overview",
+      "chat",
+      "agents",
+      "integrations",
+      "settings",
+      "billing",
+    ].includes(section)
   )
     redirect("/dashboard");
   const w = await loadWorkspace(user);

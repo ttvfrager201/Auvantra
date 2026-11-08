@@ -1,0 +1,213 @@
+AUVANTRA: BACKGROUND WORKERS AND RAILWAY PRODUCTION
+
+HOW BACKGROUND WORKERS WORK
+
+Background workers let AI jobs continue after you close the website.
+
+1. The website saves a job when someone clicks Start.
+2. The worker picks it up, checks permissions and allowances, and runs the next step.
+3. It saves progress, results, and approval requests.
+4. The dashboard reads that saved progress and shows updates and completion notifications.
+
+When approval is needed, the worker pauses that job until you review it.
+The worker also handles schedules, incoming app events, and longer chat continuations.
+Saved checkpoints help it recover after restarts. External actions with uncertain
+outcomes require verification before retrying, to avoid duplicate actions.
+
+The existing worker command is:
+
+    npm run workflows:worker
+
+The website command is:
+
+    npm start
+
+Starting the website alone does not start the worker. These commands assume a
+runtime containing the required source files and dependencies. The current
+standalone web Docker image does not contain the TypeScript worker runtime.
+
+RECOMMENDED INITIAL RAILWAY SETUP
+
+Your current website and worker must access the same persistent local files,
+in addition to Supabase. Some permissions, legacy workflow state, and chat
+continuations still use local SQLite storage.
+
+For this architecture, the recommended initial setup is:
+
+    One Railway service
+        - Website process
+        - Background worker process
+        - Process supervisor for both
+        - Persistent volume mounted at /data
+
+    Existing Supabase project
+        - Accounts and workspace membership
+        - Subscriptions and billing usage
+        - Durable jobs, steps, events, and execution records
+
+Separate Railway services with separate disks do not satisfy the current
+shared-storage requirement. Using the same AGENTOS_DATA_DIR value in two
+services does not make their separate filesystems shared.
+
+The combined-service arrangement is a recommendation for the current code,
+not a claim that the repository already contains a ready-to-deploy combined image.
+A future architecture could move the remaining shared local state into managed
+storage and deploy the website and worker independently.
+
+PRODUCTION SETUP STEPS
+
+1. Prepare the production runtime.
+
+   The current Dockerfile's default image starts only the website. It has a
+   separate worker build target, but needs a combined runtime for the recommended
+   Railway arrangement. That runtime must include both sets of dependencies and
+   worker source files.
+
+   Use a process supervisor that starts both processes, handles shutdown signals,
+   and either restarts failed processes or exits the container so Railway can
+   restart the service. Handle the worker's intentional reload exits too.
+
+   The web process must listen on 0.0.0.0 and Railway's PORT environment variable.
+
+   Resolve the existing missing test-fixture errors, then verify typecheck,
+   production build, and core tests before deploying.
+
+2. Deploy the GitHub repository to Railway.
+
+   Connect the repository and configure Railway to build the prepared Dockerfile.
+   Railway detects a root-level file named Dockerfile. A custom Dockerfile path
+   can be selected with RAILWAY_DOCKERFILE_PATH.
+
+3. Add persistent storage.
+
+   Attach a Railway volume at:
+
+       /data
+
+   Set:
+
+       AGENTOS_DATA_DIR=/data
+
+   Both processes must use this same directory in the same service.
+   Verify volume permissions allow the application's runtime user to write there.
+   Keep one replica. Railway currently does not support replicas for services
+   with volumes. Volume-backed redeployments can have a short interruption.
+
+   If keeping existing local permissions or continuation history, transfer the
+   existing data directory consistently while writes are stopped. Connecting
+   the same Supabase project alone does not transfer local SQLite data.
+
+4. Configure production environment variables in Railway.
+
+   Main settings:
+
+       NODE_ENV=production
+       APP_URL=https://your-public-domain.example
+       AGENTOS_DATA_DIR=/data
+       BILLING_ENFORCEMENT=true
+       ENABLE_GEMINI=true
+
+   Supabase:
+
+       SUPABASE_URL
+       SUPABASE_PUBLISHABLE_KEY
+       SUPABASE_SERVICE_ROLE_KEY
+
+   AI and connected apps:
+
+       GEMINI_API_KEY
+       COMPOSIO_API_KEY
+       COMPOSIO_WEBHOOK_SECRET
+
+   Stripe:
+
+       STRIPE_SECRET_KEY
+       STRIPE_WEBHOOK_SECRET
+       STRIPE_PRICE_STARTER
+       STRIPE_PRICE_PRO
+       STRIPE_PRICE_BUSINESS
+       STRIPE_PORTAL_CONFIGURATION (if using a specific portal configuration)
+
+   For an authorized live-billing deployment, the current code also requires:
+
+       STRIPE_LIVE_AUTHORIZED=true
+
+   Use matching live Stripe credentials, prices, portal configuration, and webhook
+   signing secret for real payments. Test-mode payments are simulated.
+   Do not expose service-role keys or provider secrets through NEXT_PUBLIC_ variables.
+   Review .env.example for other settings relevant to enabled features.
+
+5. Configure the public domain and callbacks.
+
+   Set APP_URL to the exact HTTPS origin customers will use.
+   Update Supabase's Site URL and allowed authentication callback URLs.
+   Update the relevant provider OAuth redirects and Composio connection settings.
+   Configure Composio webhook delivery for the production deployment.
+
+   Register the Stripe webhook at:
+
+       https://your-public-domain.example/api/webhooks/stripe
+
+   Enable the subscription, checkout, invoice, and other event types handled by
+   the current webhook route. Verify actual signed deliveries succeed.
+   Verify the portal is configured to invoice upgrades immediately.
+   Apply reviewed database migrations before enabling customer use.
+
+6. Keep the service running and monitor it.
+
+   Disable Railway's Serverless/app-sleeping option for this service.
+   Scheduled and event-driven work needs the worker available without website visits.
+   Configure an appropriate Railway restart policy and inspect both processes' logs.
+
+   The existing /api/worker-health endpoint requires a signed-in workspace owner.
+   It cannot be used directly as an unauthenticated Railway deployment healthcheck.
+   Add a minimal public readiness endpoint if using Railway's HTTP healthcheck.
+   Keep sensitive worker and queue details behind authentication.
+
+   Railway's deployment healthchecks are not continuous uptime monitoring.
+   Arrange ongoing alerts for a stopped or stalled worker, unavailable website,
+   failed webhook deliveries, and full storage.
+
+7. Test before opening the service to customers.
+
+   - Sign up, sign in, and verify authentication redirects.
+   - Connect an app and run a small read-only first task.
+   - Close the browser and confirm the worker completes the job.
+   - Reopen the dashboard and check the result and completion notification.
+   - Verify approval-required jobs pause and resume correctly.
+   - Test a scheduled job and an app-event trigger.
+   - Restart the service and check saved progress and duplicate-action protection.
+   - Verify paid access, upgrades, failed payments, cancellations, and usage limits.
+   - Configure backups for Supabase and the local persistent data.
+   - Test restoring a backup.
+
+CURRENT REPOSITORY REFERENCES
+
+    Dockerfile
+    compose.yaml
+    scripts/workflow-worker.ts
+    docs/DEPLOYMENT.md
+    .env.example
+
+RAILWAY DOCUMENTATION
+
+Background workers:
+https://railway.com/guides/cron-workers-queues
+
+Dockerfile builds:
+https://docs.railway.com/builds/dockerfiles
+
+Volumes and limitations:
+https://docs.railway.com/volumes/reference
+
+Serverless/app sleeping:
+https://docs.railway.com/deployments/serverless
+
+Restart policy:
+https://docs.railway.com/deployments/restart-policy
+
+Deployment healthchecks:
+https://docs.railway.com/deployments/healthchecks
+
+This file is an explanation and deployment checklist. Creating it does not
+configure Railway, deploy the website, or enable live payments.

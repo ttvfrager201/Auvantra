@@ -411,13 +411,17 @@ export function CampaignReview({
         <summary>
           <ShieldCheck size={16} />
           <strong>Delivery requirements</strong>
-          <span>{preview.blockers.length} checks pending</span>
+          <span>Separate sending approval required</span>
         </summary>
-        <p>Preview confirmation and permission to send are separate steps.</p>
+        <p>
+          Your messages are prepared. Open delivery setup to verify your sender and
+          unsubscribe list, then review and authorize the exact sending batch.
+        </p>
         <ul>
-          {preview.blockers.map((blocker) => (
-            <li key={blocker}>{blocker}</li>
-          ))}
+          <li>
+            Confirming this preview does not send messages. Delivery setup shows
+            the actual readiness checks and a separate Approve and send action.
+          </li>
         </ul>
       </details>
       <footer className="campaign-review-footer">

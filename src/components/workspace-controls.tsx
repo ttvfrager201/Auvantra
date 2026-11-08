@@ -2,10 +2,48 @@
 import { useEffect, useState } from "react";
 type Billing = {
   configured: boolean;
+  currentPlan: string | null;
+  pendingPlan?: string | null;
+  currentLimits: {
+    chatMessages: number;
+    workflowRuns: number;
+    workCredits: number;
+  } | null;
   enforced: boolean;
-  subscription?: { status: string; period_end: string };
-  usage: { kind: string; amount: number }[];
-  plans: { name: string; modelRequests: number; toolCalls: number }[];
+  subscription?: {
+    status: string;
+    price_id?: string;
+    period_end: string;
+    trial_end?: string;
+    cancel_at_period_end?: boolean;
+    canceled_at?: string | null;
+  };
+  usage: { kind: string; amount: number; reserved: number }[];
+  periodStart: string;
+  plans: {
+    name: string;
+    price?: string;
+    priceCents: number;
+    chatMessages: number;
+    workflowRuns: number;
+    workCredits: number;
+    employees: number;
+    applications: number;
+    scheduledWorkflows: number;
+    concurrentJobs: number;
+    triggers: number;
+    members: number;
+    historyDays: number;
+  }[];
+  invoices: {
+    id: string;
+    status: string;
+    currency: string;
+    amount_paid: number;
+    hosted_invoice_url: string | null;
+    invoice_pdf: string | null;
+    created_at: string;
+  }[];
 };
 type Procedure = {
   user_id: string;
@@ -18,6 +56,27 @@ type Procedure = {
 };
 export function WorkspaceControls() {
   const [billing, setBilling] = useState<Billing>();
+  const managesExisting =
+    !!billing?.currentPlan &&
+    !["canceled", "incomplete_expired", "inactive", "free"].includes(
+      billing.subscription?.status || "",
+    );
+  const subscription = billing?.subscription;
+  const cancellationScheduled =
+    subscription?.cancel_at_period_end && subscription.status === "active";
+  const canceled = subscription?.status === "canceled";
+  const periodEnd = subscription?.period_end
+    ? new Date(subscription.period_end).toLocaleDateString()
+    : null;
+  const statusLabel = canceled
+    ? "Subscription canceled"
+    : cancellationScheduled
+      ? "Cancellation scheduled"
+      : subscription?.status === "active"
+        ? "Active subscription"
+        : subscription?.status === "past_due"
+          ? "Payment overdue"
+          : "Subscription required";
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [procedures, setProcedures] = useState<Procedure[]>([]);
@@ -36,6 +95,15 @@ export function WorkspaceControls() {
   }
   useEffect(() => {
     void load();
+    const refresh = () => {
+      if (document.visibilityState === "visible") void load();
+    };
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
   }, []);
   async function openBilling(action: "checkout" | "portal", plan?: string) {
     setBusy(true);
@@ -116,47 +184,235 @@ export function WorkspaceControls() {
     }
   }
   return (
-    <section className="panel" aria-label="Workspace billing and controls">
-      <h2>Billing &amp; usage</h2>
+    <section className="panel billing-panel" aria-label="Billing and usage">
+      <div className="billing-heading">
+        <div>
+          <h2>Billing &amp; usage</h2>
+          <p>Your AI team, with a plan that fits the work.</p>
+        </div>
+        {billing?.currentPlan && (
+          <button
+            className="button"
+            disabled={busy}
+            onClick={() => void openBilling("portal")}
+          >
+            Manage billing
+          </button>
+        )}
+      </div>
       {error && <p role="alert">{error}</p>}
       {billing && (
         <>
-          <p>
-            {billing.enforced
-              ? `Subscription: ${billing.subscription?.status || "No active subscription"}`
-              : "Development mode. Subscription enforcement is off; no usage charges are created."}
-          </p>
-          <p>
-            Monthly requests protect workspace capacity. Failed attempts do not
-            count as confirmed operations.
-          </p>
-          <ul>
-            {billing.usage.map((item) => (
-              <li key={item.kind}>
-                {item.kind.replaceAll("_", " ")}: {item.amount.toLocaleString()}
-              </li>
-            ))}
-          </ul>
-          {billing.configured && (
-            <div className="jobs-controls">
-              <button
-                className="button"
-                disabled={busy}
-                onClick={() => void openBilling("portal")}
-              >
-                Manage subscription
-              </button>
-              {billing.plans.map((plan) => (
-                <button
-                  className="button"
-                  disabled={busy}
-                  key={plan.name}
-                  onClick={() => void openBilling("checkout", plan.name)}
-                >
-                  Review {plan.name} plan
-                </button>
-              ))}
+          <div
+            className="billing-summary"
+            data-active={billing.subscription?.status === "active"}
+          >
+            <span className="billing-status" role="status">
+              {statusLabel}
+            </span>
+            <h3>
+              {billing.currentPlan
+                ? billing.currentPlan[0].toUpperCase() +
+                  billing.currentPlan.slice(1)
+                : "Choose your plan"}
+            </h3>
+            <p>
+              {canceled
+                ? "Your subscription has ended. Choose a plan below to resume using Alex and your AI employees."
+                : cancellationScheduled
+                  ? `Your plan stays active${periodEnd ? ` until ${periodEnd}` : " until the end of your paid period"}. It will not renew. Manage billing to keep your subscription.`
+                  : billing.pendingPlan
+                    ? `Paid access until ${periodEnd || "the end of your billing period"}. Review your selected plan in Manage billing.`
+                    : subscription?.status === "active"
+                      ? `Next renewal ${periodEnd || "—"}`
+                      : subscription?.status === "past_due"
+                        ? "Update your payment method in Manage billing."
+                        : "Select a monthly plan below to start working with Alex and your AI employees."}
+            </p>
+          </div>
+          {billing.pendingPlan && (
+            <p role="status">
+              Your selected {billing.pendingPlan} plan has not been paid for
+              yet. Your current paid plan and allowances remain{" "}
+              {billing.currentPlan}. Review the subscription and charges in
+              Manage billing.
+            </p>
+          )}
+          {billing.subscription?.status === "past_due" && (
+            <p role="alert">
+              Your payment failed. Update your payment method in Manage
+              subscription.
+            </p>
+          )}
+          {billing.subscription?.status === "canceled" && (
+            <p role="status">
+              Your saved work is retained. Subscribing again restores access to
+              Alex and workflow execution.
+            </p>
+          )}
+          {billing.currentLimits && (
+            <div
+              className="billing-current-usage"
+              aria-label="Current cycle usage"
+            >
+              {(
+                [
+                  [
+                    "Alex messages",
+                    "chat_messages",
+                    billing.currentLimits.chatMessages,
+                  ],
+                  [
+                    "Workflow runs",
+                    "workflow_runs",
+                    billing.currentLimits.workflowRuns,
+                  ],
+                  [
+                    "Work credits",
+                    "work_credits",
+                    billing.currentLimits.workCredits,
+                  ],
+                ] as const
+              ).map(([label, meter, limit]) => {
+                const item = billing.usage.find((u) => u.kind === meter);
+                const used = Number(item?.amount || 0);
+                const reserved = Number(item?.reserved || 0);
+                const ratio = (used + reserved) / limit;
+                return (
+                  <div className="billing-meter" key={meter}>
+                    <div>
+                      <span>{label}</span>
+                      <strong>
+                        {used.toLocaleString()} / {limit.toLocaleString()}
+                      </strong>
+                    </div>
+                    <progress
+                      value={Math.min(used + reserved, limit)}
+                      max={limit}
+                    />
+                    <small>
+                      {Math.max(0, limit - used - reserved).toLocaleString()}{" "}
+                      remaining
+                      {reserved > 0
+                        ? ` · ${reserved.toLocaleString()} reserved`
+                        : ""}
+                    </small>
+                    {ratio >= 0.8 && (
+                      <p role="status">
+                        {ratio >= 1
+                          ? "Allowance exhausted. Upgrade to continue."
+                          : ratio >= 0.95
+                            ? "95% used. Your allowance is nearly exhausted."
+                            : "80% used. Review your plan before your next large task."}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
             </div>
+          )}
+          <p>
+            Work credits are your monthly budget for AI processing and actions
+            in connected apps. Longer conversations and tasks with more steps
+            use more credits. Message and workflow limits apply separately.{" "}
+            <a href="/billing-policy">See how credits are calculated</a>.
+          </p>
+          <div className="billing-plans">
+            {billing.plans.map((plan) => {
+              const current =
+                billing.currentPlan === plan.name &&
+                billing.subscription?.status === "active";
+              const specs = [
+                ["Alex messages", plan.chatMessages, "chat_messages"],
+                ["Workflow runs", plan.workflowRuns, "workflow_runs"],
+                ["Work credits", plan.workCredits, "work_credits"],
+              ] as const;
+              return (
+                <article
+                  className="billing-plan"
+                  key={plan.name}
+                  data-popular={plan.name === "pro"}
+                  data-current={current}
+                >
+                  <header>
+                    <h3>{plan.name[0].toUpperCase() + plan.name.slice(1)}</h3>
+                    {plan.name === "pro" && (
+                      <span className="billing-popular">Most popular</span>
+                    )}
+                  </header>
+                  <div className="billing-price">
+                    <strong>${plan.priceCents / 100}</strong>
+                    <span>/month</span>
+                  </div>
+                  {specs.map(([label, limit, meter]) => (
+                    <p key={meter}>
+                      {limit.toLocaleString()} {label.toLowerCase()} / month
+                    </p>
+                  ))}
+                  <p>{plan.employees} active AI employees</p>
+                  <p>
+                    {plan.name === "business" ? "Unlimited" : plan.applications}{" "}
+                    connected applications
+                    {plan.name === "business" &&
+                      " (provider limits and abuse safeguards apply)"}
+                  </p>
+                  <p>Multi-app workflows · Manual approvals</p>
+                  <button
+                    className="button"
+                    disabled={
+                      busy || current || !plan.price || !billing.configured
+                    }
+                    onClick={() =>
+                      void openBilling(
+                        managesExisting ? "portal" : "checkout",
+                        plan.name,
+                      )
+                    }
+                  >
+                    {current
+                      ? "Current plan"
+                      : billing.subscription?.status === "active"
+                        ? `Change to ${plan.name}`
+                        : `Subscribe to ${plan.name}`}
+                  </button>
+                </article>
+              );
+            })}
+          </div>
+          <h3>Billing history</h3>
+          {billing.invoices.length ? (
+            <ul>
+              {billing.invoices.map((invoice) => (
+                <li key={invoice.id}>
+                  {new Date(invoice.created_at).toLocaleDateString()} ·{" "}
+                  {(invoice.amount_paid / 100).toLocaleString(undefined, {
+                    style: "currency",
+                    currency: invoice.currency.toUpperCase(),
+                  })}{" "}
+                  · {invoice.status}{" "}
+                  {invoice.hosted_invoice_url && (
+                    <a
+                      href={invoice.hosted_invoice_url}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      View receipt
+                    </a>
+                  )}{" "}
+                  {invoice.invoice_pdf && (
+                    <a
+                      href={invoice.invoice_pdf}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      PDF
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>No invoices yet.</p>
           )}
         </>
       )}

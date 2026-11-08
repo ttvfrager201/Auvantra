@@ -19,6 +19,8 @@ export type SavedObservation = {
     args?: Record<string, unknown>;
   };
   output?: {
+    processing?: { operation: string; sourcePositions: number[] };
+    diagnostic?: import("../execution-diagnostic").ExecutionDiagnostic;
     successful?: boolean;
     truncated?: boolean;
     data?: unknown;

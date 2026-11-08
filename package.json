@@ -73,6 +73,11 @@
     "test:jobs:postgres": "tsx scripts/test-jobs-postgres.ts",
     "test:jobs:readonly": "node --conditions=react-server --env-file-if-exists=.env.local --import tsx scripts/test-autonomous-job-readonly.ts",
     "test:renderer": "playwright test -c playwright.renderer.config.ts",
-    "composio:webhook:setup": "node --conditions=react-server --env-file-if-exists=.env.local --import tsx scripts/configure-composio-webhook.ts"
+    "composio:webhook:setup": "node --conditions=react-server --env-file-if-exists=.env.local --import tsx scripts/configure-composio-webhook.ts",
+    "test:usage:visibility": "tsx --test scripts/test-usage-visibility.ts",
+    "test:billing:enforcement": "tsx --test scripts/test-billing-enforcement.ts",
+    "test:billing:plans": "tsx --test scripts/test-billing-paid-plan.ts",
+    "test:billing:postgres": "tsx scripts/test-billing-postgres.ts",
+    "stripe:configure:test": "node --env-file-if-exists=.env.local --import tsx scripts/configure-stripe-test.ts"
   }
 }

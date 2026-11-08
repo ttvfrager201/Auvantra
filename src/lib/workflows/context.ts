@@ -1,6 +1,9 @@
 import { field } from "./schema";
 
 export type WorkflowContext = {
+  executionKind?: "ai_job";
+  previousFailures?: unknown;
+  recovery?: import("../recovery-context").RecoveryHint[];
   workflowId: string;
   runId: string;
   version: number;
@@ -37,6 +40,18 @@ export function resolveReferences(
         .some((k) => ["__proto__", "prototype", "constructor"].includes(k))
     )
       throw new Error("Unsafe data reference path.");
+    if (index !== undefined && source && typeof source === "object") {
+      const receipt = source as { successful?: boolean; truncated?: boolean };
+      if (receipt.successful !== true)
+        throw new Error("Missing verified source data: " + row.$ref);
+      if (
+        receipt.truncated &&
+        !/(?:cursor|token|nextPage|next_page)/i.test(match[3] || "")
+      )
+        throw new Error(
+          "Source data is truncated. Fetch a bounded complete page before processing or acting.",
+        );
+    }
     const result = match[3] ? field(source, match[3]) : source;
     if (result === undefined)
       throw new Error(`Missing source data: ${row.$ref}`);

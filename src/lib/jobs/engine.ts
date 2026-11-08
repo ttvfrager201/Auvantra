@@ -1,3 +1,27 @@
+import { operationLabel } from "./approval-rules";
+import { sameOperation } from "./scoped-approval";
+import {
+  employeeRequest,
+  mondayEmployeeClarification,
+} from "../employee-intent";
+import {
+  IntentPolicyError,
+  deterministicIntent,
+  enforcePolicy,
+} from "../intent-policy";
+import { requireServiceIntent } from "../intent-gate";
+import {
+  referencedSourcePositions,
+  verifiedCompletionPositions,
+} from "../processing-evidence";
+import { unresolvedTruncatedReads } from "../pagination-evidence";
+import { reconsiderBlocked } from "../objective-recovery";
+import { recoveryHints } from "../recovery-context";
+import {
+  bulkMailSend,
+  bulkCampaignBlockedMessage,
+} from "../mail-capability-policy";
+import { recoveryDecision } from "../execution-recovery";
 import { executionDiagnostic } from "../execution-diagnostic";
 import { objectiveEvidenceError } from "../objective-evidence";
 import {
@@ -29,7 +53,7 @@ import {
   type WorkflowServices,
   type WorkflowMeter,
 } from "../workflows/engine";
-import { type Run, hash, dispatchHash } from "../workflows/store";
+import { type Run, hash, dispatchHash, canonical } from "../workflows/store";
 import { resolveReferences, type WorkflowContext } from "../workflows/context";
 import { processData, validateProcessingOutput } from "../workflows/processing";
 import { needsEmailContents } from "../workflows/evidence";
@@ -53,7 +77,7 @@ export function bindSources(job: Job, action: Action, history: JobStep[]) {
   if (
     action.write &&
     action.toolkit === "gmail" &&
-    needsEmailContents(job.definition)
+    (needsEmailContents(job.definition) || /REPLY/.test(action.tool))
   ) {
     const evidence = verifiedSource(job, action, history);
     if (evidence.error) throw new WorkflowFault(evidence.error, false, true);
@@ -153,7 +177,40 @@ export async function tickJob(
         )
       : undefined;
   try {
-    const definition = job.definition;
+    const approvalScope = (await store.approvalScope?.(job)) || null;
+    const grant =
+      approvalScope?.status === "active" &&
+      approvalScope.job_version === (job.job_version ?? 1) &&
+      approvalScope.scope.jobId === job.id &&
+      approvalScope.scope.organizationId === job.organization_id &&
+      approvalScope.scope.userId === job.user_id &&
+      approvalScope.scope.objective === job.objective &&
+      canonical(approvalScope.scope.definition) === canonical(job.definition) &&
+      Date.parse(approvalScope.scope.expiresAt) > Date.now()
+        ? approvalScope
+        : null;
+    if (grant) {
+      const fixed = deterministicIntent(job.objective);
+      if (fixed) enforcePolicy(fixed);
+    } else await requireServiceIntent(job.objective, services.checkIntent);
+    const definition =
+      grant || job.approved_limits
+        ? {
+            ...job.definition,
+            limits: {
+              ...job.definition.limits,
+              ...(job.approved_limits || {}),
+              ...(grant?.scope.limits || {}),
+            },
+          }
+        : job.definition;
+    const employeeAuthorization =
+      grant || job.approved_limits?.toolCalls
+        ? {
+            jobToolLimit:
+              grant?.scope.limits.toolCalls || job.approved_limits!.toolCalls!,
+          }
+        : undefined;
     if (
       job.runtime_ms >= definition.limits.runtimeMs ||
       job.cursor >= definition.limits.steps
@@ -171,9 +228,63 @@ export async function tickJob(
     );
     const user = await services.identity(identityRun(job));
     actor = user;
-    await services.employee(user, job.employee_id, Math.max(1, job.tool_calls));
+    await services.employee(
+      user,
+      job.employee_id,
+      Math.max(1, job.tool_calls),
+      employeeAuthorization,
+    );
     const history = await store.history(job);
     const outputs = history.filter((s) => s.status === "completed");
+    const resourceQuestion = mondayEmployeeClarification(job.objective);
+    if (resourceQuestion && !job.state.pending && !grant) {
+      await mutate("finish", {
+        status: "blocked",
+        outcome: outputs.some(
+          (s) => s.action?.write && s.output?.successful === true,
+        )
+          ? "partially_completed"
+          : "blocked",
+        error: resourceQuestion,
+        message: resourceQuestion,
+        elapsed: elapsed(),
+      });
+      return true;
+    }
+
+    // A deferred transient read already has exact arguments. Reuse its durable
+    // preparation instead of spending another discover/decide/prepare cycle.
+    const lastFailure = history.at(-1);
+    const retryDiagnostic = (
+      lastFailure?.output as
+        | { diagnostic?: import("../execution-diagnostic").ExecutionDiagnostic }
+        | undefined
+    )?.diagnostic;
+    if (
+      !job.state.planned &&
+      lastFailure?.status === "failed" &&
+      lastFailure.step &&
+      lastFailure.action &&
+      lastFailure.action.write === false &&
+      retryDiagnostic?.retryable &&
+      history.filter(
+        (s) =>
+          s.status === "failed" &&
+          s.action &&
+          dispatchHash(s.action as Action) ===
+            dispatchHash(lastFailure.action as Action),
+      ).length < 3
+    ) {
+      await mutate("plan", {
+        step: lastFailure.step,
+        message: "Resuming a safe read after the provider cooldown.",
+      });
+      await mutate("prepare", {
+        action: lastFailure.action,
+        hash: hash(lastFailure.action as Action),
+      });
+    }
+
     if (outputs.some((s) => s.position === job!.cursor)) {
       await mutate("advance", {
         elapsed: elapsed(),
@@ -213,10 +324,9 @@ export async function tickJob(
         await mutate("finish", {
           status: "blocked",
           elapsed: elapsed(),
-          error:
-            "Campaign preview confirmed. Delivery remains pending: verify the external suppression list, sender identity and Gmail capacity before enabling batch sending.",
+          error: bulkCampaignBlockedMessage,
           message:
-            "Exact campaign preview confirmed. No emails sent; delivery checks remain pending.",
+            "Exact campaign preview confirmed. Bulk campaign sending is blocked for now. No emails sent.",
         });
         return true;
       }
@@ -240,9 +350,15 @@ export async function tickJob(
       return true;
     }
     const context: WorkflowContext = {
+      executionKind:"ai_job",
+      recovery: recoveryHints(history),
+      previousFailures: compactHistory(
+        history.filter((s) => s.status === "failed"),
+        6000,
+      ),
       workflowId: job.id,
       runId: job.id,
-      version: 1,
+      version: job.job_version ?? 1,
       instructions: [job.objective, ...definition.instructions],
       previousSteps: outputs.map((s) => ({
         position: s.position,
@@ -252,12 +368,109 @@ export async function tickJob(
       untrustedEvent: job.input,
     };
     let step = job.state.planned;
+    let scopedAction: Action | undefined;
+    if (grant) {
+      const next = grant.scope.actions.find((a) =>
+        grant.consumed_operations
+          ? !grant.consumed_operations.some((used) => sameOperation(used, a))
+          : !grant.consumed_keys.includes(operationLabel(a)),
+      );
+      if (!next) {
+        const confirmed = grant.scope.actions.every((a) =>
+          history.some(
+            (s) =>
+              s.status === "completed" &&
+              s.output?.successful === true &&
+              s.action &&
+              sameOperation(s.action as Action, a),
+          ),
+        );
+        if (confirmed && !grant.scope.completesJob) {
+          await mutate("end_scope", {
+            elapsed: elapsed(),
+            message:
+              "All operations in this approval are confirmed. This authorization has ended; checking the remaining job objective.",
+          });
+          return true;
+        }
+        await mutate("finish", {
+          status: confirmed ? "completed" : "blocked",
+          outcome: confirmed ? "completed" : "uncertain",
+          error: confirmed
+            ? null
+            : "The approved operation limit was reached. Verify saved provider receipts before any further action.",
+          message: confirmed
+            ? "All approved operations were confirmed. Job approval has ended."
+            : "Approved operations are reserved; verification is required before further changes.",
+          elapsed: elapsed(),
+        });
+        return true;
+      }
+      if (!job.state.pending) {
+        scopedAction = { ...next };
+        step = {
+          name: `Perform ${operationLabel(next)}`,
+          employeeId: job.employee_id,
+          toolkit: next.toolkit,
+          tool: next.tool,
+          instruction: job.objective,
+          arguments: next.args,
+          approval: true,
+        };
+        await mutate("plan", {
+          step,
+          message: `Preparing approved operation ${operationLabel(next)}.`,
+        });
+      }
+    }
+
+    const internal = employeeRequest(job.objective);
+    if (internal?.operation === "internal_employee_creation") {
+      if (
+        history.some(
+          (s) =>
+            s.status === "completed" &&
+            s.action?.tool === "AGENTOS_CREATE_EMPLOYEES" &&
+            s.output?.successful === true,
+        )
+      ) {
+        await mutate("finish", {
+          status: "completed",
+          outcome: "completed",
+          elapsed: elapsed(),
+          message:
+            "Internal AI employee creation confirmed. The new employees are paused.",
+        });
+        return true;
+      }
+      if (!step) {
+        step = {
+          name: "Create internal AI employees",
+          employeeId: job.employee_id,
+          toolkit: "agentos",
+          tool: "AGENTOS_CREATE_EMPLOYEES",
+          instruction: job.objective,
+          arguments: {
+            names: internal.names,
+            objective: job.objective,
+            requestKey: job.id,
+          },
+          approval: true,
+        };
+        await mutate("plan", {
+          step,
+          message: "Preparing internal employee creation for your review.",
+        });
+      }
+    }
     if (
       leadCampaignObjective(job.objective) &&
       !job.state.pending &&
       services.discover
     ) {
-      const tools = await services.discover(definition, signal, user, meter);
+      const tools = await services.discover(definition, signal, user, meter, {
+        recovery: recoveryHints(history),
+      });
       const prerequisite = campaignReadStep(
         job.objective,
         job.employee_id,
@@ -289,7 +502,9 @@ export async function tickJob(
           "The employee runtime does not support autonomous decisions.",
         );
       const availableTools = services.discover
-        ? await services.discover(definition, signal, user, meter)
+        ? await services.discover(definition, signal, user, meter, {
+            recovery: recoveryHints(history),
+          })
         : undefined;
       const campaign = leadCampaignObjective(job.objective)
         ? campaignFromObservations(history)
@@ -402,6 +617,21 @@ export async function tickJob(
           false,
           true,
         );
+      if (decision.kind === "blocked") {
+        const repair = reconsiderBlocked(
+          decision.summary,
+          availableTools,
+          history,
+        );
+        if (repair)
+          throw new WorkflowFault(
+            repair,
+            false,
+            false,
+            0,
+            executionDiagnostic({ status: 405, message: repair }),
+          );
+      }
       if (decision.kind !== "action") {
         const receipts = outputs.filter(
           (s) =>
@@ -409,9 +639,9 @@ export async function tickJob(
         );
         if (decision.kind === "complete" && !receipts.length)
           throw new WorkflowFault(
-            "The employee has no verified tool result supporting completion.",
+            "The employee has no verified tool result supporting completion. Retrieve the necessary authorized source records.",
             false,
-            true,
+            false,
           );
         if (decision.kind === "complete") {
           const missing = objectiveEvidenceError(job.objective, outputs);
@@ -429,12 +659,11 @@ export async function tickJob(
             signal,
             meter,
           );
+          const verifiedPositions = verifiedCompletionPositions(outputs);
           if (
             !verdict.complete ||
             !verdict.positions.length ||
-            verdict.positions.some(
-              (p) => !receipts.some((s) => s.position === p),
-            )
+            verdict.positions.some((p) => !verifiedPositions.has(p))
           )
             throw new WorkflowFault(
               "The available receipts do not establish completion. " +
@@ -497,9 +726,20 @@ export async function tickJob(
           );
         output = await services.process(step, processing.input, signal, meter);
         validateProcessingOutput(processing.outputSchema, output);
-      } else output = processData(processing);
+      } else {
+        output = processData(processing);
+        if (processing.outputSchema)
+          validateProcessingOutput(processing.outputSchema, output);
+      }
       await mutate("processed", {
-        output: { successful: true, data: output },
+        output: {
+          successful: true,
+          data: output,
+          processing: {
+            operation: processing.operation,
+            sourcePositions: referencedSourcePositions(step.processing.input),
+          },
+        },
         elapsed: elapsed(),
         message: "Processed the retrieved data.",
       });
@@ -515,6 +755,7 @@ export async function tickJob(
     };
     action =
       job.state.pending ||
+      scopedAction ||
       (await services.prepare(
         user,
         resolved,
@@ -549,10 +790,17 @@ export async function tickJob(
     if (
       action.write &&
       /^GMAIL_.*(SEND|REPLY)/.test(action.tool) &&
-      leadCampaignObjective(job.objective)
+      (leadCampaignObjective(job.objective) ||
+        bulkMailSend(job.objective, action.args))
     )
+      throw new WorkflowFault(bulkCampaignBlockedMessage, false, true);
+    if (action.write && unresolvedTruncatedReads(history).length)
       throw new WorkflowFault(
-        "Campaign sending requires a complete exact batch preview, verified suppression list and Gmail capacity, commercial-email checks, and explicit batch approval. Per-action approval alone does not authorize this campaign. No email was sent.",
+        "The source is truncated. Retrieve a bounded complete source for the same query before preparing an external effect.",
+      );
+    if (action.batch && !(await store.supportsNativeBatch?.()))
+      throw new WorkflowFault(
+        "Batch execution storage is not configured yet. No provider changes were made; use a verified single-record operation until the batch migration is applied.",
         false,
         true,
       );
@@ -567,7 +815,18 @@ export async function tickJob(
       !observedRoutineReply(action, outputs)
     )
       action.approval = true;
-    await services.authorize(user, step, action, signal, definition);
+    const scopedAllowed =
+      action.write &&
+      action.approval &&
+      (await store.scopeAllows?.(job, action)) === true;
+    await services.authorize(
+      user,
+      step,
+      action,
+      signal,
+      definition,
+      scopedAllowed ? { jobScoped: true } : undefined,
+    );
     if (!job.state.pending)
       await mutate("prepare", {
         action,
@@ -580,7 +839,11 @@ export async function tickJob(
             }
           : {}),
       });
-    if (action.approval && job.state.approvedHash !== hash(action)) {
+    if (
+      action.approval &&
+      job.state.approvedHash !== hash(action) &&
+      !scopedAllowed
+    ) {
       await mutate("review", {
         elapsed: elapsed(),
         message:
@@ -604,7 +867,13 @@ export async function tickJob(
     )?.diagnostic;
     if (
       equivalentFailure &&
-      (!previousDiagnostic?.retryable || job.attempts >= 2)
+      (!previousDiagnostic?.retryable ||
+        history.filter(
+          (s) =>
+            s.status === "failed" &&
+            s.action &&
+            dispatchHash(s.action as Action) === dispatchHash(action!),
+        ).length >= 3)
     )
       throw new WorkflowFault(
         (equivalentFailure.error || "This equivalent read already failed.") +
@@ -612,7 +881,23 @@ export async function tickJob(
         false,
         true,
       );
-    await services.employee(user, job.employee_id, job.tool_calls + 1);
+    if (
+      action.batch &&
+      action.batch.itemCount >
+        (definition.limits.externalActions ?? definition.limits.steps) -
+          job.external_actions
+    )
+      throw new WorkflowFault(
+        "The batch exceeds the configured remaining change budget. Prepare a smaller chunk; saved progress is retained.",
+        false,
+        true,
+      );
+    await services.employee(
+      user,
+      job.employee_id,
+      job.tool_calls + 1,
+      employeeAuthorization,
+    );
     await services.meter?.(user, "tool_calls", `${job.id}:tool:${job.cursor}`);
     await mutate("charge", { kind: "tool" });
     await mutate("dispatch", {
@@ -637,14 +922,44 @@ export async function tickJob(
             : "Gmail retrieval failed. Inspect the saved provider receipt."
           : `Retrieved results from ${action.toolkit}.`,
     });
+    const batchResults = (
+      output as {
+        batchItems?: import("../batch/capabilities").BatchItemResult[];
+      }
+    )?.batchItems;
+    if (batchResults?.some((item) => item.state !== "confirmed")) return true;
   } catch (error) {
+    if (
+      action?.toolkit === "agentos" &&
+      error instanceof AppError &&
+      [400, 403, 409].includes(error.status)
+    )
+      dispatched = false;
     const diagnostic =
       error instanceof WorkflowFault && error.diagnostic
         ? error.diagnostic
         : executionDiagnostic(error, action);
-    const uncertain = dispatched && action?.write;
+    const failureHistory = await store.history(job!);
+    const matchingFailures = failureHistory.filter((s) => {
+      const previous = (
+        s.output as { diagnostic?: { fingerprint?: string } } | undefined
+      )?.diagnostic;
+      return previous
+        ? previous.fingerprint === diagnostic.fingerprint
+        : s.error === diagnostic.message;
+    }).length;
+    const recovery = recoveryDecision({
+      diagnostic,
+      dispatched,
+      write: !!action?.write,
+      consecutiveFailures: job!.attempts,
+      matchingFailures,
+    });
+    const uncertain = recovery.kind === "uncertain";
     const message =
-      error instanceof WorkflowFault || error instanceof AppError
+      error instanceof IntentPolicyError ||
+      error instanceof WorkflowFault ||
+      error instanceof AppError
         ? error.message
         : error instanceof z.ZodError
           ? "The proposed operation failed schema validation: " +
@@ -667,7 +982,7 @@ export async function tickJob(
                       error.message,
                     )
                   ? error.message
-                  : "The operation could not be verified. Try a smaller query or another connected tool.";
+                  : diagnostic.message;
     try {
       if (uncertain)
         await mutate("finish", {
@@ -679,18 +994,10 @@ export async function tickJob(
             "The external action could not be verified. It will not be repeated automatically.",
         });
       else if (
-        diagnostic.kind === "reconnection" ||
+        error instanceof IntentPolicyError ||
+        recovery.kind === "stop" ||
         (error instanceof WorkflowFault && error.pause) ||
-        /budget|already dispatched/i.test(message) ||
-        job!.attempts >= 4 ||
-        (await store.history(job!)).filter((s) => {
-          const previous = (
-            s.output as { diagnostic?: { fingerprint?: string } } | undefined
-          )?.diagnostic;
-          return previous
-            ? previous.fingerprint === diagnostic.fingerprint
-            : s.error === message;
-        }).length >= 1
+        /budget|already dispatched/i.test(message)
       )
         await mutate("finish", {
           status: "blocked",
@@ -715,17 +1022,7 @@ export async function tickJob(
           error: message,
           diagnostic,
           elapsed: elapsed(),
-          delay:
-            diagnostic.retryable ||
-            (error instanceof WorkflowFault && error.retry)
-              ? Math.min(
-                  300,
-                  Math.max(
-                    Math.ceil(diagnostic.retryAfterMs / 1000),
-                    15 * 2 ** job!.attempts,
-                  ),
-                )
-              : 0,
+          delay: Math.ceil(recovery.delayMs / 1000),
           message,
         });
     } catch {

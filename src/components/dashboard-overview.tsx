@@ -1,0 +1,449 @@
+"use client";
+import { FirstTaskOnboarding } from "./first-task-onboarding";
+import { UsageVisibility, useWorkspaceUsage } from "./workspace-usage";
+import { usageBlocksTask } from "@/lib/usage-visibility";
+import { jobTitle } from "@/lib/job-title";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  Activity,
+  ArrowRight,
+  Bot,
+  CheckCircle2,
+  Clock3,
+  Layers3,
+  LayoutGrid,
+  Paperclip,
+  Plug,
+  Plus,
+  Send,
+  Sparkles,
+  Target,
+  Users,
+  Zap,
+} from "lucide-react";
+import type { Agent } from "@/lib/types";
+import type { Job, JobEvent } from "@/lib/jobs/schema";
+
+type App = { slug: string; name: string; logo?: string };
+type Props = {
+  name: string;
+  agents: Agent[];
+  owner: boolean;
+  onChat: (draft: string) => void;
+  onCreate: () => void;
+  onboardingKey: string;
+};
+export function DashboardOverview({
+  name,
+  agents,
+  owner,
+  onChat,
+  onCreate,
+  onboardingKey,
+}: Props) {
+  const usage = useWorkspaceUsage();
+  const [draft, setDraft] = useState("");
+  const [tab, setTab] = useState("Active");
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [events, setEvents] = useState<JobEvent[]>([]);
+  const [apps, setApps] = useState<App[]>([]);
+  const [worker, setWorker] = useState<boolean | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      const results = await Promise.allSettled([
+        owner
+          ? fetch("/api/jobs", {
+              signal: controller.signal,
+              cache: "no-store",
+            }).then(async (r) => {
+              if (!r.ok) throw new Error("Jobs could not be loaded.");
+              return r.json();
+            })
+          : Promise.resolve(null),
+        fetch("/api/integrations", {
+          signal: controller.signal,
+        }).then(async (r) => {
+          if (!r.ok) throw new Error("Connected apps could not be loaded.");
+          return r.json();
+        }),
+      ]);
+      if (controller.signal.aborted) return;
+      const [work, integrations] = results;
+      if (work.status === "fulfilled" && work.value) {
+        setJobs(work.value.jobs || []);
+        setEvents(work.value.events || []);
+        setWorker(work.value.worker?.available ?? null);
+      }
+      if (integrations.status === "fulfilled") {
+        const data = integrations.value;
+        setApps(
+          (data.connected || []).map(
+            (slug: string) =>
+              data.apps?.find((app: App) => app.slug === slug) || {
+                slug,
+                name: slug,
+              },
+          ),
+        );
+      }
+      setError(
+        results
+          .filter((r) => r.status === "rejected")
+          .map((r) => (r as PromiseRejectedResult).reason.message)
+          .join(" "),
+      );
+      setLoading(false);
+    }
+    void load();
+    const timer = window.setInterval(() => void load(), 30000);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+    };
+  }, [owner]);
+  const completed = jobs.filter((j) => j.status === "completed").length;
+  const active = jobs.filter(
+    (j) => !["completed", "failed", "cancelled"].includes(j.status),
+  );
+  const failed = jobs.filter((j) =>
+    ["failed", "blocked", "uncertain"].includes(j.status),
+  );
+  const visible =
+    tab === "Completed"
+      ? jobs.filter((j) => j.status === "completed")
+      : tab === "Failed"
+        ? failed
+        : active;
+  const success =
+    completed + failed.length
+      ? `${Math.round((completed / (completed + failed.length)) * 100)}%`
+      : "—";
+  return (
+    <div className="fd-dashboard">
+      <div className="fd-columns">
+        <div className="fd-primary">
+          <div className="fd-welcome">
+            <h1>
+              Good afternoon, {name.split(" ")[0]} <span>👋</span>
+            </h1>
+            <p>Your AI employees are ready to work.</p>
+          </div>
+          {owner && (
+            <FirstTaskOnboarding
+              storageKey={onboardingKey}
+              apps={apps}
+              jobs={jobs}
+              ready={!loading && !error}
+              needsSubscription={!!usage.data?.enforced && !usage.data.active}
+            />
+          )}
+          <UsageVisibility state={usage} />
+          <form
+            className="fd-composer"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!usageBlocksTask(usage.data, "chat")) onChat(draft);
+            }}
+          >
+            <div>
+              <Sparkles size={22} />
+              <input
+                aria-label="Give Alex a task"
+                placeholder="Give Alex a task or describe a workflow..."
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+              />
+            </div>
+            <footer>
+              <Link href="/dashboard/chat" aria-label="Attach a file in chat">
+                <Paperclip size={23} />
+              </Link>
+              <Link href="/dashboard/integrations" aria-label="Browse apps">
+                <LayoutGrid size={22} />
+              </Link>
+              <button
+                type="submit"
+                aria-label="Send task to Alex"
+                disabled={usageBlocksTask(usage.data, "chat")}
+              >
+                <Send size={23} />
+              </button>
+            </footer>
+          </form>
+          <div className="fd-actions">
+            <button onClick={() => onChat("")}>
+              <Zap />
+              <span>
+                <strong>New Job</strong>
+                <small>Assign a one-time task</small>
+              </span>
+            </button>
+            <Link href="/dashboard/workflows">
+              <Layers3 />
+              <span>
+                <strong>Workflows</strong>
+                <small>Manage your work</small>
+              </span>
+            </Link>
+            <Link href="/dashboard/integrations">
+              <Plug />
+              <span>
+                <strong>Connect App</strong>
+                <small>Add an integration</small>
+              </span>
+            </Link>
+            {owner ? (
+              <button onClick={onCreate}>
+                <Users />
+                <span>
+                  <strong>Add AI Employee</strong>
+                  <small>Create a new role</small>
+                </span>
+              </button>
+            ) : (
+              <Link href="/dashboard/agents">
+                <Users />
+                <span>
+                  <strong>AI Employees</strong>
+                  <small>Meet your team</small>
+                </span>
+              </Link>
+            )}
+          </div>
+          <div className="fd-stats">
+            {[
+              {
+                icon: CheckCircle2,
+                value: completed,
+                label: "Jobs completed",
+                green: true,
+              },
+              { icon: Layers3, value: active.length, label: "Active jobs" },
+              {
+                icon: Clock3,
+                value: agents.filter((a) => a.status === "active").length,
+                label: "Active employees",
+              },
+              {
+                icon: Target,
+                value: success,
+                label: "Success rate",
+                green: true,
+              },
+            ].map(({ icon: Icon, value, label, green }) => (
+              <div className="fd-stat" key={label}>
+                <span className={green ? "green" : ""}>
+                  <Icon />
+                </span>
+                <div>
+                  <strong>{loading ? "—" : value}</strong>
+                  <small>{label}</small>
+                </div>
+              </div>
+            ))}
+          </div>
+          <section className="fd-panel fd-jobs">
+            <header>
+              <h2>
+                <LayoutGrid /> Jobs
+              </h2>
+              <div className="fd-tabs">
+                {["Active", "Completed", "Failed"].map((t) => (
+                  <button
+                    key={t}
+                    className={tab === t ? "selected" : ""}
+                    onClick={() => setTab(t)}
+                  >
+                    {t}
+                    {t === "Active" ? ` (${active.length})` : ""}
+                  </button>
+                ))}
+              </div>
+              <Link href="/dashboard/workflows">
+                View All <ArrowRight size={15} />
+              </Link>
+            </header>
+            {error && (
+              <p className="fd-error" role="alert">
+                {error}
+              </p>
+            )}
+            <div className="fd-table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Job</th>
+                    <th>Employees</th>
+                    <th>Status</th>
+                    <th>Created</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visible.slice(0, 5).map((job) => (
+                    <tr key={job.id}>
+                      <td>
+                        <Link href="/dashboard/workflows">
+                          <Zap size={23} />
+                          {jobTitle(job.objective)}
+                        </Link>
+                      </td>
+                      <td>
+                        <span className="fd-employee">
+                          <Bot size={19} />
+                          {agents.find((a) => a.id === job.employee_id)?.name ||
+                            "Employee"}
+                        </span>
+                      </td>
+                      <td>
+                        <span
+                          className={`fd-status ${job.status === "completed" ? "green" : ""}`}
+                        >
+                          {job.status === "completed" ? (
+                            <CheckCircle2 size={16} />
+                          ) : (
+                            <Activity size={16} />
+                          )}{" "}
+                          {job.status.replaceAll("_", " ")}
+                        </span>
+                      </td>
+                      <td>
+                        {new Date(job.created_at).toLocaleTimeString([], {
+                          hour: "numeric",
+                          minute: "2-digit",
+                        })}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {!visible.length && (
+              <div className="fd-empty">
+                <Bot size={30} />
+                <strong>
+                  {loading
+                    ? "Loading your workspace…"
+                    : owner
+                      ? `No ${tab.toLowerCase()} jobs yet`
+                      : "Your workspace is ready"}
+                </strong>
+                <p>
+                  {owner
+                    ? "Give Alex a task to get started."
+                    : "Chat with Alex to get started."}
+                </p>
+                <button onClick={() => onChat("")}>
+                  Chat with Alex <ArrowRight size={15} />
+                </button>
+              </div>
+            )}
+          </section>
+        </div>
+        <aside className="fd-secondary">
+          <section className="fd-panel fd-system">
+            <span
+              className={`fd-system-dot ${worker === true ? "online" : ""}`}
+            />
+            <div>
+              <h2>
+                {worker === true
+                  ? "System Online"
+                  : worker === false
+                    ? "Worker Offline"
+                    : "Workspace"}
+              </h2>
+              <p>
+                {worker === true
+                  ? "Job worker is available"
+                  : worker === false
+                    ? "Job worker is unavailable"
+                    : "Your AI workspace"}
+              </p>
+            </div>
+            <Activity size={32} />
+          </section>
+          <section className="fd-panel fd-apps">
+            <header>
+              <h2>
+                Connected Apps <span>({apps.length})</span>
+              </h2>
+              <Link href="/dashboard/integrations">
+                Manage <ArrowRight size={15} />
+              </Link>
+            </header>
+            <div className="fd-app-grid">
+              {apps.map((app) => (
+                <Link
+                  href="/dashboard/integrations"
+                  key={app.slug}
+                  title={app.name}
+                >
+                  {app.logo ? (
+                    <img src={app.logo} alt={app.name} />
+                  ) : (
+                    <Plug size={30} />
+                  )}
+                </Link>
+              ))}
+              <Link href="/dashboard/integrations" className="fd-add-app">
+                <Plus size={25} />
+                <small>Add App</small>
+              </Link>
+            </div>
+            {!apps.length && (
+              <p className="fd-app-empty">
+                Connect your apps to put Alex to work.
+              </p>
+            )}
+          </section>
+          <section className="fd-panel fd-activity">
+            <header>
+              <h2>Recent Activity</h2>
+              <Link href="/dashboard/workflows">
+                View All <ArrowRight size={15} />
+              </Link>
+            </header>
+            {[...events]
+              .sort((a, b) => b.created_at.localeCompare(a.created_at))
+              .slice(0, 3)
+              .map((event) => (
+                <Link
+                  href="/dashboard/workflows"
+                  className="fd-event"
+                  key={event.id}
+                >
+                  <span className={/complete/i.test(event.kind) ? "green" : ""}>
+                    {/complete/i.test(event.kind) ? (
+                      <CheckCircle2 />
+                    ) : (
+                      <Activity />
+                    )}
+                  </span>
+                  <div>
+                    <strong>{event.kind.replaceAll("_", " ")}</strong>
+                    <p>{event.message}</p>
+                  </div>
+                  <time>
+                    {new Date(event.created_at).toLocaleTimeString([], {
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })}
+                  </time>
+                </Link>
+              ))}
+            {!events.length && (
+              <p className="fd-activity-empty">
+                Your latest job updates will appear here.
+              </p>
+            )}
+          </section>
+        </aside>
+      </div>
+    </div>
+  );
+}

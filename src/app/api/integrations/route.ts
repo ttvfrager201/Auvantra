@@ -1,3 +1,5 @@
+import { workspaceEntitlement } from "@/lib/billing";
+import { workerDatabase } from "@/lib/workflows/services";
 import { db } from "@/lib/db";
 import { permissionRows, savePermission } from "@/lib/integration-permissions";
 import { createClient } from "@/lib/supabase/server";
@@ -87,11 +89,24 @@ export async function POST(req: Request) {
     const app = (await integrationCatalog()).find((app) => app.slug === slug);
     if (!app) throw new AppError("Integration not found.", 404);
     if (app.noAuth) return Response.json({ noAuth: true });
+    await workspaceEntitlement(workerDatabase(), viewer);
     const returnUrl = integrationCallbackUrl(origin, process.env.APP_URL);
     const callbackUrl =
       source === "chat"
         ? new URL("/integrations/complete", returnUrl).href
         : returnUrl;
+    const slots = await workerDatabase().rpc("ai_reserve_app_slot", {
+      p_org: viewer.orgId,
+      p_slug: slug,
+      p_connected: (await connectedIntegrations(viewer)).connected,
+    });
+    if (slots.error)
+      throw new AppError(
+        slots.error.message.includes("limit reached")
+          ? slots.error.message
+          : "Application capacity could not be verified.",
+        slots.error.message.includes("limit reached") ? 409 : 503,
+      );
     const session = await getComposio().sessions.create(
       composioUserId(viewer),
       { toolkits: [slug], manageConnections: { callbackUrl } },
@@ -136,6 +151,26 @@ async function manage(req: Request, disconnect: boolean) {
       throw new AppError("Connected account not found.", 404);
     if (disconnect) {
       await getComposio().connectedAccounts.delete(input.accountId);
+      const removed = connections.accounts.find(
+        (a) => a.id === input.accountId,
+      );
+      if (
+        removed &&
+        !connections.accounts.some(
+          (a) => a.id !== input.accountId && a.slug === removed.slug,
+        )
+      ) {
+        const freed = await workerDatabase()
+          .from("billing_app_slots")
+          .delete()
+          .eq("organization_id", viewer.orgId)
+          .eq("slug", removed.slug);
+        if (freed.error)
+          throw new AppError(
+            "App disconnected, but its usage slot could not be released. Retry this action or contact support.",
+            503,
+          );
+      }
       // Remove saved grants: reconnecting must require a fresh choice.
       permissionRows(db(), viewer);
       db()

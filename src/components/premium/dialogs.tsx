@@ -814,7 +814,7 @@ export function PreviewDialogs() {
             <span>
               <Sparkles size={15} />
             </span>
-            WELCOME TO AGENTOS
+            WELCOME TO AUVANTRA
           </div>
           <DialogTitle>Your workforce, in sync.</DialogTitle>
           <DialogDescription>

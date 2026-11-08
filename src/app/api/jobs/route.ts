@@ -1,3 +1,13 @@
+import { workspaceEntitlement } from "@/lib/billing";
+import { buildJobApproval } from "@/lib/jobs/scoped-approval";
+import { validateToolArguments } from "@/lib/workflows/tool-contract";
+import { employeeRequest } from "@/lib/employee-intent";
+import { requireSafeIntent } from "@/lib/intent-gate";
+import {
+  IntentPolicyError,
+  actionPolicy,
+  enforcePolicy,
+} from "@/lib/intent-policy";
 import {
   releaseCancelledSource,
   releaseCancelledJobSources,
@@ -31,20 +41,25 @@ export const maxDuration = 120;
 function failure(error: unknown) {
   return Response.json(
     {
+      ...(error instanceof IntentPolicyError ? { policy: error.policy } : {}),
       error:
         error instanceof z.ZodError
           ? error.issues.map((i) => i.message).join("; ")
-          : error instanceof AppError || error instanceof WorkflowFault
+          : error instanceof IntentPolicyError ||
+              error instanceof AppError ||
+              error instanceof WorkflowFault
             ? error.message
             : "Job request failed.",
     },
     {
       status:
-        error instanceof AppError
-          ? error.status
-          : error instanceof z.ZodError || error instanceof SyntaxError
-            ? 400
-            : 503,
+        error instanceof IntentPolicyError
+          ? 403
+          : error instanceof AppError
+            ? error.status
+            : error instanceof z.ZodError || error instanceof SyntaxError
+              ? 400
+              : 503,
     },
   );
 }
@@ -73,6 +88,12 @@ const command = z.discriminatedUnion("action", [
     employeeId: z.uuid(),
   }),
   z.object({ action: z.literal("events") }),
+  z.object({
+    action: z.enum(["approval-preview", "approve-job"]),
+    id: z.uuid(),
+    expectedHash: z.string(),
+    manifestHash: z.string().optional(),
+  }),
   z.object({
     action: z.enum([
       "pause",
@@ -128,6 +149,17 @@ export async function POST(request: Request) {
       });
     }
     if (body.action === "scope") {
+      await workspaceEntitlement(workerDatabase(), user);
+      await requireSafeIntent(body.objective);
+      if (
+        employeeRequest(body.objective)?.operation ===
+        "internal_employee_creation"
+      )
+        return Response.json({
+          capabilities: [],
+          message:
+            "Internal employee creation uses workspace permissions and requires Review.",
+        });
       rateLimit("job-scope:" + user.id, 8);
       const agents = await listAgents(await createClient(), user.orgId);
       if (
@@ -163,14 +195,33 @@ export async function POST(request: Request) {
       });
     }
     if (body.action === "start") {
+      await workspaceEntitlement(workerDatabase(), user);
       const input = body.input;
+      await requireSafeIntent(input.objective);
       rejectSecrets(input);
       const agents = await listAgents(await createClient(), user.orgId);
       if (
         !agents.some((a) => a.id === input.employeeId && a.status === "active")
       )
         throw new AppError("Choose an active employee.", 409);
-      const connected = await jobConnections(user, input.employeeId);
+      const internal =
+        employeeRequest(input.objective)?.operation ===
+        "internal_employee_creation";
+      if (internal && (input.timing !== "once" || input.mode !== "review"))
+        throw new AppError(
+          "Use Review and Run once for named internal employee creation.",
+          409,
+        );
+      const connected = internal
+        ? [
+            {
+              toolkit: "agentos",
+              accountId: user.orgId,
+              name: "AgentOS",
+              mode: "ask",
+            },
+          ]
+        : await jobConnections(user, input.employeeId);
       const accounts = connected.filter(
         (a) =>
           a.mode !== "block" &&
@@ -221,13 +272,16 @@ export async function POST(request: Request) {
           : undefined;
       const definition = jobDefinition(input, accounts);
       const schedule =
-        input.timing === "daily" || input.timing === "weekly"
+        input.timing === "daily" ||
+        input.timing === "weekly" ||
+        input.timing === "interval"
           ? scheduleSchema.parse({
               kind: input.timing,
               timezone: input.timezone,
               hour: input.hour,
               minute: input.minute,
               weekday: input.weekday,
+              minutes: input.minutes,
             })
           : null;
       let job = await store.create(user, input, definition, {
@@ -352,6 +406,71 @@ export async function POST(request: Request) {
       return Response.json({ job: await store.get(user, job.id) });
     }
     const job = await store.get(user, body.id);
+    if (body.action === "approval-preview" || body.action === "approve-job") {
+      await requireSafeIntent(job.objective);
+      if (body.expectedHash !== job.state.pendingHash)
+        throw new AppError(
+          "The proposed action changed. Review it again.",
+          409,
+        );
+      const preview = buildJobApproval(job, await store.history(job));
+      await workflowServices(client).authorize(
+        user,
+        job.state.planned!,
+        job.state.pending!,
+        AbortSignal.timeout(20000),
+        job.definition,
+        employeeRequest(job.objective) ? undefined : { jobScoped: true },
+      );
+      const tool = await getComposio().tools.getRawComposioToolBySlug(
+        job.state.pending!.tool,
+        undefined,
+        { signal: AbortSignal.timeout(15000) },
+      );
+      if (tool.version !== job.state.pending!.version)
+        throw new AppError(
+          "The operation version changed. Prepare a fresh review.",
+          409,
+        );
+      for (const action of preview.manifest.actions) {
+        validateToolArguments(tool.inputParameters, action.args);
+        enforcePolicy(actionPolicy(action.tool, action.args, true));
+      }
+      if (
+        !employeeRequest(job.objective) ||
+        preview.manifest.source === "prepared_operations"
+      )
+        await requireSafeIntent(
+          JSON.stringify({
+            objective: job.objective,
+            plannedOperations: preview.manifest.actions,
+          }),
+        );
+      if (body.action === "approval-preview") return Response.json(preview);
+      if (body.manifestHash !== preview.manifestHash)
+        throw new AppError(
+          "The job approval contents changed. Review the remaining records again.",
+          409,
+        );
+      const { data, error } = await client.rpc("ai_job_approve_scope", {
+        p_id: job.id,
+        p_actor: user.id,
+        p_org: user.orgId,
+        p_expected_hash: body.expectedHash,
+        p_scope: preview.manifest,
+        p_manifest_hash: preview.manifestHash,
+      });
+      if (error && ["PGRST202", "42883"].includes(error.code || ""))
+        throw new AppError(
+          "Job-scoped approval is not configured yet. Apply the job approval migration; individual approval remains available.",
+          503,
+        );
+      if (error) throw stateError(error);
+      return Response.json({ job: data });
+    }
+
+    if (["resume", "retry", "approve", "edit"].includes(body.action))
+      await requireSafeIntent(job.objective);
     if (
       (body.action === "retry" || body.action === "resume") &&
       job.definition.trigger === "event" &&
@@ -371,6 +490,19 @@ export async function POST(request: Request) {
       if (!pending) throw new AppError("No prepared action to edit.", 409);
       rejectSecrets(body.arguments);
       const action = { ...pending, args: body.arguments };
+      if (action.batch) {
+        const records = body.arguments[action.batch.contract.itemsField];
+        if (!Array.isArray(records) || !records.length)
+          throw new AppError(
+            "An exact batch must contain explicit records.",
+            409,
+          );
+        action.batch = {
+          ...action.batch,
+          itemCount: records.length,
+          jobVersion: (job.job_version ?? 1) + 1,
+        };
+      }
       bindSources(job, action, await store.history(job));
       const step = job.state.planned!;
       await workflowServices(client).authorize(
@@ -386,10 +518,12 @@ export async function POST(request: Request) {
           organization: user.orgId,
           expectedHash: body.expectedHash,
           arguments: body.arguments,
+          ...(action.batch ? { batch: action.batch } : {}),
           newHash: hash(action),
         }),
       });
     }
+    // Campaign pause/cancel follows source-job state transactionally in Postgres.
     const updated = await store.mutate(job, body.action, {
       actor: user.id,
       organization: user.orgId,

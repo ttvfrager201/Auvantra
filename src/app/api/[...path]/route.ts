@@ -10,6 +10,8 @@ import {
   setupWorkspace,
 } from "@/lib/auth";
 import { readWorkspace } from "@/lib/db";
+import { workspaceEntitlement } from "@/lib/billing";
+import { workerDatabase } from "@/lib/workflows/services";
 import { loadWorkspace } from "@/lib/workspace";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -171,6 +173,15 @@ async function handle(
       return NextResponse.json(readWorkspace(user.orgId).agents);
     if (path === "agents" && method === "POST") {
       await requireViewer(true);
+      const entitlement = await workspaceEntitlement(workerDatabase(), user);
+      const activeEmployees = readWorkspace(user.orgId).agents.filter(
+        (a) => a.status === "active",
+      ).length;
+      if (activeEmployees >= entitlement.employees)
+        throw new AppError(
+          `Your ${entitlement.plan} plan allows ${entitlement.employees} active AI employees. Upgrade or pause an employee to continue.`,
+          429,
+        );
       const data = agentSchema.parse(body);
       const agent = await createAgent(await createClient(), user.orgId, data);
       await loadWorkspace(user);
@@ -188,6 +199,23 @@ async function handle(
     if (agentMatch && method === "PATCH" && !agentMatch[2]) {
       await requireViewer(true);
       const data = agentSchema.partial().parse(body);
+      if (data.status === "active") {
+        const entitlement = await workspaceEntitlement(workerDatabase(), user);
+        const current = readWorkspace(user.orgId).agents.find(
+          (a) => a.id === agentMatch[1],
+        );
+        const activeCount = readWorkspace(user.orgId).agents.filter(
+          (a) => a.status === "active",
+        ).length;
+        if (
+          current?.status !== "active" &&
+          activeCount >= entitlement.employees
+        )
+          throw new AppError(
+            `Your ${entitlement.plan} plan allows ${entitlement.employees} active AI employees. Pause another employee or upgrade to continue.`,
+            429,
+          );
+      }
       const agent = await updateAgent(
         await createClient(),
         user.orgId,

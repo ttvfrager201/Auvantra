@@ -1,3 +1,4 @@
+import { paginationEvidenceError } from "./pagination-evidence";
 import type { SavedObservation } from "./workflows/receipts";
 export type DataEvidence = {
   kind: "metadata" | "table" | "document" | "records" | "collection";
@@ -110,6 +111,8 @@ export function objectiveEvidenceError(
   objective: string,
   observations: SavedObservation[],
 ) {
+  const paginationError = paginationEvidenceError(objective, observations);
+  if (paginationError) return paginationError;
   const reads = observations.filter(
     (r) =>
       r.action?.write === false &&

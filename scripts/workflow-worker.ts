@@ -1,3 +1,7 @@
+import { bulkCampaignSendingEnabled } from "../src/lib/mail-capability-policy";
+import { CampaignStore } from "../src/lib/campaigns/store";
+import { tickCampaign } from "../src/lib/campaigns/engine";
+import { campaignProvider } from "../src/lib/campaigns/provider";
 import { tickChatContinuation } from "../src/lib/chat-continuation-worker";
 import { autonomousServices } from "../src/lib/jobs/services";
 import { JobStore } from "../src/lib/jobs/store";
@@ -22,6 +26,7 @@ async function main() {
   const database = workerDatabase();
   const services = workflowServices(database);
   const jobs = new JobStore(database);
+  const delivery = new CampaignStore(database);
   const jobServices = autonomousServices(database);
   let lastJobsWarning = 0;
   const workerId = randomUUID();
@@ -94,6 +99,13 @@ async function main() {
     // not prevent schedules, jobs or legacy workflows from being consumed.
     const queues = [
       ["chat", () => tickChatContinuation(database)],
+      [
+        "campaigns",
+        () =>
+          bulkCampaignSendingEnabled
+            ? tickCampaign(delivery, campaignProvider)
+            : Promise.resolve(false),
+      ],
       ["legacy", () => tick(store, services)],
       [
         "jobs",

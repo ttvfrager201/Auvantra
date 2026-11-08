@@ -1,0 +1,830 @@
+/* AgentOS visual system. Shared by the live workspace and account setup. */
+:root {
+  --aos-shell: #141419;
+  --aos-canvas: #19191f;
+  --aos-raised: #222229;
+  --aos-text: #eeeef2;
+  --aos-muted: #a5a3b1;
+  --aos-iris: #ad9af3;
+  --aos-border: #ffffff12;
+}
+body {
+  background: var(--aos-shell);
+  font-family: var(--font-geist-sans), sans-serif;
+}
+.week-two {
+  --ink: var(--aos-text);
+  --muted: var(--aos-muted);
+  --line: var(--aos-border);
+  --green: var(--aos-iris);
+  background: var(--aos-shell);
+  color: var(--aos-text);
+}
+.week-two .sidebar {
+  width: 220px;
+  padding: 30px 16px 16px;
+  background: var(--aos-shell);
+}
+.week-two .brand {
+  padding-left: 12px;
+  font-size: 21px;
+  letter-spacing: -1px;
+}
+.week-two .brand-mark {
+  background: transparent;
+  color: var(--aos-iris);
+  box-shadow: none;
+}
+.week-two .workspace-switch {
+  background: transparent;
+  border-color: var(--aos-border);
+  border-radius: 8px;
+  margin: 30px 0 26px;
+  padding: 11px;
+}
+.week-two .workspace-letter {
+  background: #2c2936;
+  border-radius: 6px;
+}
+.week-two .w-nav-caption {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 11px;
+  color: var(--aos-muted);
+  margin-bottom: 12px;
+}
+.week-two .nav-link {
+  min-height: 42px;
+  font-size: 13px;
+  border-radius: 7px;
+  gap: 11px;
+  color: #a5a3b1;
+}
+.week-two .nav-link svg {
+  width: 17px;
+  height: 17px;
+}
+.week-two .nav-link.selected {
+  background: #ad9af312;
+  border-color: transparent;
+  color: #c9baf9;
+  box-shadow: none;
+}
+.week-two .nav-link.selected::before {
+  display: none;
+}
+.week-two .w-count {
+  background: #ffffff09;
+  border: 0;
+  color: #bdb6d4;
+}
+.week-two .w-sidebar-note {
+  background: transparent;
+  border: 0;
+  padding: 12px 8px 22px;
+  gap: 9px;
+}
+.week-two .w-sidebar-note strong {
+  font-size: 11px;
+  color: #c7c4d0;
+  font-weight: 500;
+}
+.week-two .w-sidebar-note p {
+  color: #93909f;
+  font-size: 11px;
+  line-height: 1.7;
+}
+.week-two .w-sidebar-note > svg {
+  color: #98909f;
+}
+.week-two .profile {
+  border-top: 1px solid var(--aos-border);
+  padding-top: 18px;
+}
+.week-two .main-shell {
+  margin: 10px 10px 10px 220px;
+  border: 1px solid var(--aos-border);
+  border-radius: 12px;
+  background: var(--aos-canvas);
+  box-shadow: none;
+}
+.week-two .topbar {
+  height: 58px;
+  padding: 0 30px;
+  border-color: var(--aos-border);
+}
+.week-two .w-provider {
+  background: transparent;
+  border: 0;
+  color: #aaa6b4;
+  font-size: 11px;
+}
+.week-two .main-content {
+  padding: 44px 40px;
+}
+.week-two .w-workspace-body {
+  min-height: calc(100dvh - 80px);
+}
+.week-two .ac-main-content {
+  padding: 0;
+}
+.week-two .agent-chat {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+.week-two .ac-header {
+  padding: 16px 30px;
+  margin: 0;
+  border-color: var(--aos-border);
+  min-height: 68px;
+}
+.week-two .ac-header h2 {
+  font-size: 15px;
+  color: var(--aos-text);
+  gap: 10px;
+}
+.ac-supervisor-label {
+  font-size: 11px;
+  color: var(--aos-muted);
+  font-weight: 400;
+  border-left: 1px solid #ffffff20;
+  padding-left: 10px;
+  margin-left: 2px;
+}
+.week-two .ac-header h2 > svg {
+  color: var(--aos-iris);
+}
+.week-two .ac-agent-row {
+  padding: 12px 30px;
+}
+.week-two .ac-agent-row select {
+  font-size: 12px;
+  color: #b6b1c1;
+}
+.week-two .ac-body {
+  scrollbar-color: #48434f transparent;
+}
+.week-two .ac-welcome {
+  padding: 56px 28px 64px;
+  max-width: 740px;
+  margin: auto;
+}
+.week-two .ac-welcome-icon {
+  width: 76px;
+  height: 76px;
+  background: transparent;
+  margin-bottom: 30px;
+  border-radius: 0;
+  animation: none;
+}
+.alex-signature {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  color: #d4c7ff;
+  background: #ad9af30c;
+  border: 1px solid #ad9af335;
+  border-radius: 22px;
+  font-size: 49px;
+  font-weight: 400;
+  line-height: 1;
+  padding-bottom: 8px;
+  letter-spacing: -5px;
+  padding-right: 5px;
+}
+.alex-signature::before {
+  content: "";
+  position: absolute;
+  inset: -9px 5px;
+  border: 1px solid #ad9af326;
+  border-radius: 50%;
+  transform: rotate(43deg);
+}
+.alex-signature > span {
+  position: absolute;
+  right: -4px;
+  top: 7px;
+  width: 7px;
+  height: 7px;
+  background: var(--aos-iris);
+  border-radius: 50%;
+  box-shadow: 0 0 0 5px var(--aos-canvas);
+}
+.week-two .ac-welcome h3 {
+  color: var(--aos-text);
+  font-size: clamp(28px, 3.3vw, 40px);
+  font-weight: 450;
+  letter-spacing: -1.5px;
+  line-height: 1.2;
+  margin-bottom: 16px;
+  animation: none;
+}
+.week-two .ac-welcome > p {
+  color: var(--aos-muted);
+  font-size: 14px;
+  line-height: 1.8;
+  max-width: 390px;
+  animation: none;
+}
+.ac-starting-points {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 30px;
+}
+.ac-starting-points button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #c0bacd;
+  background: transparent;
+  border: 1px solid #ffffff16;
+  border-radius: 7px;
+  padding: 10px 12px;
+  font-size: 11px;
+  transition:
+    background 160ms,
+    border-color 160ms;
+}
+.ac-starting-points button:hover {
+  background: #ffffff05;
+  border-color: #ad9af366;
+  color: var(--aos-text);
+}
+.ac-starting-points button svg {
+  color: #8b839c;
+}
+.week-two form.ac-composer {
+  width: calc(100% - 80px);
+  max-width: 760px;
+  margin: 0 auto;
+  background: var(--aos-raised);
+  border: 1px solid #ffffff20;
+  border-radius: 14px;
+  padding: 18px 18px 12px;
+  box-shadow: 0 8px 30px #00000010;
+}
+.week-two form.ac-composer:focus-within {
+  border-color: #ad9af380;
+  box-shadow: 0 0 0 3px #ad9af309;
+}
+.week-two .ac-composer textarea {
+  font-size: 14px;
+  color: var(--aos-text);
+  min-height: 48px;
+}
+.week-two .ac-composer textarea::placeholder {
+  color: #9994a6;
+}
+.week-two .ac-send {
+  background: var(--aos-iris);
+  color: #211935;
+  border: 0;
+  box-shadow: none;
+  border-radius: 8px;
+}
+.week-two .ac-send:hover:not(:disabled) {
+  background: #c0b0ff;
+}
+.week-two .ac-footer {
+  color: #96909f;
+  font-size: 11px;
+  padding: 14px 20px 24px;
+}
+.week-two .ac-messages {
+  max-width: 800px;
+  padding: 24px 30px 36px;
+}
+.week-two .ac-message > p {
+  color: #d6d2de;
+  font-size: 14px;
+  line-height: 1.85;
+}
+.week-two .ac-message-user {
+  background: #28252f;
+  border-color: #ffffff0c;
+  border-radius: 14px 14px 4px 14px;
+}
+.week-two .ac-message-label {
+  color: #c2b1ed;
+}
+.week-two .page-heading h1 {
+  font-size: 30px;
+  letter-spacing: -1px;
+  font-weight: 450;
+}
+.week-two .page-heading p {
+  color: var(--aos-muted);
+  font-size: 13px;
+  margin-top: 10px;
+}
+.week-two .panel {
+  background: transparent;
+  border-color: var(--aos-border);
+  border-radius: 10px;
+  box-shadow: none;
+}
+.week-two .w-panel-heading {
+  padding: 22px;
+  border-color: var(--aos-border);
+}
+.week-two .w-agents {
+  border-left: 0;
+  border-right: 0;
+  border-radius: 0;
+}
+.week-two .w-agents th {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 11px;
+  background: transparent;
+  color: var(--aos-muted);
+  border-color: var(--aos-border);
+}
+.week-two .w-agents td {
+  padding: 24px 18px;
+  border-color: var(--aos-border);
+}
+.week-two .w-agent-avatar {
+  background: #2e293c;
+  color: #c6b4f6;
+  border: 1px solid #ad9af326;
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+}
+.employee-purpose {
+  display: block;
+  color: var(--aos-muted);
+  font-size: 11px;
+  font-weight: 400;
+  margin-top: 4px;
+}
+.week-two .employee-profile {
+  background: transparent;
+  border: 0;
+  margin: 0;
+  max-width: 330px;
+}
+.week-two .employee-profile summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  font-size: 12px;
+  color: #c1bacd;
+  cursor: pointer;
+}
+.employee-profile[open] summary svg {
+  transform: rotate(90deg);
+}
+.employee-profile p {
+  color: var(--aos-muted);
+  line-height: 1.8;
+  font-size: 12px;
+  padding-top: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.week-two .button {
+  border-color: #ffffff20;
+  border-radius: 7px;
+  background: #ffffff04;
+  box-shadow: none;
+  font-size: 12px;
+}
+.week-two .button.primary {
+  background: var(--aos-iris);
+  border-color: transparent;
+  color: #211935;
+  font-weight: 550;
+  box-shadow: none;
+}
+.week-two .button:hover:not(:disabled) {
+  border-color: #ad9af360;
+}
+.week-two .w-icon {
+  background: #ad9af311;
+  color: #bca8ee;
+  border-radius: 9px;
+}
+.week-two .main-content:has(.integrations-page) {
+  background: var(--aos-canvas);
+  padding: 32px;
+}
+.week-two .integrations-heading h1 {
+  font-size: 28px;
+  font-weight: 450;
+  letter-spacing: -0.8px;
+}
+.week-two .integrations-heading p {
+  font-size: 13px;
+  margin-top: 9px;
+  color: var(--aos-muted);
+}
+.week-two .integrations-stats {
+  display: flex;
+  gap: 32px;
+  padding: 20px 0;
+  margin: 10px 0 16px;
+  border-bottom: 1px solid var(--aos-border);
+}
+.week-two .integrations-stats > div {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  border-radius: 0;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.week-two .integrations-stats strong {
+  font-size: 15px;
+}
+.week-two .integrations-stats svg {
+  display: none;
+}
+.week-two .integrations-stats span {
+  color: var(--aos-muted);
+  font-size: 11px;
+}
+.week-two .integration-connected-row,
+.week-two .integration-card {
+  background: transparent;
+  border-color: var(--aos-border);
+  box-shadow: none;
+  border-radius: 8px;
+}
+.week-two .integrations-grid {
+  gap: 0 24px;
+}
+.week-two .integration-card {
+  border-width: 0 0 1px;
+  border-radius: 0;
+  padding: 20px 8px;
+}
+.week-two .integrations-catalog {
+  background: transparent;
+  border-color: var(--aos-border);
+}
+.week-two .jobs-panel {
+  background: #1d1c24;
+  border-color: #ffffff16;
+  border-radius: 10px;
+  box-shadow: none;
+}
+.week-two .jobs-heading {
+  margin: 0 0 30px;
+}
+.week-two .jobs-heading h1 {
+  font-size: 30px;
+  font-weight: 450;
+}
+.week-two .jobs-icon {
+  border-radius: 12px;
+  color: var(--aos-iris);
+  background: #ad9af312;
+}
+.week-two .jobs-list button {
+  border-radius: 7px;
+  background: transparent;
+  border-color: transparent;
+  border-bottom-color: var(--aos-border);
+  padding: 18px 14px;
+}
+.week-two .jobs-list button.selected {
+  background: #ad9af310;
+  border-color: #ad9af330;
+}
+.week-two .jobs-feed {
+  padding-left: 18px;
+  border-left: 1px solid #ad9af333;
+}
+.week-two .jobs-feed li {
+  border-bottom-color: var(--aos-border);
+  padding: 16px 0;
+}
+.week-two .jobs button.jobs-primary {
+  background: var(--aos-iris);
+  color: #211935;
+  border-color: transparent;
+  box-shadow: none;
+}
+.week-two .jobs-review {
+  background: #ad9af309;
+  border-color: #ad9af34d;
+  border-radius: 10px;
+}
+.week-two .job-permissions {
+  background: #1e1c27;
+  border-color: #ad9af342;
+  border-radius: 12px;
+}
+.week-two .job-permissions-eyebrow {
+  text-transform: none;
+  letter-spacing: 0;
+}
+/* One quiet entrance per screen. Operational progress keeps its feedback. */
+.week-two :is(.w-agents tbody tr, .ac-welcome *, .ac-launcher) {
+  animation: none;
+}
+.week-two .nav-link:hover > svg,
+.week-two tr:hover .w-agent-avatar,
+.week-two .icon-button:hover:not(:disabled) {
+  transform: none;
+}
+.week-two .ac-launcher::before {
+  display: none;
+}
+.week-two :is(button, a, summary, input, select, textarea):focus-visible {
+  outline: 2px solid #bdabfa;
+  outline-offset: 4px;
+}
+.week-two textarea:focus-visible {
+  outline-offset: 0;
+}
+.week-two .ac-composer textarea:focus-visible {
+  outline: none;
+}
+.auth-form-wrap {
+  background: var(--aos-canvas);
+  color: var(--aos-text);
+  font-family: var(--font-geist-sans), sans-serif;
+}
+.auth-form-wrap h2 {
+  font-family: inherit;
+  font-size: 30px;
+  font-weight: 450;
+  letter-spacing: -1px;
+  line-height: 1.2;
+}
+.auth-form-wrap .muted {
+  color: var(--aos-muted);
+  line-height: 1.8;
+}
+.auth-form-wrap input {
+  background: var(--aos-raised);
+  color: var(--aos-text);
+  border-color: #ffffff25;
+  border-radius: 8px;
+}
+.auth-form-wrap .button.primary {
+  background: var(--aos-iris);
+  color: #211935;
+  border: 0;
+  box-shadow: none;
+  border-radius: 8px;
+  min-height: 44px;
+}
+.onboarding-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 21px;
+  letter-spacing: -0.7px;
+  margin-bottom: 50px;
+}
+.onboarding-mark {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid #ad9af355;
+  border-radius: 9px;
+  color: var(--aos-iris);
+}
+.onboarding-steps {
+  display: flex;
+  gap: 24px;
+  margin-bottom: 30px;
+  color: #aaa3ba;
+  font-size: 11px;
+}
+.onboarding-steps span:first-child::before {
+  content: "✓";
+  margin-right: 7px;
+  color: #9fc5b4;
+}
+.onboarding-steps [aria-current] {
+  color: #c5b2fc;
+}
+.onboarding-assurance {
+  font-size: 11px;
+  line-height: 1.8;
+  color: var(--aos-muted);
+  margin: 24px 0;
+}
+@media (max-width: 1100px) and (min-width: 701px) {
+  .week-two .sidebar {
+    width: 190px;
+    padding-inline: 10px;
+  }
+  .week-two .main-shell {
+    margin-left: 190px;
+  }
+  .week-two .main-content {
+    padding: 30px 24px;
+  }
+}
+@media (max-width: 700px) {
+  .week-two .main-shell {
+    margin: 0;
+    min-height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+  .week-two .topbar {
+    padding: 12px;
+    height: auto;
+    gap: 8px;
+  }
+  .week-two .w-mobile-nav {
+    display: flex;
+    width: 100%;
+    overflow-x: auto;
+    order: 2;
+    gap: 2px;
+    padding-bottom: 2px;
+  }
+  .week-two .w-mobile-nav a {
+    flex-shrink: 0;
+    padding: 9px 10px;
+    font-size: 11px;
+  }
+  .week-two .w-mobile-nav a[aria-current] {
+    background: #ad9af314;
+    color: #ccbcfb;
+  }
+  .week-two .w-workspace-body {
+    min-height: calc(100dvh - 108px);
+  }
+  .week-two .main-content {
+    padding: 28px 18px;
+  }
+  .week-two .ac-main-content {
+    padding: 0;
+  }
+  .week-two .ac-header {
+    padding: 14px 18px;
+    min-height: 55px;
+  }
+  .week-two .ac-agent-row {
+    padding: 10px 18px;
+  }
+  .week-two .ac-welcome {
+    padding: 38px 20px;
+  }
+  .week-two .ac-welcome h3 {
+    font-size: 30px;
+    letter-spacing: -1px;
+  }
+  .week-two .ac-welcome > p {
+    font-size: 13px;
+    max-width: 300px;
+  }
+  .ac-starting-points {
+    gap: 6px;
+    margin-top: 24px;
+  }
+  .ac-starting-points button {
+    padding: 10px;
+  }
+  .week-two form.ac-composer {
+    width: calc(100% - 28px);
+    padding: 14px;
+  }
+  .week-two .ac-supervisor-label {
+    font-size: 10px;
+  }
+  .week-two .ac-messages {
+    padding: 20px 18px;
+  }
+  .week-two .main-content:has(.integrations-page) {
+    padding: 24px 16px;
+  }
+  .week-two .integrations-stats {
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .week-two .integrations-stats > div {
+    gap: 5px;
+  }
+  .week-two .w-agents td {
+    padding: 18px 12px;
+  }
+  .week-two .jobs-heading h1 {
+    font-size: 26px;
+  }
+  .auth-form-wrap {
+    padding: 32px 24px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+/* Job approval is a deliberate review surface with readable action receipts. */
+.week-two .job-scope-review {
+  border-color: #ad9af344;
+  background: #ad9af307;
+  margin-block: 18px;
+}
+.week-two .job-scope-review > button:first-child {
+  color: #d6c7ff;
+  border-color: #ad9af355;
+  background: #ad9af312;
+}
+.week-two .job-scope-review p {
+  font-size: 12px;
+  color: #b8b0c7;
+  line-height: 1.8;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.week-two .job-scope-review h4 {
+  color: #eeeaf5;
+  font-size: 17px;
+  line-height: 1.5;
+  font-weight: 500;
+  margin: 24px 0 16px;
+}
+.week-two .job-scope-review ol {
+  padding-left: 22px;
+}
+.week-two .job-scope-review li {
+  padding: 14px 0;
+  border-top: 1px solid #ffffff10;
+}
+.week-two .job-scope-review pre {
+  background: #16151c;
+  border: 1px solid #ffffff12;
+  padding: 16px;
+  border-radius: 7px;
+  font-size: 12px;
+}
+.week-two .job-scope-review section > button {
+  margin: 8px 8px 0 0;
+}
+@media (max-width: 700px) {
+  .week-two .w-mobile-nav a[href="/dashboard"] {
+    order: -2;
+  }
+  .week-two .w-mobile-nav a[href="/dashboard/agents"] {
+    order: -1;
+  }
+  .week-two .w-agents table,
+  .week-two .w-agents tbody {
+    display: block;
+    min-width: 0;
+    width: 100%;
+  }
+  .week-two .w-agents thead {
+    display: none;
+  }
+  .week-two .w-agents tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 20px 0;
+    border-bottom: 1px solid var(--aos-border);
+  }
+  .week-two .w-agents td {
+    display: block;
+    border: 0;
+    padding: 6px 10px;
+  }
+  .week-two .w-agents td:nth-child(1) {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .week-two .w-agents td:nth-child(2) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    padding-left: 62px;
+  }
+  .week-two .w-agents td:nth-child(3) {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+  }
+  .week-two .w-agents td:nth-child(4) {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    padding-left: 62px;
+  }
+  .week-two .w-agents .table-scroll {
+    overflow: visible;
+  }
+  .week-two .w-agents .employee-profile {
+    max-width: none;
+  }
+}

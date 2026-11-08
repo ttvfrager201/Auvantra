@@ -1,3 +1,4 @@
+import { pageState } from "./pagination-evidence";
 /** Structural evidence index. Paths refer to the bounded, durable provider receipt. */
 export function observeToolResult(data: unknown) {
   const metadata: string[] = [];
@@ -62,6 +63,7 @@ export function observeToolResult(data: unknown) {
     collections: collections.slice(0, 30),
     content: content.slice(0, 30),
     pagination,
+    continuation: pageState(data),
     errors,
     actionReceipts: actionReceipts.slice(0, 30),
     instruction:

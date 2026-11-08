@@ -1,3 +1,5 @@
+import { requireSafeIntent } from "@/lib/intent-gate";
+import { IntentPolicyError } from "@/lib/intent-policy";
 import { z } from "zod";
 import { readWorkflowBody } from "@/lib/workflows/http";
 import { requireViewer, AppError, rateLimit } from "@/lib/auth";
@@ -13,9 +15,16 @@ import {
 import { getComposio, composioUserId } from "@/lib/composio";
 import { loadWorkspace } from "@/lib/workspace";
 import { WorkflowFault } from "@/lib/workflows/engine";
+import { meterWorkspace, workspaceEntitlement } from "@/lib/billing";
+import { workerDatabase } from "@/lib/workflows/services";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 function failure(error: unknown) {
+  if (error instanceof IntentPolicyError)
+    return Response.json(
+      { error: error.message, policy: error.policy },
+      { status: 403 },
+    );
   if (error instanceof WorkflowFault)
     return Response.json(
       { error: error.message },
@@ -98,8 +107,21 @@ export async function POST(req: Request) {
       throw new AppError("Invalid JSON.", 400);
     }
     const body = command.parse(parsed);
+    if (
+      [
+        "save",
+        "propose",
+        "activate",
+        "resume",
+        "run",
+        "test",
+        "registerTrigger",
+      ].includes(body.action)
+    )
+      await workspaceEntitlement(workerDatabase(), user);
     const store = workflowStore();
     if (body.action === "save") {
+      await requireSafeIntent(JSON.stringify(body.definition));
       rejectSecrets(body.definition.steps.map((s) => s.arguments));
       if (
         body.definition.approvalMode === "automatic" &&
@@ -125,9 +147,30 @@ export async function POST(req: Request) {
       body.action === "pause"
     ) {
       if (body.action !== "pause") {
+        const entitlement = await workspaceEntitlement(workerDatabase(), user);
+        const target = definitionSchema.parse(
+          JSON.parse(store.get(user, body.id).definition),
+        );
+        if (target.trigger === "scheduled") {
+          const scheduled = store
+            .snapshot(user)
+            .workflows.filter(
+              (w) =>
+                w.status === "active" &&
+                definitionSchema.parse(JSON.parse(w.definition)).trigger ===
+                  "scheduled" &&
+                w.id !== body.id,
+            ).length;
+          if (scheduled >= entitlement.scheduledWorkflows)
+            throw new AppError(
+              `Your ${entitlement.plan} plan allows ${entitlement.scheduledWorkflows} active scheduled workflows.`,
+              429,
+            );
+        }
         const definition = definitionSchema.parse(
           JSON.parse(store.get(user, body.id).definition),
         );
+        await requireSafeIntent(JSON.stringify(definition));
         const employees = await listAgents(await createClient(), user.orgId);
         if (
           [
@@ -140,10 +183,37 @@ export async function POST(req: Request) {
         )
           throw new AppError("Choose active employees before activating.", 409);
       }
+      const resourceDefinition = definitionSchema.parse(
+        JSON.parse(store.get(user, body.id).definition),
+      );
+      if (resourceDefinition.trigger !== "manual") {
+        const slot = await workerDatabase().rpc("ai_set_legacy_resource", {
+          p_org: user.orgId,
+          p_key: body.id,
+          p_kind:
+            resourceDefinition.trigger === "scheduled"
+              ? "scheduled_workflows"
+              : "triggers",
+          p_active: body.action !== "pause",
+        });
+        if (slot.error)
+          throw new AppError(
+            "The active workflow or trigger limit was reached. Pause another resource or upgrade in Billing & usage.",
+            409,
+          );
+      }
       store.state(user, body.id, body.action === "pause" ? "paused" : "active");
       return Response.json({ ok: true });
     }
-    if (body.action === "run" || body.action === "test")
+    if (body.action === "run" || body.action === "test") {
+      await requireSafeIntent(store.get(user, body.id).definition);
+      if (body.action === "run")
+        await meterWorkspace(
+          workerDatabase(),
+          user,
+          "workflow_runs",
+          `run:${body.id}:manual:${body.key}`,
+        );
       return Response.json(
         store.enqueue(
           user,
@@ -151,6 +221,7 @@ export async function POST(req: Request) {
           (body.action === "test" ? "test:" : "manual:") + body.key,
         ),
       );
+    }
     if (body.action === "cancel") {
       store.cancel(user, body.id);
       return Response.json({ ok: true });
@@ -168,6 +239,7 @@ export async function POST(req: Request) {
       return Response.json({ ok: true });
     }
     if (body.action === "propose") {
+      await requireSafeIntent(body.prompt);
       rateLimit("workflow-proposals:" + user.id, 5);
       const employees = await listAgents(await createClient(), user.orgId);
       if (!employees.some((a) => a.id === body.employeeId))

@@ -1,3 +1,15 @@
+import { IntentPolicyError } from "../intent-policy";
+import { requireServiceIntent } from "../intent-gate";
+import {
+  referencedSourcePositions,
+  verifiedCompletionPositions,
+} from "../processing-evidence";
+import { unresolvedTruncatedReads } from "../pagination-evidence";
+import { reconsiderBlocked } from "../objective-recovery";
+import { executionDiagnostic } from "../execution-diagnostic";
+import { recoveryDecision } from "../execution-recovery";
+import { recoveryHints } from "../recovery-context";
+import { compactExecutionContext } from "../jobs/context";
 import { resolveReferences, type WorkflowContext } from "./context";
 import { processData, validateProcessingOutput } from "./processing";
 import { WorkflowStore, type Run } from "./store";
@@ -33,6 +45,8 @@ export type Decision =
   | { kind: "action"; step: Step; explanation: string }
   | { kind: "complete" | "blocked"; summary: string };
 export interface WorkflowServices {
+  releaseExecution?(run: Run): Promise<void>;
+  checkIntent?: typeof import("../intent-gate").requireSafeIntent;
   recordModelUsage?(
     user: Viewer,
     key: string,
@@ -41,7 +55,7 @@ export interface WorkflowServices {
   ): void | Promise<void>;
   meter?(
     user: Viewer,
-    kind: "model_requests" | "tool_calls",
+    kind: "model_requests" | "tool_calls" | "workflow_runs",
     key: string,
   ): Promise<void>;
   discover?(
@@ -49,6 +63,7 @@ export interface WorkflowServices {
     signal: AbortSignal,
     user?: Viewer,
     meter?: WorkflowMeter,
+    context?: { recovery?: import("../recovery-context").RecoveryHint[] },
   ): Promise<unknown>;
   verify?(
     user: Viewer,
@@ -71,7 +86,12 @@ export interface WorkflowServices {
     meter: WorkflowMeter,
   ): Promise<Decision>;
   identity(run: Run): Promise<Viewer>;
-  employee(user: Viewer, id: string, budget: number): Promise<void>;
+  employee(
+    user: Viewer,
+    id: string,
+    budget: number,
+    authorization?: { jobToolLimit: number },
+  ): Promise<void>;
   prepare(
     user: Viewer,
     step: Step,
@@ -85,6 +105,7 @@ export interface WorkflowServices {
     action: Action,
     signal: AbortSignal,
     definition?: Definition,
+    authorization?: { jobScoped: true },
   ): Promise<void>;
   execute(user: Viewer, action: Action, signal: AbortSignal): Promise<unknown>;
 }
@@ -97,6 +118,14 @@ export async function tick(store: WorkflowStore, services: WorkflowServices) {
   let action: Action | undefined;
   try {
     const user = await services.identity(run);
+    // Saved workflow executions are metered by their durable logical request
+    // key. Retries, approvals, and recovery therefore reuse the same ledger row.
+    if (!run.request_key.startsWith("test:"))
+      await services.meter?.(
+        user,
+        "workflow_runs",
+        `run:${run.workflow_id}:${run.request_key}`,
+      );
     let modelKey = "";
     const modelMeter: WorkflowMeter = Object.assign(
       () => {
@@ -112,6 +141,12 @@ export async function tick(store: WorkflowStore, services: WorkflowServices) {
       },
     );
     const definition = store.definition(run);
+    await requireServiceIntent(
+      definition.originalObjective ||
+        definition.purpose ||
+        JSON.stringify(definition),
+      services.checkIntent,
+    );
     if (definition.execution === "agent" && !services.decide)
       throw new WorkflowFault(
         "This worker does not support intelligent execution. Update the worker.",
@@ -120,7 +155,7 @@ export async function tick(store: WorkflowStore, services: WorkflowServices) {
       definition.execution === "sequential" &&
       run.cursor >= definition.steps.length
     ) {
-      if (needsEmailContents(definition)) {
+      {
         const evidenceError = completionEvidenceError(
           definition,
           store.outputs(run),
@@ -132,9 +167,12 @@ export async function tick(store: WorkflowStore, services: WorkflowServices) {
       });
       return true;
     }
-    if (store.outputs(run).some((o) => o.output?.truncated === true))
+    if (
+      definition.execution === "sequential" &&
+      store.outputs(run).some((o) => o.output?.truncated === true)
+    )
       throw new WorkflowFault(
-        "An earlier result was truncated. Narrow the query before continuing.",
+        "An earlier result was truncated. Narrow the fixed workflow query before continuing.",
       );
     const state = store.agentState(run);
     if (state.runtime_ms >= definition.limits.runtimeMs)
@@ -151,11 +189,31 @@ export async function tick(store: WorkflowStore, services: WorkflowServices) {
         ? store.plannedStep(run)
         : definition.steps[run.cursor];
     if (!step) {
+      const availableTools = services.discover
+        ? await services.discover(
+            definition,
+            operationSignal(),
+            user,
+            modelMeter,
+            {
+              recovery: recoveryHints([
+                ...store.failures(run),
+                ...store.outputs(run),
+              ]),
+            },
+          )
+        : undefined;
       const decision = await services.decide!(
         user,
         definition,
         {
           previousSteps: store.outputs(run),
+          previousFailures: store.failures(run),
+          recovery: recoveryHints([
+            ...store.failures(run),
+            ...store.outputs(run),
+          ]),
+          availableTools,
           untrustedEvent: store.input(run),
           remainingActions: definition.limits.steps - run.cursor,
           alreadyProcessedRecords: store.processed(run),
@@ -165,6 +223,21 @@ export async function tick(store: WorkflowStore, services: WorkflowServices) {
         modelMeter,
       );
       if (!store.live(run)) return true;
+      if (decision.kind === "blocked") {
+        const repair = reconsiderBlocked(
+          decision.summary,
+          availableTools,
+          store.failures(run),
+        );
+        if (repair)
+          throw new WorkflowFault(
+            repair,
+            false,
+            false,
+            0,
+            executionDiagnostic({ status: 405, message: repair }),
+          );
+      }
       if (decision.kind !== "action") {
         if (decision.kind === "complete") {
           const evidenceError = completionEvidenceError(
@@ -172,6 +245,29 @@ export async function tick(store: WorkflowStore, services: WorkflowServices) {
             store.outputs(run),
           );
           if (evidenceError) throw new WorkflowFault(evidenceError);
+          if (services.verify) {
+            const verdict = await services.verify(
+              user,
+              definition,
+              compactExecutionContext({
+                previousSteps: store.outputs(run),
+                proposedSummary: decision.summary,
+              }),
+              operationSignal(),
+              modelMeter,
+            );
+            const verified = verifiedCompletionPositions(store.outputs(run));
+            if (
+              !verdict.complete ||
+              !verdict.positions.length ||
+              verdict.positions.some((p) => !verified.has(p))
+            )
+              throw new WorkflowFault(
+                "The available receipts do not establish completion. " +
+                  verdict.summary,
+              );
+            decision.summary = verdict.summary;
+          }
         }
         store.summarize(run, decision.summary);
         store.finish(
@@ -206,10 +302,6 @@ export async function tick(store: WorkflowStore, services: WorkflowServices) {
     const employeeBudget = used.total + 1;
     await services.employee(user, step.employeeId, employeeBudget);
     const outputs = store.outputs(run);
-    if (outputs.some((o) => o.output?.truncated === true))
-      throw new WorkflowFault(
-        "An earlier result was truncated. Narrow the workflow query before using these records for further actions.",
-      );
     if (step.condition) {
       const previous = outputs.find(
         (o) => o.position === step!.condition!.step,
@@ -221,6 +313,8 @@ export async function tick(store: WorkflowStore, services: WorkflowServices) {
       }
     }
     const context: WorkflowContext = {
+      recovery: recoveryHints([...store.failures(run), ...store.outputs(run)]),
+      previousFailures: store.failures(run),
       workflowId: run.workflow_id,
       runId: run.id,
       version: run.version,
@@ -265,7 +359,14 @@ export async function tick(store: WorkflowStore, services: WorkflowServices) {
             validateProcessingOutput(processing.outputSchema, result);
         }
         if (store.live(run))
-          store.complete(run, { successful: true, data: result });
+          store.complete(run, {
+            successful: true,
+            data: result,
+            processing: {
+              operation: processing.operation,
+              sourcePositions: referencedSourcePositions(step.processing.input),
+            },
+          });
         return true;
       }
     } catch (error) {
@@ -300,7 +401,7 @@ export async function tick(store: WorkflowStore, services: WorkflowServices) {
     if (
       action.write &&
       action.toolkit === "gmail" &&
-      needsEmailContents(definition)
+      (needsEmailContents(definition) || /REPLY/.test(action.tool))
     ) {
       const evidence = gmailReplyEvidence(action, outputs);
       if (evidence.error) throw new WorkflowFault(evidence.error);
@@ -332,6 +433,10 @@ export async function tick(store: WorkflowStore, services: WorkflowServices) {
         ];
       }
     }
+    if (action.write && unresolvedTruncatedReads(outputs).length)
+      throw new WorkflowFault(
+        "The source is truncated. Retrieve a bounded complete source for the same query before preparing an external effect.",
+      );
     const boundAccount = definition.accounts.find(
       (a) => a.toolkit === action!.toolkit,
     );
@@ -364,18 +469,49 @@ export async function tick(store: WorkflowStore, services: WorkflowServices) {
     store.complete(run, output);
   } catch (error) {
     const provider = classifyGeminiFailure(error);
+    const diagnostic =
+      error instanceof WorkflowFault && error.diagnostic
+        ? error.diagnostic
+        : executionDiagnostic(error, action);
     const fault =
-      error instanceof WorkflowFault
-        ? error
-        : new WorkflowFault(
-            error instanceof AppError
-              ? error.message
-              : "Workflow provider unavailable. Inspect this run and retry when the service recovers.",
-            !(error instanceof AppError),
-            false,
-            provider.retryMs || 0,
-          );
+      error instanceof IntentPolicyError
+        ? new WorkflowFault(error.message, false, true)
+        : error instanceof WorkflowFault
+          ? error
+          : new WorkflowFault(
+              error instanceof AppError ? error.message : diagnostic.message,
+              !(error instanceof AppError) &&
+                (diagnostic.retryable || (provider.retryMs || 0) > 0),
+              diagnostic.kind === "permission" ||
+                diagnostic.kind === "reconnection",
+              Math.max(provider.retryMs || 0, diagnostic.retryAfterMs),
+              diagnostic,
+            );
     const uncertain = dispatched && action?.write;
+    const failures = store.failures(run);
+    const recovery = recoveryDecision({
+      diagnostic,
+      dispatched,
+      write: !!action?.write,
+      consecutiveFailures: run.attempts,
+      matchingFailures: failures.filter(
+        (f) => f.output.diagnostic.fingerprint === diagnostic.fingerprint,
+      ).length,
+    });
+    if (
+      !uncertain &&
+      !fault.pause &&
+      !fault.retry &&
+      !/budget|already dispatched|permission|outside.*scope/i.test(
+        fault.message,
+      ) &&
+      store.agentState(run).model_calls <
+        store.definition(run).limits.modelCalls &&
+      recovery.kind === "repair" &&
+      store.definition(run).execution === "agent"
+    ) {
+      if (store.repair(run, diagnostic, diagnostic.message)) return true;
+    }
     store.fail(
       run,
       !uncertain && fault.retry,
@@ -386,6 +522,7 @@ export async function tick(store: WorkflowStore, services: WorkflowServices) {
       fault.retryAfterMs,
     );
   } finally {
+    await services.releaseExecution?.(run);
     // Charge elapsed work even on errors and retries; approval waiting is excluded.
     store.agentState(run);
     store.database

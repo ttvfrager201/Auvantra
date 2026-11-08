@@ -1,3 +1,5 @@
+import { requireSafeIntent } from "../intent-gate";
+import { IntentPolicyError } from "../intent-policy";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { nextSchedule, scheduleSchema } from "../workflows/schema";
 import { stateError } from "./store";
@@ -6,13 +8,26 @@ import type { Job } from "./schema";
 export async function scheduleJobs(client: SupabaseClient) {
   const { data, error } = await client
     .from("ai_jobs")
-    .select("id,next_at,schedule")
+    .select("id,next_at,schedule,objective,organization_id,user_id")
     .not("next_at", "is", null)
     .lte("next_at", new Date().toISOString())
     .not("status", "in", "(paused,cancelled)")
     .limit(20);
   if (error) throw stateError(error);
   for (const root of data || []) {
+    try {
+      await requireSafeIntent(root.objective);
+    } catch (error) {
+      if (!(error instanceof IntentPolicyError)) throw error;
+      const result = await client
+        .from("ai_jobs")
+        .update({ status: "blocked", next_at: null, error: error.message })
+        .eq("id", root.id)
+        .eq("organization_id", root.organization_id)
+        .eq("user_id", root.user_id);
+      if (result.error) throw stateError(result.error);
+      continue;
+    }
     const next = new Date(
       nextSchedule(scheduleSchema.parse(root.schedule), Date.now()),
     ).toISOString();
@@ -44,6 +59,19 @@ export async function jobEvent(
     .eq("status", "watching");
   if (error) throw stateError(error);
   for (const job of (data || []) as Job[]) {
+    try {
+      await requireSafeIntent(job.objective);
+    } catch (error) {
+      if (!(error instanceof IntentPolicyError)) throw error;
+      const result = await client
+        .from("ai_jobs")
+        .update({ status: "blocked", next_at: null, error: error.message })
+        .eq("id", job.id)
+        .eq("organization_id", job.organization_id)
+        .eq("user_id", job.user_id);
+      if (result.error) throw stateError(result.error);
+      continue;
+    }
     const { error } = await client.rpc("ai_job_schedule", {
       p_id: job.id,
       p_due: null,

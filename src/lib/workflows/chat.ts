@@ -1,9 +1,11 @@
+import { requireSafeIntent } from "../intent-gate";
 import "server-only";
 import { AppError } from "../security";
 import type { Viewer } from "../types";
 import { createClient } from "../supabase/server";
 import { composioUserId, getComposio } from "../composio";
-import { workflowStore, proposeWorkflow } from "./services";
+import { workflowStore, proposeWorkflow, workerDatabase } from "./services";
+import { meterWorkspace } from "../billing";
 /** Chat can draft or enqueue; activation and exact-action approval remain human UI actions. */
 export async function chatWorkflow(
   user: Viewer,
@@ -46,6 +48,13 @@ export async function chatWorkflow(
     const w = store.get(user, input.workflowId || "");
     if (w.employee_id !== employee)
       throw new AppError("This workflow belongs to a different employee.", 403);
+    await requireSafeIntent(w.definition, signal);
+    await meterWorkspace(
+      workerDatabase(),
+      user,
+      "workflow_runs",
+      `run:${w.id}:chat:${turn.requestId}`,
+    );
     const run = store.enqueue(user, w.id, "chat:" + turn.requestId);
     return {
       runId: run.id,
@@ -55,6 +64,7 @@ export async function chatWorkflow(
     };
   }
   if (!input.prompt) throw new AppError("Describe the workflow first.");
+  await requireSafeIntent(input.prompt, signal);
   const accounts = await getComposio().connectedAccounts.list({
     userIds: [composioUserId(user)],
     statuses: ["ACTIVE"],

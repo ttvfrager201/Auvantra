@@ -1,0 +1,783 @@
+/* Operational tabs share the final dashboard's midnight surfaces and violet controls. */
+.final-dashboard {
+  --fd-surface: linear-gradient(125deg, #1b1b26eb, #12121be8);
+  --fd-raised: linear-gradient(120deg, #22212ed9, #15151f);
+  --fd-border: #ffffff19;
+  --fd-accent: #b65aff;
+  --fd-primary: linear-gradient(135deg, #ac4bfc, #8d33e7);
+}
+.final-dashboard.week-two .main-content:has(:is(.jobs, .integrations-page)) {
+  max-width: none;
+  margin: 0;
+  padding: 34px;
+  background: transparent;
+}
+.final-dashboard.week-two .topbar {
+  background: #0c0b1480;
+  border-color: var(--fd-border);
+  padding-inline: 34px;
+}
+.final-dashboard.week-two :is(.jobs, .integrations-page) {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  min-width: 0;
+  position: relative;
+  isolation: isolate;
+}
+.final-dashboard :is(.jobs-heading, .integrations-heading) {
+  min-height: 80px;
+  margin: 0 0 28px;
+  position: relative;
+}
+.final-dashboard :is(.jobs-heading, .integrations-heading)::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: -20px;
+  right: 12%;
+  width: 30%;
+  height: 65px;
+  background: #8b24df25;
+  filter: blur(30px);
+  pointer-events: none;
+}
+.final-dashboard.week-two :is(.jobs-heading, .integrations-heading) h1 {
+  font-size: 32px;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.8px;
+  color: #f5f4fa;
+}
+.final-dashboard.week-two :is(.jobs-heading, .integrations-heading) p {
+  color: #c0bfd3;
+  font-size: 15px;
+  line-height: 1.6;
+  margin-top: 8px;
+}
+.final-dashboard.week-two .jobs-icon {
+  width: 54px;
+  height: 54px;
+  border-radius: 16px;
+  border: 1px solid #b65aff33;
+  background: radial-gradient(#8f49df33, #8f49df09);
+  color: #b76aff;
+  flex-shrink: 0;
+}
+.final-dashboard.week-two
+  :is(
+    .jobs-panel,
+    .jobs-list,
+    .integration-connected-row,
+    .integration-card,
+    .integrations-stats > div
+  ) {
+  border: 1px solid var(--fd-border);
+  border-radius: 16px;
+  background: var(--fd-surface);
+  box-shadow: inset 0 1px #ffffff03;
+}
+.final-dashboard.week-two .jobs-panel {
+  padding: 26px;
+}
+.final-dashboard.week-two .jobs-composer {
+  border-color: #a950f566;
+}
+.final-dashboard.week-two .jobs :is(label, .jobs-modes legend) {
+  color: #d0cbe1;
+  font-size: 14px;
+}
+.final-dashboard.week-two
+  .jobs
+  :is(
+    textarea,
+    select,
+    input[type="number"],
+    .job-permission-destinations input
+  ) {
+  background: #0e0e18;
+  border: 1px solid #ffffff26;
+  border-radius: 12px;
+  color: #efebf8;
+  font: inherit;
+}
+.final-dashboard.week-two .jobs textarea::placeholder {
+  color: #a9a0bd;
+}
+.final-dashboard.week-two .jobs-composer > textarea {
+  background: linear-gradient(110deg, #20202cbb, #171621);
+  border-color: #a950f55c;
+  font-size: 17px;
+  line-height: 1.7;
+  margin-bottom: 24px;
+}
+.final-dashboard.week-two .jobs :is(button, .button) {
+  background: var(--fd-raised);
+  border-color: #ffffff26;
+  border-radius: 11px;
+  color: #e5dff2;
+  min-height: 40px;
+  font-size: 13px;
+}
+.final-dashboard.week-two .jobs button:hover:not(:disabled) {
+  border-color: #b65aff80;
+}
+.final-dashboard.week-two .jobs :is(button.jobs-primary, .jobs-new-button) {
+  background: var(--fd-primary);
+  border-color: #c886ff66;
+  color: #fff;
+  box-shadow: inset 0 1px 4px #ffffff25;
+}
+.final-dashboard.week-two .jobs-modes button {
+  border-radius: 0;
+  background: #15151f;
+}
+.final-dashboard.week-two .jobs-modes button:first-of-type {
+  border-radius: 24px 0 0 24px;
+}
+.final-dashboard.week-two .jobs-modes button:last-of-type {
+  border-radius: 0 24px 24px 0;
+}
+.final-dashboard.week-two .jobs-modes button.selected {
+  background: var(--fd-primary);
+  border-color: #c886ff66;
+  color: #fff;
+}
+.final-dashboard.week-two .jobs :is(.jobs-muted, small) {
+  color: #b9b1cb;
+  line-height: 1.65;
+}
+.final-dashboard.week-two .jobs-workspace {
+  grid-template-columns: 270px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  margin-top: 26px;
+}
+.final-dashboard.week-two .jobs-list {
+  padding: 20px 14px 10px;
+  min-width: 0;
+}
+.final-dashboard.week-two .jobs-list h2 {
+  margin: 0 8px 18px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.final-dashboard.week-two .jobs-list > p {
+  margin: 8px;
+}
+.final-dashboard.week-two .jobs-list button {
+  padding: 16px 14px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+}
+.final-dashboard.week-two .jobs-list button.selected {
+  border-color: #ac61ef88;
+  background: linear-gradient(105deg, #a852ef22, #9e57e92b);
+  color: #fff;
+}
+.final-dashboard.week-two .jobs-activity h2 {
+  font-size: 18px;
+  font-weight: 600;
+}
+.final-dashboard.week-two .jobs-activity > p {
+  font-size: 14px;
+  line-height: 1.75;
+  color: #d6d0e5;
+}
+.final-dashboard.week-two .jobs-status {
+  color: #d19bff;
+  background: #8e37d51c;
+  border-color: #b65aff33;
+  padding: 7px 12px;
+}
+.final-dashboard.week-two .jobs-feed {
+  border-color: #a54deb55;
+}
+.final-dashboard.week-two .jobs-feed li {
+  border-left: 0;
+  border-bottom-color: var(--fd-border);
+  padding-block: 18px;
+  line-height: 1.65;
+}
+.final-dashboard.week-two .jobs-feed time {
+  color: #bbb0ce;
+}
+.final-dashboard.week-two
+  :is(.jobs-review, .jobs-scope, .job-permissions, .job-scope-review) {
+  border: 1px solid #ad54ef66;
+  border-radius: 16px;
+  background: linear-gradient(125deg, #251a3599, #14121e);
+}
+.final-dashboard.week-two :is(.job-permission-app, .campaign-review) {
+  background: #11111b;
+  border-color: var(--fd-border);
+}
+/* Keep the app catalog's independent scroll area and its account controls. */
+.final-dashboard.week-two:has(.integrations-page) .main-shell {
+  height: 100dvh;
+  min-height: 0;
+}
+.final-dashboard.week-two .integrations-page {
+  max-width: none;
+}
+.final-dashboard.week-two .integrations-marketplace {
+  color: #cf9aff;
+  background: #8e37d51c;
+  border: 1px solid #b65aff33;
+  font-size: 12px;
+  padding: 7px 13px;
+}
+.final-dashboard.week-two .integrations-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  border: 0;
+  padding: 0;
+  margin: 0 0 26px;
+}
+.final-dashboard.week-two .integrations-stats > div {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 0 16px;
+  padding: 20px;
+}
+.final-dashboard.week-two .integrations-stats svg {
+  display: block;
+  grid-row: 1 / 3;
+  width: 48px;
+  height: 48px;
+  padding: 12px;
+  border-radius: 15px;
+  background: radial-gradient(#8f49df33, #8f49df09);
+  color: #b76aff;
+  margin: 0;
+}
+.final-dashboard.week-two .integrations-stats strong {
+  font-size: 26px;
+  color: #f5f4fa;
+}
+.final-dashboard.week-two .integrations-stats span {
+  font-size: 13px;
+  color: #c0bfd3;
+}
+.final-dashboard.week-two .integrations-views {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid #ffffff26;
+  border-radius: 30px;
+  background: #15151f;
+  margin-bottom: 26px;
+}
+.final-dashboard.week-two .integrations-views button {
+  padding: 10px 24px;
+  border-radius: 25px;
+  color: #d0cbe1;
+  font-size: 14px;
+}
+.final-dashboard.week-two .integrations-views button[aria-pressed="true"] {
+  background: var(--fd-primary);
+  color: #fff;
+  box-shadow: inset 0 1px 4px #ffffff35;
+}
+.final-dashboard.week-two .integrations-catalog {
+  border: 0;
+  background: transparent;
+  padding-right: 6px;
+}
+.final-dashboard.week-two .integrations-list-heading {
+  margin-bottom: 18px;
+}
+.final-dashboard.week-two .integrations-list-heading h2 {
+  font-size: 18px;
+  color: #f5f4fa;
+}
+.final-dashboard.week-two .integrations-refresh {
+  font-size: 13px;
+  color: #c476ff;
+}
+.final-dashboard.week-two .integration-account-list {
+  gap: 14px;
+}
+.final-dashboard.week-two .integration-connected-row {
+  padding: 20px;
+  min-height: 90px;
+}
+.final-dashboard.week-two .integration-card-info {
+  gap: 16px;
+}
+.final-dashboard.week-two .integration-card-info h3 {
+  font-size: 16px;
+  color: #f4f3fa;
+}
+.final-dashboard.week-two .integration-card-info p {
+  font-size: 13px;
+  color: #c0b7d1;
+  margin-top: 5px;
+}
+.final-dashboard.week-two .integration-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  border: 1px solid #ffffff09;
+  background: var(--fd-raised);
+  color: #c28aff;
+}
+.final-dashboard.week-two .integration-icon img {
+  width: 30px;
+  height: 30px;
+  background: #1c1b27;
+}
+.final-dashboard.week-two .integration-status {
+  color: #51f896;
+  background: #15e1701c;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.final-dashboard.week-two .integration-row-actions {
+  gap: 14px;
+}
+.final-dashboard.week-two .integration-row-actions button {
+  padding: 8px 17px;
+  border-radius: 10px;
+  border-color: #b65aff55;
+  background: #a644f510;
+  color: #d49dff;
+  font-size: 13px;
+}
+.final-dashboard.week-two .integrations-discover-toolbar {
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.final-dashboard.week-two .integrations-search,
+.final-dashboard.week-two .integrations-category-select {
+  border: 1px solid #ffffff30;
+  background: linear-gradient(110deg, #1d1b2c99, #14131e);
+  border-radius: 12px;
+  color: #d0cbe1;
+}
+.final-dashboard.week-two .integrations-search input {
+  padding-block: 13px;
+  font-size: 14px;
+}
+.final-dashboard.week-two .integrations-category-select {
+  min-height: 47px;
+  font-size: 13px;
+}
+.final-dashboard.week-two .integrations-grid {
+  gap: 20px;
+}
+.final-dashboard.week-two .integration-card {
+  padding: 22px;
+  min-height: 175px;
+}
+.final-dashboard.week-two .integration-card-info p {
+  line-height: 1.65;
+}
+.final-dashboard.week-two .integration-card > button,
+.final-dashboard.week-two .integration-accounts-empty > button,
+.final-dashboard.week-two .integrations-more {
+  background: var(--fd-primary);
+  color: #fff;
+  border: 1px solid #c886ff66;
+  border-radius: 11px;
+  min-height: 40px;
+  font-size: 13px;
+}
+.final-dashboard.week-two .integrations-permissions-intro {
+  background: #a644f510;
+  border-color: #ad54ef44;
+  border-radius: 12px;
+  padding: 16px;
+  color: #cdc0df;
+  font-size: 13px;
+}
+.final-dashboard.week-two .integration-accounts-empty {
+  border: 1px solid var(--fd-border);
+  border-radius: 16px;
+  background: var(--fd-surface);
+  padding: 50px 20px;
+}
+.final-dashboard.week-two .integration-empty-icon {
+  color: #c28aff;
+  background: #8f49df18;
+  border-color: #b65aff33;
+}
+.final-dashboard.week-two .integrations-page-discover .integrations-heading p {
+  display: block;
+}
+/* Radix renders account dialogs in a body portal, outside the workspace shell. */
+body:has(.final-dashboard) .integration-manage-dialog {
+  font-family: var(--font-geist-sans, Arial), sans-serif;
+  background: linear-gradient(125deg, #1b1b26, #12121b);
+  border: 1px solid #ad54ef66;
+  border-radius: 20px;
+  color: #f4f3fa;
+  box-shadow: 0 24px 100px #0009;
+}
+body:has(.final-dashboard) .integration-dialog-overlay {
+  background: #05050dbb;
+  backdrop-filter: blur(7px);
+}
+body:has(.final-dashboard)
+  :is(.integration-account-detail, .integration-agent-card) {
+  background: #0e0e18;
+  border: 1px solid #ffffff16;
+  border-radius: 12px;
+}
+body:has(.final-dashboard) .integration-field-caption {
+  color: #c0b7d1;
+}
+body:has(.final-dashboard) .integration-dialog-footer .integration-save {
+  background: linear-gradient(135deg, #ac4bfc, #8d33e7);
+  border-color: #c886ff66;
+  color: #fff;
+  border-radius: 11px;
+}
+body:has(.final-dashboard) .integration-agent-card input[type="radio"]:checked {
+  background: #b65aff;
+  border-color: #b65aff;
+}
+body:has(.final-dashboard)
+  .integration-agent-card
+  input[type="radio"]:checked::before {
+  background: #fff;
+}
+@media (max-width: 1100px) {
+  .final-dashboard.week-two .jobs-workspace {
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 18px;
+  }
+  .final-dashboard.week-two .integrations-stats {
+    gap: 12px;
+  }
+  .final-dashboard.week-two .integrations-stats > div {
+    padding: 16px 12px;
+    gap: 0 10px;
+  }
+}
+@media (max-width: 760px) {
+  .final-dashboard.week-two .jobs-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 700px) {
+  .final-dashboard.week-two .main-content:has(:is(.jobs, .integrations-page)) {
+    padding: 24px 16px;
+  }
+  .final-dashboard.week-two .topbar {
+    padding-inline: 12px;
+  }
+  .final-dashboard :is(.jobs-heading, .integrations-heading) {
+    margin-bottom: 22px;
+    min-height: 60px;
+  }
+  .final-dashboard.week-two :is(.jobs-heading, .integrations-heading) h1 {
+    font-size: 25px;
+  }
+  .final-dashboard.week-two :is(.jobs-heading, .integrations-heading) p {
+    font-size: 13px;
+  }
+  .final-dashboard.week-two .jobs-panel {
+    padding: 18px;
+  }
+  .final-dashboard.week-two .jobs-composer > textarea {
+    padding: 16px;
+    font-size: 15px;
+  }
+  .final-dashboard.week-two .jobs-list {
+    padding: 18px 12px 8px;
+  }
+  .final-dashboard.week-two .integrations-stats {
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+  .final-dashboard.week-two .integrations-stats > div {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    flex-wrap: nowrap;
+    gap: 5px;
+    padding: 12px 10px;
+    border-radius: 13px;
+  }
+  .final-dashboard.week-two .integrations-stats svg {
+    width: 34px;
+    height: 34px;
+    padding: 8px;
+    border-radius: 10px;
+  }
+  .final-dashboard.week-two .integrations-stats strong {
+    font-size: 22px;
+  }
+  .final-dashboard.week-two .integrations-stats span {
+    font-size: 10px;
+  }
+  .final-dashboard.week-two .integrations-views {
+    width: 100%;
+    gap: 1px;
+    margin-bottom: 20px;
+  }
+  .final-dashboard.week-two .integrations-views button {
+    flex: 1;
+    padding: 9px 8px;
+    font-size: 11px;
+  }
+  .final-dashboard.week-two .integrations-marketplace {
+    font-size: 10px;
+    padding: 5px 8px;
+  }
+  .final-dashboard.week-two .integration-connected-row {
+    padding: 14px 12px;
+    min-height: 80px;
+    gap: 10px;
+  }
+  .final-dashboard.week-two .integration-card-info {
+    gap: 10px;
+  }
+  .final-dashboard.week-two .integration-card-info h3 {
+    font-size: 14px;
+  }
+  .final-dashboard.week-two .integration-card-info p {
+    font-size: 11px;
+  }
+  .final-dashboard.week-two .integration-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+  }
+  .final-dashboard.week-two .integration-icon img {
+    width: 25px;
+    height: 25px;
+  }
+  .final-dashboard.week-two .integration-row-actions {
+    gap: 7px;
+  }
+  .final-dashboard.week-two .integration-row-actions button {
+    font-size: 12px;
+    padding: 7px 11px;
+  }
+  .final-dashboard.week-two .integration-row-actions .integration-status {
+    font-size: 10px;
+  }
+  .final-dashboard.week-two .integrations-discover-toolbar {
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+  .final-dashboard.week-two .integrations-search input {
+    font-size: 13px;
+  }
+  .final-dashboard.week-two .integrations-category-select {
+    font-size: 11px;
+    width: 115px;
+  }
+  .final-dashboard.week-two .integrations-grid {
+    gap: 14px;
+  }
+  .final-dashboard.week-two .integration-card {
+    padding: 18px;
+    min-height: 165px;
+  }
+}
+@media (max-height: 520px) and (min-width: 701px) {
+  .final-dashboard.week-two .main-content:has(.integrations-page) {
+    padding-block: 18px;
+  }
+  .final-dashboard .integrations-heading {
+    min-height: auto;
+    margin-bottom: 16px;
+  }
+}
+@media (max-width: 700px) {
+  .final-dashboard.week-two .integrations-page-discover .integrations-heading {
+    min-height: 40px;
+    margin-bottom: 16px;
+  }
+  .final-dashboard.week-two
+    .integrations-page-discover
+    .integrations-heading
+    p {
+    display: none;
+  }
+}
+/* Prioritize visible apps over summary chrome. */
+.final-dashboard.week-two .main-content:has(.integrations-page) {
+  padding: 24px 34px;
+}
+.final-dashboard.week-two .integrations-heading {
+  min-height: 54px;
+  margin-bottom: 18px;
+}
+.final-dashboard.week-two .integrations-heading h1 {
+  font-size: 28px;
+}
+.final-dashboard.week-two .integrations-heading p {
+  margin-top: 4px;
+  font-size: 13px;
+}
+.final-dashboard.week-two .integrations-stats {
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.final-dashboard.week-two .integrations-stats > div {
+  grid-template-columns: 38px minmax(0, 1fr);
+  padding: 12px 16px;
+  gap: 0 12px;
+  border-radius: 13px;
+}
+.final-dashboard.week-two .integrations-stats svg {
+  width: 38px;
+  height: 38px;
+  padding: 9px;
+  border-radius: 11px;
+}
+.final-dashboard.week-two .integrations-stats strong {
+  font-size: 21px;
+}
+.final-dashboard.week-two .integrations-stats span {
+  font-size: 12px;
+}
+.final-dashboard.week-two .integrations-views {
+  margin-bottom: 16px;
+}
+.final-dashboard.week-two .integrations-views button {
+  padding: 8px 20px;
+  font-size: 13px;
+  min-height: 34px;
+}
+.final-dashboard.week-two .integrations-list-heading {
+  margin-bottom: 12px;
+}
+.final-dashboard.week-two .integrations-list-heading h2 {
+  font-size: 16px;
+}
+.final-dashboard.week-two .integration-account-list {
+  gap: 10px;
+}
+.final-dashboard.week-two .integration-connected-row {
+  padding: 12px 14px;
+  min-height: 72px;
+  border-radius: 13px;
+}
+.final-dashboard.week-two .integration-card-info {
+  gap: 12px;
+}
+.final-dashboard.week-two .integration-card-info h3 {
+  font-size: 14px;
+}
+.final-dashboard.week-two .integration-card-info p {
+  font-size: 12px;
+  margin-top: 3px;
+}
+.final-dashboard.week-two .integration-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+}
+.final-dashboard.week-two .integration-icon img {
+  width: 25px;
+  height: 25px;
+}
+.final-dashboard.week-two .integration-row-actions {
+  gap: 8px;
+}
+.final-dashboard.week-two .integration-row-actions button {
+  padding: 6px 12px;
+  font-size: 12px;
+}
+.final-dashboard.week-two .integration-status {
+  font-size: 10px;
+  padding: 4px 7px;
+}
+.final-dashboard.week-two .integrations-discover-toolbar {
+  margin-bottom: 14px;
+  gap: 12px;
+}
+.final-dashboard.week-two .integrations-search input {
+  padding-block: 10px;
+  font-size: 13px;
+}
+.final-dashboard.week-two .integrations-category-select {
+  min-height: 40px;
+}
+.final-dashboard.week-two .integrations-page-discover .integrations-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 245px), 1fr));
+  gap: 12px;
+}
+.final-dashboard.week-two .integration-card {
+  min-height: 130px;
+  padding: 14px;
+  border-radius: 13px;
+}
+.final-dashboard.week-two .integration-card > button {
+  min-height: 32px;
+  margin-top: 10px;
+  font-size: 12px;
+}
+@media (min-width: 1100px) {
+  .final-dashboard.week-two .integration-account-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  .final-dashboard.week-two .main-content:has(.integrations-page) {
+    padding: 18px 12px;
+  }
+  .final-dashboard.week-two
+    :is(
+      .integrations-heading,
+      .integrations-page-discover .integrations-heading
+    ) {
+    min-height: 36px;
+    margin-bottom: 14px;
+  }
+  .final-dashboard.week-two .integrations-heading h1 {
+    font-size: 24px;
+  }
+  .final-dashboard.week-two .integrations-heading p {
+    display: none;
+  }
+  .final-dashboard.week-two .integrations-stats {
+    gap: 7px;
+    margin-bottom: 14px;
+  }
+  .final-dashboard.week-two .integrations-stats > div {
+    display: flex;
+    flex-direction: column;
+    padding: 9px 10px;
+    gap: 2px;
+  }
+  .final-dashboard.week-two .integrations-stats svg {
+    display: none;
+  }
+  .final-dashboard.week-two .integrations-stats strong {
+    font-size: 20px;
+  }
+  .final-dashboard.week-two .integrations-stats span {
+    font-size: 10px;
+  }
+  .final-dashboard.week-two .integrations-views {
+    margin-bottom: 14px;
+  }
+  .final-dashboard.week-two .integrations-views button {
+    padding: 7px 6px;
+    font-size: 11px;
+  }
+  .final-dashboard.week-two .integration-connected-row {
+    min-height: 66px;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .final-dashboard.week-two .integration-card-info {
+    gap: 9px;
+  }
+  .final-dashboard.week-two .integration-card-info p {
+    font-size: 11px;
+  }
+  .final-dashboard.week-two .integration-card {
+    min-height: 125px;
+  }
+}

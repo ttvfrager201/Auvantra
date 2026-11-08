@@ -40,6 +40,7 @@ async function main() {
       "supabase/migrations/202611030001_job_diagnostics.sql",
       "supabase/migrations/202611030002_billing_events.sql",
       "tests/support/jobs-fixtures.sql",
+      "supabase/migrations/202611060001_campaign_delivery.sql",
     ])
       docker(
         ["exec", "-i", db, "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1"],
@@ -81,12 +82,20 @@ async function main() {
       if (i === 39) throw new Error("Local PostgREST did not start.");
       await delay(500);
     }
-    const result = spawnSync(
-      process.execPath,
-      ["--import", "tsx", "--test", "tests/jobs-postgres.test.ts"],
-      { stdio: "inherit", env: { ...process.env, JOBS_TEST_URL: url } },
-    );
-    process.exitCode = result.status ?? 1;
+    for (const file of [
+      ...(process.env.CAMPAIGN_TEST_ONLY ? [] : ["tests/jobs-postgres.test.ts"]),
+      "tests/campaign-postgres.test.ts",
+    ]) {
+      const result = spawnSync(
+        process.execPath,
+        ["--import", "tsx", "--test", file],
+        { stdio: "inherit", env: { ...process.env, JOBS_TEST_URL: url } },
+      );
+      if (result.status !== 0) {
+        process.exitCode = result.status ?? 1;
+        break;
+      }
+    }
   } finally {
     for (const name of [rest, db])
       try {

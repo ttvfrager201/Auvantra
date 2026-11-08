@@ -16,6 +16,8 @@ import {
   Square,
   X,
 } from "lucide-react";
+import { UsageVisibility, useWorkspaceUsage } from "./workspace-usage";
+import { usageBlocksTask } from "@/lib/usage-visibility";
 import { abortable } from "@/lib/abort";
 import { consumeChatStream, CHAT_RESPONSE_TIMEOUT_MS } from "@/lib/chat-stream";
 import type { Agent } from "@/lib/types";
@@ -95,6 +97,7 @@ export function AgentChat({
   agentId?: string;
   onAgentChange?: (id: string) => void;
 }) {
+  const usage = useWorkspaceUsage();
   const [selectedId, setSelectedId] = useState(
     agents.find((agent) => agent.status === "active")?.id ||
       agents[0]?.id ||
@@ -166,6 +169,20 @@ export function AgentChat({
   const inFlight = useRef(false);
   const requestController = useRef<AbortController | null>(null);
   useEffect(() => () => requestController.current?.abort(), []);
+  const dashboardDraftLoaded = useRef(false);
+  useEffect(() => {
+    if (compact || loading || dashboardDraftLoaded.current) return;
+    dashboardDraftLoaded.current = true;
+    const draft = sessionStorage.getItem("alex-dashboard-draft");
+    if (draft) {
+      setConversations((previous) => ({
+        ...previous,
+        [key]: { ...(previous[key] || blank()), input: draft },
+      }));
+      sessionStorage.removeItem("alex-dashboard-draft");
+      textarea.current?.focus();
+    }
+  }, [compact, loading, key]);
   const inputId = useId();
   const hasMessages = conversation.messages.length > 0;
   const canSend =
@@ -212,17 +229,7 @@ export function AgentChat({
       try {
         const list = await refreshSaved();
         if (!active) return;
-        if (!conversations[key]) {
-          const latest = list.find((c) => c.agent_id === key);
-          if (latest) {
-            const response = await chatFetch(
-              `/api/chat?conversationId=${latest.id}`,
-            );
-            const data = await response.json();
-            if (!response.ok) throw new Error(data.error);
-            if (active) update(restored(latest.id, data.messages), key);
-          } else update(blank(), key);
-        }
+        if (!conversations[key]) update(blank(), key);
       } catch (e) {
         if (active)
           update(
@@ -343,7 +350,13 @@ export function AgentChat({
     const input = retry
       ? conversation.retry?.input
       : (suppliedInput ?? conversation.input.trim());
-    if (!canSend || !input || inFlight.current) return;
+    if (
+      !canSend ||
+      !input ||
+      inFlight.current ||
+      (!retry && usageBlocksTask(usage.data, "chat"))
+    )
+      return;
     const requestId = retry
       ? conversation.retry!.requestId
       : crypto.randomUUID();
@@ -499,6 +512,7 @@ export function AgentChat({
       inFlight.current = false;
       setPending(false);
       setActivity("");
+      void usage.refresh();
       textarea.current?.focus();
     }
   }
@@ -516,7 +530,14 @@ export function AgentChat({
           ) : (
             <SquareSplitHorizontal size={16} />
           )}{" "}
-          {compact ? "AgentOS AI" : "Agent Chat"}
+          {compact ? "Team assistant" : selected?.name || "Alex"}
+          {!compact && (
+            <span className="ac-supervisor-label">
+              {selected?.role === "Supervisor"
+                ? "AI supervisor"
+                : selected?.role || "AI supervisor"}
+            </span>
+          )}
         </h2>
         <div className="ac-header-actions">
           <button
@@ -594,12 +615,14 @@ export function AgentChat({
         {!hasMessages ? (
           <div className="ac-welcome">
             <span className="ac-welcome-icon">
-              <Sparkles size={23} />
+              <span className="alex-signature" aria-hidden="true">
+                a<span />
+              </span>
             </span>
             <h3>
               {compact
                 ? "How can I help with your agents?"
-                : "What can I help you accomplish?"}
+                : "What’s the goal today?"}
             </h3>
             <p>
               {!selected
@@ -608,8 +631,41 @@ export function AgentChat({
                   ? "This agent is paused. Resume it on the Agents page to chat."
                   : compact
                     ? "Ask a question about your agent or refine its instructions."
-                    : "Describe a goal, ask a question, or work through an idea with your agent."}
+                    : "Give me the goal. We’ll work through the details, bring in your team, and keep you in control."}
             </p>
+            {selected && selected.status === "active" && !compact && (
+              <div
+                className="ac-starting-points"
+                aria-label="Conversation starters"
+              >
+                {[
+                  [
+                    "Plan the work",
+                    "Help me turn a goal into a clear plan for my AI team.",
+                  ],
+                  [
+                    "Brief my team",
+                    "Help me write a clear brief for my team. Ask me about the goal first.",
+                  ],
+                  [
+                    "Explore connected apps",
+                    "What can you help me do with my connected apps?",
+                  ],
+                ].map(([label, prompt]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => {
+                      update({ input: prompt });
+                      textarea.current?.focus();
+                    }}
+                  >
+                    {label}
+                    <ChevronRight size={14} />
+                  </button>
+                ))}
+              </div>
+            )}
             {selected && selected.status === "active" && compact && (
               <button
                 className="ac-suggestion"
@@ -775,6 +831,9 @@ export function AgentChat({
           )}
         </div>
       )}
+      <div className="chat-usage">
+        <UsageVisibility state={usage} />
+      </div>
       <form
         className="ac-composer"
         onSubmit={(event) => {
@@ -792,7 +851,11 @@ export function AgentChat({
           maxLength={3000}
           value={conversation.input}
           disabled={!selected || selected.status !== "active"}
-          placeholder={compact ? "Ask a question…" : "Ask AgentOS anything…"}
+          placeholder={
+            compact
+              ? "Ask a question…"
+              : `Give ${selected?.name || "Alex"} a goal or ask a question…`
+          }
           onChange={(event) => update({ input: event.target.value })}
           onKeyDown={(event) => {
             if (
@@ -835,7 +898,11 @@ export function AgentChat({
               className="ac-send"
               type="submit"
               aria-label="Send message"
-              disabled={!canSend || !conversation.input.trim()}
+              disabled={
+                !canSend ||
+                !conversation.input.trim() ||
+                usageBlocksTask(usage.data, "chat")
+              }
             >
               <ArrowUp size={17} className="ac-send-arrow" />
             </button>
@@ -843,7 +910,7 @@ export function AgentChat({
         </div>
       </form>
       <footer className="ac-footer">
-        Gemini + Composio · Conversations saved privately.
+        Private conversations. Actions follow your app permissions.
       </footer>
       <ChatIntegrations
         open={appsOpen}

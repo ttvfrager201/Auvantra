@@ -1,5 +1,6 @@
 export type TimingSuggestion = {
-  timing: "daily" | "weekly" | "event";
+  timing: "daily" | "weekly" | "interval" | "event";
+  minutes?: number;
   hour?: number;
   minute?: number;
   weekday?: number;
@@ -9,6 +10,17 @@ export type TimingSuggestion = {
  * always confirms a suggestion before it changes the execution schedule. */
 export function suggestTiming(objective: string): TimingSuggestion | undefined {
   const text = objective.toLowerCase();
+  const interval = /every\s+(\d+)\s+(minutes?|hours?)\b/.exec(text);
+  if (interval) {
+    const minutes =
+      Number(interval[1]) * (interval[2].startsWith("hour") ? 60 : 1);
+    if (minutes >= 5 && minutes <= 525600)
+      return {
+        timing: "interval",
+        minutes,
+        description: `Every ${minutes} minutes`,
+      };
+  }
   if (
     /every time|whenever|when (?:(?:a|an|the|new)\s+){0,3}(customer|email|message|inquiry|order).{0,40}(arriv|receiv|submit|creat)/.test(
       text,

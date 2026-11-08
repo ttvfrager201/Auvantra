@@ -1,3 +1,4 @@
+import { requireSafeIntent } from "../intent-gate";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AppError } from "../security";
 import type { Viewer } from "../types";
@@ -11,7 +12,7 @@ export function stateError(error: { message: string; code?: string }) {
       503,
     );
   const known =
-    /budget reached|already dispatched|lease is no longer|Approval is|action changed|cannot be paused|Only paused|Only blocked|still unresolved|access denied|Fresh approval|unresolved/;
+    /budget reached|already dispatched|lease is no longer|Approval is|action changed|cannot be paused|Only paused|Only blocked|still unresolved|access denied|Fresh approval|unresolved|Job approval|Job-scoped|Approved operation|Approval permits|Duplicate approved|Invalid job approval|Current action|Job account/;
   return new AppError(
     known.test(error.message)
       ? error.message
@@ -21,6 +22,10 @@ export function stateError(error: { message: string; code?: string }) {
 }
 export class JobStore implements JobRepository {
   constructor(public client: SupabaseClient) {}
+  async supportsNativeBatch() {
+    const { data, error } = await this.client.rpc("ai_job_batch_ready");
+    return !error && data === true;
+  }
   async claim(): Promise<Job | null> {
     const { data, error } = await this.client.rpc("ai_job_claim");
     if (error) throw stateError(error);
@@ -40,10 +45,31 @@ export class JobStore implements JobRepository {
     if (error) throw stateError(error);
     return data as Job;
   }
+  async approvalScope(job: Job) {
+    const { data, error } = await this.client.rpc("ai_job_approval_scope", {
+      p_id: job.id,
+      p_actor: job.user_id,
+      p_org: job.organization_id,
+    });
+    if (error && ["PGRST202", "42883"].includes(error.code || "")) return null;
+    if (error) throw stateError(error);
+    return data as import("./scoped-approval").JobApprovalScope | null;
+  }
+  async scopeAllows(job: Job, action: import("../workflows/schema").Action) {
+    const { data, error } = await this.client.rpc("ai_job_scope_matches", {
+      p_id: job.id,
+      p_actor: job.user_id,
+      p_org: job.organization_id,
+      p_action: action,
+    });
+    if (error && ["PGRST202", "42883"].includes(error.code || "")) return false;
+    if (error) throw stateError(error);
+    return data === true;
+  }
   async history(job: Job): Promise<JobStep[]> {
     const { data, error } = await this.client
       .from("ai_job_steps")
-      .select("position,status,step,action,output,error")
+      .select("position,status,step,action,output,error,dispatch_token")
       .eq("job_id", job.id)
       .eq("organization_id", job.organization_id)
       .eq("user_id", job.user_id)
@@ -70,6 +96,7 @@ export class JobStore implements JobRepository {
     definition: Definition,
     extra: Record<string, unknown> = {},
   ): Promise<Job> {
+    await requireSafeIntent(input.objective);
     const row = {
       organization_id: user.orgId,
       user_id: user.id,

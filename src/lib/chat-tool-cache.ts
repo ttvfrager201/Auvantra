@@ -15,6 +15,9 @@ export class ChatToolCache {
     }
     return identity + "\n" + authorizationFingerprint;
   }
+  invalidate(scope: string, key: string) {
+    this.entries.delete(scope + "\n" + key);
+  }
   async get<T>(scope: string, key: string, load: () => Promise<T>): Promise<T> {
     const id = scope + "\n" + key;
     const cached = this.entries.get(id);

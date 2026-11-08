@@ -5,6 +5,9 @@ import "./chat-apps.css";
 import "./integrations.css";
 import "./motion.css";
 import "@/components/workflows.css";
+import "../workspace-design.css";
+import "./final-dashboard.css";
+import "./workspace-tabs.css";
 
 export default function DashboardLayout({
   children,

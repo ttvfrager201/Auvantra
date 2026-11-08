@@ -96,3 +96,19 @@ export async function demoPlan(
   });
   if (error) agentError(error);
 }
+
+/** Atomic, replay-safe batch uses the same create_agent permission/capacity service. */
+export async function createAgentsBatch(
+  client: SupabaseClient,
+  organizationId: string,
+  names: string[],
+  requestKey: string,
+) {
+  const { data, error } = await client.rpc("create_agents_batch", {
+    p_organization_id: organizationId,
+    p_names: names,
+    p_request_key: requestKey,
+  });
+  if (error) agentError(error);
+  return (data as AgentRow[]).map(toAgent);
+}

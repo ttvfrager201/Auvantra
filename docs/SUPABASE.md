@@ -92,3 +92,27 @@ Official guides: [SSR clients and verified identity](https://supabase.com/docs/g
 ## Database isolation checks
 
 Run `npm run test:rls` after linking. Tests use real PostgreSQL roles and synthetic fixtures across all tenant tables, employee RPCs, quotas, and append-only audits. They run in a transaction that rolls back, including all test Auth users. They send no emails.
+
+## Google sign-in
+
+The login and signup pages offer **Continue with Google**. `/auth/google` starts Supabase's server-side PKCE flow; `/auth/callback` exchanges the code, saves the session cookies, and reuses or provisions the user's workspace.
+
+To enable it on a hosted project:
+
+1. Create a Web application OAuth client in Google Cloud and configure its consent screen. Add the callback URL shown in Supabase's Google provider settings (normally `https://<project-ref>.supabase.co/auth/v1/callback`) as an authorized redirect URI in Google Cloud.
+2. Enable **Google** in Supabase **Authentication → Sign In / Providers**, and save the Google client ID and secret there. Keep the secret out of the application and browser environment.
+3. Set `APP_URL` to this deployment's public origin and allow `${APP_URL}/auth/callback` in Supabase **URL Configuration**, as described above.
+
+Google provider credentials must be configured separately for each Supabase project; the application does not need additional Google environment variables. A complete sign-in test requires an enabled provider and a real Google account. Canceled or failed authorization returns to login with a recoverable error.
+
+See [Supabase's Google sign-in setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google?environment=server).
+
+## Auvantra plans and billing foundations
+
+The code defines Starter ($19), Pro ($39), and Business ($99) monthly entitlements, plus a seven-day review-first application trial. New workspaces receive one trial row at creation; the existing one-owner-workspace database constraint prevents the same Supabase account from repeatedly creating trial workspaces. This does not prevent a person from creating multiple accounts, so production trial-farming prevention remains incomplete. Existing workspaces receive a seven-day transition trial when the billing migration is applied unless they already have a subscription row.
+
+Apply migrations in order, including `202611080001_auv_antra_billing.sql`, before enabling billing enforcement. It adds workspace-scoped invoice records, an append-only usage ledger, credit balance storage, and an atomic/idempotent usage RPC. Keep `BILLING_ENFORCEMENT=false` until the migration is applied and all three Stripe prices are configured; set it true only after verifying test-mode Checkout and webhook delivery.
+
+In Stripe **test mode**, create three monthly recurring prices and set `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_PRO`, and `STRIPE_PRICE_BUSINESS` to those Price IDs. Set `STRIPE_SECRET_KEY` to a test secret and `STRIPE_WEBHOOK_SECRET` to the signing secret for `/api/webhooks/stripe`. Enable subscription and invoice events handled by the webhook. Configure the Stripe customer portal to allow plan changes and cancellations. The application creates subscriptions only from server-selected configured prices; do not set live keys during development.
+
+Chat message and manually initiated saved-workflow counts use the durable Supabase ledger with idempotency keys and atomic plan checks. Provider token observations and estimated Gemini costs still use local SQLite; work-credit conversion, Composio price ingestion, reservations/settlement, schedule/event-trigger metering, and multi-host durable cost aggregation are not yet production-grade. Unknown provider expenses must remain unknown. The 70% contribution margin is a planning target only. Do not advertise it as measured or enable customer limits that lack completed metering.

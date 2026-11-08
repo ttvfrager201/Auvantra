@@ -1,10 +1,22 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import "./premium.css";
-import {GeistSans} from "geist/font/sans";
-import {GeistMono} from "geist/font/mono";
+import "./workspace-design.css";
+import { GeistSans } from "geist/font/sans";
+import { GeistMono } from "geist/font/mono";
 export const metadata: Metadata = {
-  title: "AgentOS · Your workforce, in sync",
+  title: "Auvantra · Your workforce, in sync",
+  manifest: "/site.webmanifest",
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
+      { url: "/favicon-16x16.png", sizes: "16x16", type: "image/png" },
+    ],
+    apple: [
+      { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
+  },
   description:
     "A workspace for supervising your AI workforce, reviewing actions, and turning inquiries into bookings.",
 };
@@ -15,7 +27,9 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className={`${GeistSans.variable} ${GeistMono.variable}`}>{children}</body>
+      <body className={`${GeistSans.variable} ${GeistMono.variable}`}>
+        {children}
+      </body>
     </html>
   );
 }

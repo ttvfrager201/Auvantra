@@ -12,7 +12,10 @@ export const jobInput = z
       .shape.scopes.element.array()
       .max(20)
       .default([]),
-    timing: z.enum(["once", "daily", "weekly", "event"]).default("once"),
+    timing: z
+      .enum(["once", "daily", "weekly", "interval", "event"])
+      .default("once"),
+    minutes: z.number().int().min(5).max(525600).default(60),
     timezone: z.string().default("UTC"),
     hour: z.number().int().min(0).max(23).default(9),
     minute: z.number().int().min(0).max(59).default(0),
@@ -37,6 +40,12 @@ export const jobInput = z
   });
 export type JobInput = z.infer<typeof jobInput>;
 export type Job = {
+  job_version?: number;
+  approved_limits?: {
+    steps?: number;
+    toolCalls?: number;
+    externalActions?: number;
+  };
   id: string;
   organization_id: string;
   user_id: string;
@@ -69,6 +78,7 @@ export type Job = {
   lease_token: string | null;
   available_at: string;
   created_at: string;
+  updated_at: string;
   error: string | null;
   parent_id: string | null;
   schedule: Record<string, unknown> | null;
@@ -78,6 +88,7 @@ export type Job = {
   input: unknown;
 };
 export type JobStep = SavedObservation & {
+  dispatch_token?: string | null;
   position: number;
   status: string;
   step?: Step;
@@ -91,6 +102,11 @@ export type JobEvent = {
   created_at: string;
 };
 export interface JobRepository {
+  supportsNativeBatch?(): Promise<boolean>;
+  approvalScope?(
+    job: Job,
+  ): Promise<import("./scoped-approval").JobApprovalScope | null>;
+  scopeAllows?(job: Job, action: Action): Promise<boolean>;
   claim(): Promise<Job | null>;
   mutate(
     job: Job,

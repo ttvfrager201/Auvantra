@@ -1,3 +1,5 @@
+import { validateToolArguments } from "./workflows/tool-contract";
+import type { RecoveryHint } from "./recovery-context";
 import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import type { Viewer } from "./types";
@@ -18,6 +20,12 @@ function table(database: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS procedure_audit (
       id INTEGER PRIMARY KEY,org_id TEXT NOT NULL,actor_id TEXT NOT NULL,
       tool TEXT NOT NULL,account_id TEXT NOT NULL,status TEXT NOT NULL,at TEXT NOT NULL);`);
+  database.exec(`CREATE TABLE IF NOT EXISTS verified_recoveries (
+    org_id TEXT NOT NULL,user_id TEXT NOT NULL,account_id TEXT NOT NULL,
+    tool TEXT NOT NULL,version TEXT NOT NULL,schema_fingerprint TEXT NOT NULL,
+    from_tool TEXT NOT NULL,failure_kind TEXT NOT NULL,strategy TEXT NOT NULL,
+    successes INTEGER NOT NULL DEFAULT 1,
+    PRIMARY KEY(org_id,user_id,account_id,tool,version,schema_fingerprint,from_tool,failure_kind,strategy));`);
   initialized.add(database);
 }
 /** A procedure stores schema-defined field names/types, never argument values or
@@ -86,6 +94,12 @@ export class ProcedureMemory {
     version: string,
     fingerprint: string,
   ) {
+    // Only the schema currently returned by the authorized provider is reusable.
+    this.database
+      .prepare(
+        "UPDATE verified_procedures SET status='disabled' WHERE org_id=? AND user_id=? AND account_id=? AND tool=? AND status='active' AND (version<>? OR schema_fingerprint<>?)",
+      )
+      .run(user.orgId, user.id, accountId, tool, version, fingerprint);
     const row = this.database
       .prepare(
         `SELECT pattern,successes,verified_at FROM verified_procedures
@@ -96,6 +110,11 @@ export class ProcedureMemory {
     return row
       ? {
           pattern: JSON.parse(row.pattern),
+          recoveries: this.database
+            .prepare(
+              "SELECT from_tool,failure_kind,strategy,successes FROM verified_recoveries WHERE org_id=? AND user_id=? AND account_id=? AND tool=? AND version=? AND schema_fingerprint=? ORDER BY successes DESC LIMIT 5",
+            )
+            .all(user.orgId, user.id, accountId, tool, version, fingerprint),
           successes: row.successes,
           verifiedAt: row.verified_at,
           rules:
@@ -110,7 +129,12 @@ export class ProcedureMemory {
     version: string,
     schema: unknown,
     args: unknown,
-    evidence: { successful: boolean; truncated?: boolean; logId?: string },
+    evidence: {
+      successful: boolean;
+      truncated?: boolean;
+      logId?: string;
+      recovery?: RecoveryHint;
+    },
   ) {
     if (
       !evidence.successful ||
@@ -120,6 +144,13 @@ export class ProcedureMemory {
       version === "latest"
     )
       return false;
+    try {
+      if (!args || typeof args !== "object" || Array.isArray(args))
+        return false;
+      validateToolArguments(schema, args as Record<string, unknown>);
+    } catch {
+      return false;
+    }
     const result = this.database
       .prepare(
         `INSERT INTO verified_procedures(org_id,user_id,account_id,tool,version,schema_fingerprint,pattern,verified_at)
@@ -136,6 +167,48 @@ export class ProcedureMemory {
         JSON.stringify(argumentPattern(schema, args)),
         new Date().toISOString(),
       );
+    if (
+      result.changes &&
+      evidence.recovery &&
+      evidence.recovery.accountId === accountId
+    ) {
+      const r = evidence.recovery;
+      const kinds = [
+        "invalid_arguments",
+        "temporary",
+        "rate_limit",
+        "unsupported",
+        "missing_information",
+        "incomplete_evidence",
+      ];
+      const strategies = [
+        "alternative_tool",
+        "schema_arguments",
+        "narrow_or_page",
+        "retry_read",
+        "retrieve_source",
+      ];
+      if (
+        kinds.includes(r.kind) &&
+        strategies.includes(r.strategy) &&
+        /^[a-zA-Z0-9_-]{1,150}$/.test(r.fromTool)
+      )
+        this.database
+          .prepare(
+            `INSERT INTO verified_recoveries VALUES(?,?,?,?,?,?,?,?,?,1) ON CONFLICT(org_id,user_id,account_id,tool,version,schema_fingerprint,from_tool,failure_kind,strategy) DO UPDATE SET successes=successes+1`,
+          )
+          .run(
+            user.orgId,
+            user.id,
+            accountId,
+            tool,
+            version,
+            schemaFingerprint(schema),
+            r.fromTool,
+            r.kind,
+            r.strategy,
+          );
+    }
     return result.changes > 0;
   }
   list(user: Viewer) {

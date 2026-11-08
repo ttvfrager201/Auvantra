@@ -1,14 +1,24 @@
 "use client";
+import { BrandLogo } from "@/components/brand-logo";
 import { useState } from "react";
 export function OnboardingForm({ business }: { business: string }) {
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   return (
     <main className="auth-form-wrap" style={{ minHeight: "100dvh" }}>
-      <div className="auth-form">
-        <h2>Set up your workspace.</h2>
+      <div className="auth-form onboarding-form">
+        <a href="/" className="onboarding-brand">
+          <BrandLogo size={36} />
+          Auvantra
+        </a>
+        <div className="onboarding-steps" aria-label="Setup progress">
+          <span>Account created</span>
+          <span aria-current="step">Your workspace</span>
+        </div>
+        <h2>Make room for your AI team.</h2>
         <p className="muted">
-          Your account is signed in. Finish creating your business workspace.
+          Start with a workspace for your business. Then meet Alex, define your
+          team, and connect the tools you work with.
         </p>
         <form
           onSubmit={async (e) => {
@@ -50,6 +60,9 @@ export function OnboardingForm({ business }: { business: string }) {
             {busy ? "Setting up…" : "Create workspace"}
           </button>
         </form>
+        <p className="onboarding-assurance">
+          You choose which apps to connect and which actions need approval.
+        </p>
         <button
           className="text-button"
           disabled={busy}

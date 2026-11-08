@@ -1,4 +1,11 @@
 "use client";
+import { UsageVisibility, useWorkspaceUsage } from "./workspace-usage";
+import { firstTask } from "@/lib/first-task";
+import { usageBlocksTask } from "@/lib/usage-visibility";
+import { jobTitle } from "@/lib/job-title";
+import { jobApprovalRule } from "@/lib/jobs/approval-rules";
+import { JobScopeApproval } from "./job-scope-approval";
+import { MailPolicyNotice } from "./mail-policy-notice";
 import { suggestTiming, recurringTimingIntent } from "@/lib/jobs/timing";
 import { CampaignReview } from "./campaign-review";
 import { campaignFromObservations } from "@/lib/sheet-evidence";
@@ -20,6 +27,7 @@ import {
   type JobCapability,
 } from "./job-authorization";
 import "./jobs.css";
+import type { CompletedJobNotification } from "@/lib/job-notifications";
 type Snapshot = {
   worker?: { available: boolean };
   jobs: Job[];
@@ -46,7 +54,20 @@ const statusFor = (job: Job) =>
   ["blocked", "completed", "uncertain"].includes(job.status)
     ? job.state?.outcome || job.status
     : job.status;
-export function Jobs({ agents, owner }: { agents: Agent[]; owner: boolean }) {
+export function Jobs({
+  agents,
+  owner,
+  notifications,
+}: {
+  agents: Agent[];
+  owner: boolean;
+  notifications?: {
+    unread: CompletedJobNotification[];
+    markRead: (jobs: CompletedJobNotification[]) => void;
+    markAllRead: () => void;
+  };
+}) {
+  const usage = useWorkspaceUsage();
   const [objective, setObjective] = useState("");
   const [employeeId, setEmployee] = useState(
     agents.find((a) => a.status === "active")?.id || "",
@@ -68,6 +89,7 @@ export function Jobs({ agents, owner }: { agents: Agent[]; owner: boolean }) {
   const [scopeLoading, setScopeLoading] = useState(false);
   const [scopeTools, setScopeTools] = useState<string[]>([]);
   const [destinations, setDestinations] = useState("");
+  const [minutes, setMinutes] = useState(60);
   const [hour, setHour] = useState(9);
   const [minute, setMinute] = useState(0);
   const [weekday, setWeekday] = useState(1);
@@ -81,6 +103,26 @@ export function Jobs({ agents, owner }: { agents: Agent[]; owner: boolean }) {
   const [editing, setEditing] = useState(false);
   const [inspectOpen, setInspectOpen] = useState(false);
   const [edited, setEdited] = useState<Record<string, unknown>>({});
+  useEffect(() => {
+    let draft: string | null = null;
+    try {
+      draft = sessionStorage.getItem("auvantra:first-job-draft");
+    } catch {}
+    const slug = new URLSearchParams(window.location.search).get("firstTask");
+    draft ||=
+      slug && /^[a-z0-9_-]{1,100}$/i.test(slug)
+        ? firstTask({ slug, name: slug })
+        : null;
+    if (draft) {
+      setObjective(draft);
+      setMode("review");
+      setTiming("once");
+      setComposeOpen(true);
+      try {
+        sessionStorage.removeItem("auvantra:first-job-draft");
+      } catch {}
+    }
+  }, []);
   const startKey = useRef("");
   const destinationSuggestion = useRef("");
   const request = useCallback(async (body: unknown) => {
@@ -124,9 +166,13 @@ export function Jobs({ agents, owner }: { agents: Agent[]; owner: boolean }) {
     limits,
   ]);
   useEffect(() => {
+    setError("");
+  }, [objective, employeeId, mode]);
+  useEffect(() => {
     if (mode !== "autopilot" || objective.trim().length < 10 || !employeeId)
       return;
     let active = true;
+    setError("");
     setScopeLoading(true);
     setCapabilities([]);
     setScopeTools([]);
@@ -134,6 +180,7 @@ export function Jobs({ agents, owner }: { agents: Agent[]; owner: boolean }) {
       void request({ action: "scope", objective, employeeId })
         .then((data) => {
           if (active) {
+            setError("");
             setCapabilities(data.capabilities);
             const previousSuggestion = destinationSuggestion.current;
             const nextSuggestion = explicitEmails(objective);
@@ -186,7 +233,6 @@ export function Jobs({ agents, owner }: { agents: Agent[]; owner: boolean }) {
   }, [run?.id, run?.state.pendingHash]);
   const reviewConfirmed =
     !!campaignPreview?.complete &&
-    /^Campaign preview confirmed\./i.test(run?.error || "") &&
     run?.state.pending?.tool === "AGENTOS_REVIEW_CAMPAIGN_PREVIEW" &&
     !!run.state.pendingHash &&
     run.state.approvedHash === run.state.pendingHash;
@@ -247,6 +293,12 @@ export function Jobs({ agents, owner }: { agents: Agent[]; owner: boolean }) {
     }
   }
   async function start() {
+    if (usageBlocksTask(usage.data, "job")) {
+      setError(
+        "Your plan has no allowance for a new job. Review the allowance below.",
+      );
+      return;
+    }
     if (
       (suggestedTiming || recurringTimingIntent(objective)) &&
       !timingConfirmed
@@ -283,6 +335,7 @@ export function Jobs({ agents, owner }: { agents: Agent[]; owner: boolean }) {
         confirmation: mode === "autopilot",
         scopes: mode === "autopilot" ? scopes : [],
         timing,
+        minutes,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         hour,
         minute,
@@ -291,6 +344,7 @@ export function Jobs({ agents, owner }: { agents: Agent[]; owner: boolean }) {
         key: startKey.current,
       },
     });
+    void usage.refresh();
     if (data?.job) {
       setSelected(data.job.id);
       setComposeOpen(false);
@@ -407,6 +461,7 @@ export function Jobs({ agents, owner }: { agents: Agent[]; owner: boolean }) {
                 <option value="once">Once · start now</option>
                 <option value="daily">Daily</option>
                 <option value="weekly">Weekly</option>
+                <option value="interval">At a regular interval</option>
                 <option value="event">When something happens</option>
               </select>
             </label>
@@ -437,6 +492,8 @@ export function Jobs({ agents, owner }: { agents: Agent[]; owner: boolean }) {
                 className="button primary"
                 onClick={() => {
                   setTiming(suggestedTiming.timing);
+                  if (suggestedTiming.minutes !== undefined)
+                    setMinutes(suggestedTiming.minutes);
                   if (suggestedTiming.hour !== undefined)
                     setHour(suggestedTiming.hour);
                   if (suggestedTiming.minute !== undefined)
@@ -467,6 +524,18 @@ export function Jobs({ agents, owner }: { agents: Agent[]; owner: boolean }) {
               ? "Your employee researches and prepares actions independently. You review every external change before it happens."
               : "Your employee can execute only the routine actions you explicitly authorize below. Other writes and high-risk actions still pause for review."}
           </p>
+          {timing === "interval" && (
+            <label>
+              Run every (minutes)
+              <input
+                type="number"
+                min={5}
+                max={525600}
+                value={minutes}
+                onChange={(event) => setMinutes(Number(event.target.value))}
+              />
+            </label>
+          )}
           {(timing === "daily" || timing === "weekly") && (
             <div className="jobs-controls">
               <label>
@@ -535,12 +604,14 @@ export function Jobs({ agents, owner }: { agents: Agent[]; owner: boolean }) {
               onDestinations={setDestinations}
             />
           )}
+          <UsageVisibility state={usage} kind="job" />
           <div className="jobs-start">
             <button
               className="jobs-primary"
               onClick={() => void start()}
               disabled={
                 busy ||
+                usageBlocksTask(usage.data, "job") ||
                 !employeeId ||
                 objective.trim().length < 10 ||
                 (mode === "autopilot" &&
@@ -562,7 +633,17 @@ export function Jobs({ agents, owner }: { agents: Agent[]; owner: boolean }) {
       )}
       <section className="jobs-workspace">
         <aside className="jobs-list">
-          <h2>Your jobs</h2>
+          <div className="jobs-list-heading">
+            <h2>Your jobs</h2>
+            {!!notifications?.unread.length && (
+              <button
+                className="jobs-mark-read"
+                onClick={notifications.markAllRead}
+              >
+                Mark all read
+              </button>
+            )}
+          </div>
           {!snapshot.jobs.length && (
             <p className="jobs-muted">
               Your first job starts with an objective.
@@ -575,9 +656,31 @@ export function Jobs({ agents, owner }: { agents: Agent[]; owner: boolean }) {
               onClick={() => {
                 setSelected(job.id);
                 setEditing(false);
+                if (job.status === "completed")
+                  notifications?.markRead([
+                    {
+                      id: job.id,
+                      objective: job.objective,
+                      updated_at: job.updated_at,
+                    },
+                  ]);
               }}
             >
-              <span>{job.objective}</span>
+              <span className="jobs-list-title">
+                <span className="jobs-title-text" title={job.objective}>
+                  {jobTitle(job.objective)}
+                </span>
+                {notifications?.unread.some(
+                  (item) =>
+                    item.id === job.id && item.updated_at === job.updated_at,
+                ) && (
+                  <span
+                    className="jobs-unread-dot"
+                    aria-label="Unread completion"
+                    title="Newly completed job"
+                  />
+                )}
+              </span>
               <small>
                 {statusLabels[statusFor(job)] || words(job.status)} ·{" "}
                 {job.mode === "review" ? "Review" : "Autopilot"}
@@ -595,18 +698,15 @@ export function Jobs({ agents, owner }: { agents: Agent[]; owner: boolean }) {
               </h2>
               <span className="jobs-status">
                 {reviewConfirmed
-                  ? "Delivery checks pending"
+                  ? "Preview confirmed"
                   : statusLabels[statusFor(run)] || words(run.status)}
               </span>
             </div>
-            {campaignPreview ? (
-              <details className="jobs-objective">
-                <summary>Job objective</summary>
-                <p>{run.objective}</p>
-              </details>
-            ) : (
+            <p className="jobs-objective-title">{jobTitle(run.objective)}</p>
+            <details className="jobs-objective">
+              <summary>View full request</summary>
               <p>{run.objective}</p>
-            )}
+            </details>
             {run.next_at && run.status !== "cancelled" && (
               <p className="jobs-muted">
                 Next scheduled run: {new Date(run.next_at).toLocaleString()}
@@ -667,6 +767,7 @@ export function Jobs({ agents, owner }: { agents: Agent[]; owner: boolean }) {
                 job.
               </p>
             )}
+            {campaignPreview?.complete && <MailPolicyNotice id={run.id} />}
             {campaignPreview && (
               <CampaignReview
                 key={`campaign:${run.id}`}
@@ -787,6 +888,14 @@ export function Jobs({ agents, owner }: { agents: Agent[]; owner: boolean }) {
                       ))}
                   </div>
                 ))}
+                {!editing && !!jobApprovalRule(pending) && (
+                  <JobScopeApproval
+                    key={`${run.id}:${run.state.pendingHash}`}
+                    job={run}
+                    disabled={busy}
+                    onApprove={act}
+                  />
+                )}
                 <div className="jobs-actions">
                   {editing ? (
                     <>
@@ -828,7 +937,9 @@ export function Jobs({ agents, owner }: { agents: Agent[]; owner: boolean }) {
                       >
                         {campaignConfirmation
                           ? "Confirm preview only"
-                          : "Approve"}
+                          : pending.batch
+                            ? "Approve this exact batch"
+                            : "Approve once"}
                       </button>
                       {!campaignConfirmation && (
                         <button

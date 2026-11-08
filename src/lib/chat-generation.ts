@@ -65,6 +65,7 @@ export async function generateToolChat({
   yieldAfterMs = 30000,
   onMetrics,
   beforeModel,
+  onModelFailure,
   onModelUsage,
 }: {
   client: GeminiClient;
@@ -79,6 +80,7 @@ export async function generateToolChat({
   yieldAfterMs?: number;
   onMetrics?: (metrics: ChatMetrics) => void;
   beforeModel?: (requestNumber: number) => Promise<void>;
+  onModelFailure?: (requestNumber: number) => Promise<void>;
   onModelUsage?: (
     requestNumber: number,
     usage: GenerateContentResponseUsageMetadata,
@@ -195,55 +197,67 @@ export async function generateToolChat({
     modelRequests++;
     await save();
     await beforeModel?.(modelRequests);
-    const stream = await client.models.generateContentStream({
-      model,
-      contents,
-      config: {
-        systemInstruction:
-          systemInstruction +
-          (!enableTools && tools
-            ? "\nThe retrieval budget has ended. Summarize verified evidence now, clearly stating any remaining unchecked activity or missing baseline. Do not imply the account was fully checked."
-            : ""),
-        ...(enableTools && tools
-          ? { tools: [{ functionDeclarations: tools.declarations }] }
-          : {}),
-        maxOutputTokens: 2048,
-        ...(model.startsWith("gemini-2.5-")
-          ? { thinkingConfig: { thinkingBudget: 0 } }
-          : {}),
-        httpOptions: { timeout: 12000 },
-        abortSignal: signal,
-      },
-    });
+    let stream: Awaited<ReturnType<typeof client.models.generateContentStream>>;
+    try {
+      stream = await client.models.generateContentStream({
+        model,
+        contents,
+        config: {
+          systemInstruction:
+            systemInstruction +
+            (!enableTools && tools
+              ? "\nThe retrieval budget has ended. Summarize verified evidence now, clearly stating any remaining unchecked activity or missing baseline. Do not imply the account was fully checked."
+              : ""),
+          ...(enableTools && tools
+            ? { tools: [{ functionDeclarations: tools.declarations }] }
+            : {}),
+          maxOutputTokens: 2048,
+          ...(model.startsWith("gemini-2.5-")
+            ? { thinkingConfig: { thinkingBudget: 0 } }
+            : {}),
+          httpOptions: { timeout: 12000 },
+          abortSignal: signal,
+        },
+      });
+    } catch (error) {
+      await onModelFailure?.(modelRequests);
+      throw error;
+    }
     const parts: Part[] = [];
     const calls: FunctionCall[] = [];
     let finish: string | undefined;
     let roundUsage: GenerateContentResponseUsageMetadata | undefined;
     let roundModel = model;
     let roundText = "";
-    for await (const chunk of stream) {
-      if (chunk.modelVersion) roundModel = chunk.modelVersion;
-      if (chunk.usageMetadata) roundUsage = chunk.usageMetadata;
-      if (chunk.candidates?.[0]?.finishReason)
-        finish = chunk.candidates[0].finishReason;
-      const chunkParts = chunk.candidates?.[0]?.content?.parts || [];
-      parts.push(...chunkParts);
-      calls.push(
-        ...chunkParts.flatMap((part) =>
-          part.functionCall ? [part.functionCall] : [],
-        ),
-      );
-      const text = chunkParts.length
-        ? chunkParts
-            .filter((part) => !part.thought)
-            .map((part) => part.text || "")
-            .join("")
-        : chunk.text;
-      if (text) {
-        if (tools) roundText += text;
-        else append(text);
+    try {
+      for await (const chunk of stream) {
+        if (chunk.modelVersion) roundModel = chunk.modelVersion;
+        if (chunk.usageMetadata) roundUsage = chunk.usageMetadata;
+        if (chunk.candidates?.[0]?.finishReason)
+          finish = chunk.candidates[0].finishReason;
+        const chunkParts = chunk.candidates?.[0]?.content?.parts || [];
+        parts.push(...chunkParts);
+        calls.push(
+          ...chunkParts.flatMap((part) =>
+            part.functionCall ? [part.functionCall] : [],
+          ),
+        );
+        const text = chunkParts.length
+          ? chunkParts
+              .filter((part) => !part.thought)
+              .map((part) => part.text || "")
+              .join("")
+          : chunk.text;
+        if (text) {
+          if (tools) roundText += text;
+          else append(text);
+        }
       }
+    } catch (error) {
+      await onModelFailure?.(modelRequests);
+      throw error;
     }
+    if (!roundUsage) await onModelFailure?.(modelRequests);
     if (roundUsage) await onModelUsage?.(modelRequests, roundUsage, roundModel);
     for (const key of [
       "promptTokenCount",

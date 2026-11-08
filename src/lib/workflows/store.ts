@@ -1,3 +1,5 @@
+import { deterministicIntent, enforcePolicy } from "../intent-policy";
+import type { ExecutionDiagnostic } from "../execution-diagnostic";
 import { randomUUID, createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { mailRecord } from "./mail-policy";
@@ -51,6 +53,7 @@ export const hash = (action: Action) =>
 export function dispatchHash(action: Action) {
   const {
     sources: _sources,
+    recovery: _recovery,
     schemaFingerprint: _schemaFingerprint,
     ...dispatch
   } = action;
@@ -62,6 +65,10 @@ export class WorkflowStore {
     public now = () => Date.now(),
   ) {
     database.exec(migration);
+    database.exec(`CREATE TABLE IF NOT EXISTS wf_recovery_failures (
+      id INTEGER PRIMARY KEY,run_id TEXT NOT NULL,position INTEGER NOT NULL,
+      step TEXT,action TEXT,diagnostic TEXT NOT NULL,error TEXT NOT NULL,created_at INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS wf_recovery_run ON wf_recovery_failures(run_id,id);`);
     const approvals = database
       .prepare("SELECT sql FROM sqlite_master WHERE name='wf_approvals'")
       .get() as { sql: string };
@@ -125,6 +132,8 @@ export class WorkflowStore {
   }
   save(user: Viewer, input: unknown, id?: string) {
     const definition = definitionSchema.parse(input);
+    const policy = deterministicIntent(JSON.stringify(definition));
+    if (policy) enforcePolicy(policy);
     if (user.role !== "owner")
       throw new AppError("Only workspace owners can manage workflows.", 403);
     return this.atomic(() => {
@@ -214,6 +223,8 @@ export class WorkflowStore {
     return this.atomic(() => this.enqueueInside(this.get(user, id), key));
   }
   private enqueueInside(w: Workflow, key: string) {
+    const policy = deterministicIntent(w.definition);
+    if (policy) enforcePolicy(policy);
     if (w.status !== "active")
       throw new AppError("Activate this workflow before running it.", 409);
     const id = randomUUID();
@@ -244,6 +255,11 @@ export class WorkflowStore {
         )
         .all(this.now()) as Workflow[];
       for (const w of rows) {
+        const policy = deterministicIntent(w.definition);
+        if (policy && policy.category === "BLOCKED") {
+          this.database.prepare("UPDATE wf_definitions SET status='paused',next_at=NULL WHERE id=? AND org_id=?").run(w.id,w.org_id);
+          continue;
+        }
         this.enqueueInside(w, "schedule:" + w.next_at);
         const d = definitionSchema.parse(JSON.parse(w.definition));
         this.database
@@ -706,6 +722,64 @@ export class WorkflowStore {
         "Workflow completed. Tool results are available in execution history.",
     );
   }
+  failures(r: Run) {
+    return this.database
+      .prepare(
+        "SELECT position,step,action,diagnostic,error FROM wf_recovery_failures WHERE run_id=? ORDER BY id",
+      )
+      .all(r.id)
+      .map((row) => ({
+        position: Number(row.position),
+        status: "failed",
+        step: row.step ? JSON.parse(String(row.step)) : undefined,
+        action: row.action ? JSON.parse(String(row.action)) : undefined,
+        output: { diagnostic: JSON.parse(String(row.diagnostic)) },
+        error: String(row.error),
+      }));
+  }
+  repair(r: Run, diagnostic: ExecutionDiagnostic, message: string) {
+    return this.atomic(() => {
+      if (!this.live(r)) return false;
+      const saved = this.step(r);
+      // Never retire a reservation for an external effect.
+      if (saved?.status === "dispatched" && JSON.parse(saved.action!).write)
+        return false;
+      const step = this.plannedStep(r);
+      this.database
+        .prepare(
+          "INSERT INTO wf_recovery_failures(run_id,position,step,action,diagnostic,error,created_at) VALUES(?,?,?,?,?,?,?)",
+        )
+        .run(
+          r.id,
+          r.cursor,
+          step ? JSON.stringify(step) : null,
+          saved?.action || null,
+          JSON.stringify(diagnostic),
+          message,
+          this.now(),
+        );
+      this.database
+        .prepare("DELETE FROM wf_agent_steps WHERE run_id=? AND position=?")
+        .run(r.id, r.cursor);
+      this.database
+        .prepare("DELETE FROM wf_step_runs WHERE run_id=? AND position=?")
+        .run(r.id, r.cursor);
+      this.database
+        .prepare("DELETE FROM wf_approvals WHERE run_id=? AND position=?")
+        .run(r.id, r.cursor);
+      this.database
+        .prepare(
+          "UPDATE wf_runs SET status='queued',attempts=attempts+1,available_at=?,lease_token=NULL,lease_until=NULL,error=? WHERE id=?",
+        )
+        .run(this.now(), message, r.id);
+      this.notify(
+        r,
+        "repairing",
+        "Alex is trying another authorized approach. Saved results are retained.",
+      );
+      return true;
+    });
+  }
   fail(
     r: Run,
     retry: boolean,
@@ -722,10 +796,7 @@ export class WorkflowStore {
           )
           .run(
             this.now() +
-              Math.max(
-                Math.min(300000, 30000 * 2 ** r.attempts),
-                Math.min(86400000, retryAfterMs),
-              ),
+              Math.max(Math.min(300000, 30000 * 2 ** r.attempts), retryAfterMs),
             message,
             r.id,
           );

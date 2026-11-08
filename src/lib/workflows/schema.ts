@@ -170,6 +170,13 @@ export type Definition = z.infer<typeof definitionSchema>;
 export type Step = Definition["steps"][number];
 export type Schedule = z.infer<typeof scheduleSchema>;
 export type Action = {
+  batch?: {
+    contract: import("../batch/capabilities").BatchContract;
+    itemCount: number;
+    jobId: string;
+    jobVersion: number;
+  };
+  recovery?: import("../recovery-context").RecoveryHint;
   schemaFingerprint?: string;
   sources?: {
     position?: number;

@@ -1505,3 +1505,39 @@
     margin-top: 10px;
   }
 }
+
+/* Keep the empty chat welcome and its starter actions within the message panel. */
+.agent-chat:not(.agent-chat-compact) .ac-welcome {
+  padding: 20px 24px;
+  justify-content: center;
+}
+.agent-chat:not(.agent-chat-compact) .ac-welcome-icon {
+  margin-bottom: 12px;
+}
+.agent-chat:not(.agent-chat-compact) .ac-welcome h3 {
+  margin: 0 0 6px;
+  font-size: 24px;
+}
+.agent-chat:not(.agent-chat-compact) .ac-welcome > p {
+  margin: 0;
+  line-height: 1.55;
+}
+.agent-chat:not(.agent-chat-compact) .ac-starting-points {
+  margin-top: 16px;
+  gap: 8px;
+}
+.agent-chat:not(.agent-chat-compact) .ac-starting-points button {
+  padding: 8px 10px;
+}
+
+/* Give the chat view the full width by removing its redundant page heading. */
+.week-two .chat-topbar .w-breadcrumb {
+  display: none;
+}
+.week-two .chat-topbar .w-mobile-nav a[href="/dashboard/chat"] {
+  display: none;
+}
+
+.week-two:has(.ac-main-content) .chat-topbar {
+  display: none;
+}
