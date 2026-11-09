@@ -98,6 +98,8 @@ export function AgentChat({
   onAgentChange?: (id: string) => void;
 }) {
   const usage = useWorkspaceUsage();
+  const [usageOpen, setUsageOpen] = useState(true);
+  const usagePanelId = useId();
   const [selectedId, setSelectedId] = useState(
     agents.find((agent) => agent.status === "active")?.id ||
       agents[0]?.id ||
@@ -274,6 +276,7 @@ export function AgentChat({
     if (inFlight.current)
       throw new Error("Wait for the current operation to finish.");
     inFlight.current = true;
+    setUsageOpen(false);
     setPending(true);
     try {
       const response = await chatFetch("/api/chat", {
@@ -832,7 +835,19 @@ export function AgentChat({
         </div>
       )}
       <div className="chat-usage">
-        <UsageVisibility state={usage} />
+        <button
+          type="button"
+          className="chat-usage-toggle"
+          aria-expanded={usageOpen}
+          aria-controls={usagePanelId}
+          onClick={() => setUsageOpen((open) => !open)}
+        >
+          <ChevronRight size={14} aria-hidden="true" />
+          {usageOpen ? "Hide allowance" : "Show allowance"}
+        </button>
+        <div id={usagePanelId} hidden={!usageOpen}>
+          {usageOpen && <UsageVisibility state={usage} />}
+        </div>
       </div>
       <form
         className="ac-composer"

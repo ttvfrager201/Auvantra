@@ -1135,6 +1135,22 @@
   flex-shrink: 0;
   padding: 0 22px;
 }
+.final-dashboard .chat-usage-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.final-dashboard .chat-usage-toggle[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
 .final-dashboard .chat-usage .workspace-usage {
   margin-bottom: 10px;
   padding: 10px 12px;
