@@ -6,6 +6,19 @@ import type { UsageKind } from "./workspace-usage";
 import { AppError } from "./security";
 
 export const PLAN_LIMITS = {
+  free: {
+    priceCents: 0,
+    chatMessages: 10,
+    workflowRuns: 25,
+    workCredits: 250,
+    employees: 2,
+    applications: 1,
+    scheduledWorkflows: 1,
+    concurrentJobs: 1,
+    triggers: 0,
+    members: 1,
+    historyDays: 7,
+  },
   starter: {
     priceCents: 1900,
     chatMessages: 300,
@@ -76,19 +89,48 @@ export function billingPlans() {
     },
   };
 }
+type SubscriptionAccess = {
+  status?: string | null;
+  price_id?: string | null;
+  period_start?: string | null;
+  period_end?: string | null;
+};
+/** Paid access ends at the verified period boundary; free access renews in UTC. */
+export function effectiveWorkspacePlan(
+  subscription: SubscriptionAccess | null,
+  now = new Date(),
+) {
+  const paid = Object.entries(billingPlans()).find(
+    ([, plan]) => plan.price && plan.price === subscription?.price_id,
+  );
+  if (
+    paid &&
+    subscription?.status === "active" &&
+    subscription.period_end &&
+    Date.parse(subscription.period_end) > now.getTime()
+  ) {
+    return {
+      plan: paid[0] as PlanId,
+      periodStart:
+        subscription.period_start?.slice(0, 10) ||
+        now.toISOString().slice(0, 7) + "-01",
+      periodEnd: subscription.period_end,
+      ...paid[1],
+    };
+  }
+  return {
+    plan: "free" as PlanId,
+    periodStart: now.toISOString().slice(0, 7) + "-01",
+    periodEnd: new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1),
+    ).toISOString(),
+    ...PLAN_LIMITS.free,
+  };
+}
 export async function workspaceEntitlement(
   database: SupabaseClient,
   user: Viewer,
 ) {
-  if (
-    process.env.NODE_ENV !== "production" &&
-    process.env.BILLING_ENFORCEMENT !== "true"
-  )
-    return {
-      plan: "development",
-      periodStart: new Date().toISOString().slice(0, 7) + "-01",
-      ...PLAN_LIMITS.business,
-    };
   const { data, error } = await database
     .from("subscriptions")
     .select(
@@ -114,27 +156,25 @@ export async function workspaceEntitlement(
         result.error.message.includes("member execution limit") ? 402 : 503,
       );
   };
-  const plan = Object.entries(billingPlans()).find(
-    ([, p]) => p.price && p.price === data?.price_id,
-  );
-  if (
-    !plan ||
-    data?.status !== "active" ||
-    !data?.period_end ||
-    Date.parse(data.period_end) <= Date.now()
-  )
-    throw new AppError(
-      "Choose a subscription in Billing & usage to start using Alex and workflows.",
-      402,
-    );
   await assertMember();
-  return {
-    plan: plan[0],
-    periodStart:
-      data.period_start?.slice(0, 10) ||
-      new Date().toISOString().slice(0, 7) + "-01",
-    ...plan[1],
-  };
+  return effectiveWorkspacePlan(data);
+}
+export async function assertEmployeeAccess(
+  database: SupabaseClient,
+  user: Viewer,
+  employeeId: string,
+) {
+  const { error } = await database.rpc("ai_assert_employee_access", {
+    p_org: user.orgId,
+    p_employee: employeeId,
+  });
+  if (error)
+    throw new AppError(
+      error.code === "P0001"
+        ? error.message
+        : "Employee capacity could not be verified.",
+      error.code === "P0001" ? 402 : 503,
+    );
 }
 const meterLimit = (
   plan: Awaited<ReturnType<typeof workspaceEntitlement>>,

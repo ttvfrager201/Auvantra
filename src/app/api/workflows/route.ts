@@ -1,3 +1,4 @@
+import { setWorkflowResources } from "@/lib/workflow-entitlements";
 import { requireSafeIntent } from "@/lib/intent-gate";
 import { IntentPolicyError } from "@/lib/intent-policy";
 import { z } from "zod";
@@ -52,8 +53,9 @@ export async function GET() {
   try {
     const user = await requireViewer();
     const agents = await listAgents(await createClient(), user.orgId);
+    const plan = await workspaceEntitlement(workerDatabase(), user);
     return Response.json(
-      { ...workflowStore().snapshot(user), agents },
+      { ...workflowStore().snapshot(user, plan.historyDays), agents },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (e) {
@@ -186,27 +188,28 @@ export async function POST(req: Request) {
       const resourceDefinition = definitionSchema.parse(
         JSON.parse(store.get(user, body.id).definition),
       );
-      if (resourceDefinition.trigger !== "manual") {
-        const slot = await workerDatabase().rpc("ai_set_legacy_resource", {
-          p_org: user.orgId,
-          p_key: body.id,
-          p_kind:
-            resourceDefinition.trigger === "scheduled"
-              ? "scheduled_workflows"
-              : "triggers",
-          p_active: body.action !== "pause",
-        });
-        if (slot.error)
-          throw new AppError(
-            "The active workflow or trigger limit was reached. Pause another resource or upgrade in Billing & usage.",
-            409,
-          );
-      }
+      await setWorkflowResources(
+        workerDatabase(),
+        user,
+        body.id,
+        resourceDefinition,
+        body.action !== "pause",
+      );
       store.state(user, body.id, body.action === "pause" ? "paused" : "active");
       return Response.json({ ok: true });
     }
     if (body.action === "run" || body.action === "test") {
-      await requireSafeIntent(store.get(user, body.id).definition);
+      const workflow = store.get(user, body.id);
+      if (workflow.status !== "active")
+        throw new AppError("Activate this workflow before running it.", 409);
+      await requireSafeIntent(workflow.definition);
+      await setWorkflowResources(
+        workerDatabase(),
+        user,
+        body.id,
+        definitionSchema.parse(JSON.parse(workflow.definition)),
+        true,
+      );
       if (body.action === "run")
         await meterWorkspace(
           workerDatabase(),
@@ -277,6 +280,12 @@ export async function POST(req: Request) {
       return Response.json({ ...proposal, draftId: saved.id });
     }
     if (body.action === "registerTrigger") {
+      const plan = await workspaceEntitlement(workerDatabase(), user);
+      if (plan.triggers === 0)
+        throw new AppError(
+          "App event triggers require a paid plan. Free includes daily scheduling.",
+          402,
+        );
       const w = store.get(user, body.id);
       if (w.status === "active" || JSON.parse(w.definition).trigger !== "event")
         throw new AppError(

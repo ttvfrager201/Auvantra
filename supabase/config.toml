@@ -414,3 +414,12 @@ enabled = true
 # formatted with uppercase keywords, indent 2, max width 180, trailing commas,
 # and column/key alignment. Set to "null" to emit raw, unformatted SQL.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}"
+
+# Auvantra auth emails. SMTP credentials are managed in the hosted dashboard.
+[auth.email.template.confirmation]
+subject = "Confirm your email · Auvantra"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.magic_link]
+subject = "Your sign-in link · Auvantra"
+content_path = "./supabase/templates/magic-link.html"

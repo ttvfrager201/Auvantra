@@ -5,7 +5,7 @@ import { AppError, digest } from "./security";
 import { db, readWorkspace, saveWorkspace, transaction } from "./db";
 import type { Action, Event, Task, Viewer, Workspace } from "./types";
 export const limits = {
-  free: { agents: 1, tasks: 25 },
+  free: { agents: 2, tasks: 25 },
   starter: { agents: 3, tasks: 300 },
   growth: { agents: 10, tasks: 1500 },
 };

@@ -58,6 +58,7 @@ async function main() {
     }
     sql(readFileSync("supabase/tests/billing.sql", "utf8"));
     sql(readFileSync("supabase/tests/billing-plan-limits.sql", "utf8"));
+    sql(readFileSync("supabase/tests/free-tier.sql", "utf8"));
     for (const plan of ["starter", "pro", "business"]) {
       const [org, actor, limit] = sql(
         `select s.organization_id || ',' || o.owner_id || ',' || p.work_credits from public.subscriptions s join public.billing_plan_catalog p on p.id=s.plan_id join public.organizations o on o.id=s.organization_id where s.stripe_customer_id='cus_boundary_${plan}'`,
@@ -95,7 +96,7 @@ async function main() {
       );
     }
     console.log(
-      "PASS: all migrations; paid-only billing, quota, idempotency, settlement, RLS and subscription tests",
+      "PASS: all migrations; free and paid billing, quota, idempotency, settlement, RLS and subscription tests",
     );
   } finally {
     try {

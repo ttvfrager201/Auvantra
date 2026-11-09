@@ -25,6 +25,8 @@ type Account = { id: string; slug: string; status: string; label?: string };
 type Catalog = {
   apps: IntegrationApp[];
   total: number;
+  plan?: string;
+  applicationLimit?: number;
   connected: string[];
   accounts: Account[];
   agents: { id: string; name: string }[];
@@ -311,6 +313,13 @@ export function Integrations() {
         </div>
         <span className="integrations-marketplace">Marketplace</span>
       </header>
+      {data?.plan === "free" && (
+        <p role="status">
+          Free: {data.connected.length} / {data.applicationLimit} connected app.
+          You can explore every integration. Disconnect an app to switch, or{" "}
+          <a href="/dashboard/billing">upgrade for more connections</a>.
+        </p>
+      )}
       {view !== "discover" && (
         <div
           className="integrations-stats"

@@ -60,16 +60,21 @@ export default function BillingPolicy() {
         never buy extra credits automatically.
       </p>
       <p>
-        Monthly allowances reset at the subscription billing period. Failed chat
+        Free allowances reset on the first day of each calendar month (UTC).
+        Paid allowances reset at the subscription billing period. Failed chat
         requests with no usable response do not consume a message; resources
         already consumed by an attempted external action can still consume work
         credits. Retries that dispatch another provider request consume the
         underlying resources.
       </p>
       <p>
-        A paid subscription is required to use Alex and execute workflows.
-        Subscription level never overrides safety or application permissions.
-        Creating an account does not start a subscription or charge your card.
+        Free includes 10 Alex messages, 25 workflow runs, and 250 work credits
+        per month, with Alex plus one specialist, one member, one connected app,
+        one active workflow, daily scheduling, and seven days of activity
+        history. Free has no expiration date and requires no payment card. Paid
+        plans add capacity and app event triggers. Subscription level never
+        overrides safety or application permissions. Creating an account does
+        not start a paid subscription or charge your card.
       </p>
       {Object.keys(policy.definition.modelMultipliers).length > 0 && (
         <section>

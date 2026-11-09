@@ -4,7 +4,11 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { workspaceEntitlement, PLAN_LIMITS } from "../src/lib/billing";
+import {
+  workspaceEntitlement,
+  effectiveWorkspacePlan,
+  PLAN_LIMITS,
+} from "../src/lib/billing";
 import { reserveAllowance } from "../src/lib/usage-reservations";
 import { AppError, rateLimit } from "../src/lib/security";
 import { db } from "../src/lib/db";
@@ -94,12 +98,12 @@ for (const options of [
   { status: "past_due" },
   { expired: true },
 ]) {
-  test(`production rejects invalid subscription ${JSON.stringify(options)} even with enforcement=false`, async () => {
+  test(`invalid paid subscription falls back to Free ${JSON.stringify(options)}`, async () => {
     const { client } = database("starter", options);
-    await assert.rejects(
-      workspaceEntitlement(client, viewer),
-      (error: unknown) => error instanceof AppError && error.status === 402,
-    );
+    const plan = await workspaceEntitlement(client, viewer);
+    assert.equal(plan.plan, "free");
+    assert.equal(plan.applications, 1);
+    assert.equal(plan.workflowRuns, 25);
   });
 }
 test("development uses Starter limits when enforcement is enabled", async () => {
@@ -119,6 +123,36 @@ test("development uses Starter limits when enforcement is enabled", async () => 
       BILLING_ENFORCEMENT: "false",
     });
   }
+});
+test("Free is available without a subscription or Stripe prices", () => {
+  const plan = effectiveWorkspacePlan(null, new Date("2026-12-31T23:59:59Z"));
+  assert.equal(plan.plan, "free");
+  assert.equal(plan.periodStart, "2026-12-01");
+  assert.equal(plan.periodEnd, "2027-01-01T00:00:00.000Z");
+  assert.equal(plan.chatMessages, 10);
+  assert.equal(plan.employees, 2);
+  assert.equal(plan.members, 1);
+  assert.equal(plan.historyDays, 7);
+  assert.equal(plan.triggers, 0);
+});
+test("Free ignores stale paid billing periods", async () => {
+  const { client, calls } = database("starter", { expired: true });
+  await reserveAllowance(client, viewer, "work_credits", "free-usage", 1);
+  const reservation = calls.find(
+    (call) => call.name === "ai_reserve_allowance",
+  )!;
+  assert.equal(reservation.args.p_limit, 250);
+  assert.equal(
+    reservation.args.p_period,
+    new Date().toISOString().slice(0, 7) + "-01",
+  );
+});
+test("Free cannot consume more messages than its allowance", async () => {
+  const { client } = database("unknown", { quotaFull: true });
+  await assert.rejects(
+    reserveAllowance(client, viewer, "chat_messages", "exhausted"),
+    (error: unknown) => error instanceof AppError && error.status === 429,
+  );
 });
 test("subscription verification fails closed when the database is unavailable", async () => {
   const { client } = database("starter", { failure: true });

@@ -1,3 +1,4 @@
+import { setWorkflowResources } from "../workflow-entitlements";
 import {
   discoverBatchCapability,
   selectBatchStrategy,
@@ -25,7 +26,11 @@ import {
   bulkCampaignBlockedMessage,
 } from "../mail-capability-policy";
 import "server-only";
-import { meterWorkspace, workspaceEntitlement } from "../billing";
+import {
+  assertEmployeeAccess,
+  meterWorkspace,
+  workspaceEntitlement,
+} from "../billing";
 import { reserveAllowance } from "../usage-reservations";
 import { assertApplicationAccess } from "../application-entitlements";
 import { persistModelCost } from "../provider-costs";
@@ -481,23 +486,13 @@ export function workflowServices(database: SupabaseClient): WorkflowServices {
       await workspaceEntitlement(database, actor);
       if (run.request_key !== run.id) {
         const definition = workflowStore().definition(run);
-        if (definition.trigger !== "manual") {
-          const resource = await database.rpc("ai_set_legacy_resource", {
-            p_org: run.org_id,
-            p_key: run.workflow_id,
-            p_kind:
-              definition.trigger === "scheduled"
-                ? "scheduled_workflows"
-                : "triggers",
-            p_active: true,
-          });
-          if (resource.error)
-            throw new WorkflowFault(
-              "The active workflow limit was reached. Pause another workflow or upgrade.",
-              false,
-              true,
-            );
-        }
+        await setWorkflowResources(
+          database,
+          actor,
+          run.workflow_id,
+          definition,
+          true,
+        );
         const claimed = await database.rpc("ai_claim_legacy_execution", {
           p_org: run.org_id,
           p_key: run.id,
@@ -526,6 +521,7 @@ export function workflowServices(database: SupabaseClient): WorkflowServices {
       };
     },
     async employee(user, id, budget, authorization) {
+      await assertEmployeeAccess(database, user, id);
       const { data, error } = await database
         .from("agents")
         .select("status,tool_limit")
@@ -820,16 +816,7 @@ export function workflowServices(database: SupabaseClient): WorkflowServices {
       return action;
     },
     async authorize(user, step, action, signal, definition, authorization) {
-      const entitlement = await workspaceEntitlement(database, user);
-      if (
-        entitlement.plan === "trial" &&
-        definition?.approvalMode === "automatic"
-      )
-        throw new WorkflowFault(
-          "Trial execution requires review-first approval. Switch this workflow to manual approvals.",
-          false,
-          true,
-        );
+      await workspaceEntitlement(database, user);
       if (authorization?.jobScoped) {
         if (!jobApprovalRule(action))
           throw new WorkflowFault(

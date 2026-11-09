@@ -132,7 +132,7 @@ export function UsageVisibility({
       )}
       {data?.enforced && !data.active && (
         <p role="status">
-          An active subscription is needed to start work.
+          Your workspace allowance could not be verified.
           {!data.canManageBilling &&
             " Ask your workspace owner to manage the plan."}
         </p>
@@ -153,7 +153,7 @@ export function UsageVisibility({
           AI processing and app actions also use credits; the total varies by
           task.{" "}
           {data.periodEnd &&
-            `Current allowance ends ${new Date(data.periodEnd).toLocaleDateString()}. `}
+            `Allowance resets ${new Date(data.periodEnd).toLocaleDateString()}. `}
           <Link href="/billing-policy">How credits work</Link>
         </p>
       )}

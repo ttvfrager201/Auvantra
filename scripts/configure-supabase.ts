@@ -32,14 +32,16 @@ const origins = [
 const workdir = mkdtempSync(path.join(tmpdir(), "agentos-config-"));
 try {
   mkdirSync(path.join(workdir, "supabase", "templates"), { recursive: true });
-  copyFileSync(
-    "supabase/templates/confirmation.html",
-    path.join(workdir, "supabase/templates/confirmation.html"),
-  );
+  for (const template of ["confirmation", "magic-link"]) {
+    copyFileSync(
+      `supabase/templates/${template}.html`,
+      path.join(workdir, `supabase/templates/${template}.html`),
+    );
+  }
   // Declare only the Auth fields managed by AgentOS; leave all other remote settings alone.
   writeFileSync(
     path.join(workdir, "supabase/config.toml"),
-    `project_id = "agentos"\n[auth]\nsite_url = ${JSON.stringify(site)}\nadditional_redirect_urls = ${JSON.stringify(origins.flatMap((value) => [value + "/auth/callback", value + "/auth/confirm"]))}\n[auth.email]\nenable_confirmations = true\n${process.argv.includes("--email-template") ? '[auth.email.template.confirmation]\nsubject = "Confirm your AgentOS email"\ncontent_path = "./supabase/templates/confirmation.html"\n' : ""}`,
+    `project_id = "agentos"\n[auth]\nsite_url = ${JSON.stringify(site)}\nadditional_redirect_urls = ${JSON.stringify(origins.flatMap((value) => [value + "/auth/callback", value + "/auth/confirm"]))}\n[auth.email]\nenable_confirmations = true\n${process.argv.includes("--email-template") ? '[auth.email.template.confirmation]\nsubject = "Confirm your email · Auvantra"\ncontent_path = "./supabase/templates/confirmation.html"\n[auth.email.template.magic_link]\nsubject = "Your sign-in link · Auvantra"\ncontent_path = "./supabase/templates/magic-link.html"\n' : ""}`,
   );
   const push = process.argv.includes("--push");
   execFileSync(

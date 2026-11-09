@@ -58,7 +58,7 @@
     "build": "next build --webpack",
     "start": "next start --hostname 0.0.0.0",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test scripts/test-billing-diagnostics.test.ts scripts/test-deployment.test.ts scripts/test-billing-paid-plan.ts scripts/test-billing-enforcement.ts scripts/test-usage-visibility.ts scripts/test-read-reuse.ts",
+    "test": "tsx --test scripts/test-billing-diagnostics.test.ts scripts/test-deployment.test.ts scripts/test-billing-paid-plan.ts scripts/test-billing-enforcement.ts scripts/test-usage-visibility.ts scripts/test-read-reuse.ts scripts/test-free-tier-history.test.ts",
     "test:e2e": "tsx scripts/run-e2e.ts",
     "format": "prettier --write src tests *.ts *.json README.md",
     "format:check": "prettier --check src tests *.ts *.json README.md",

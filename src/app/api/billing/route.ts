@@ -14,6 +14,7 @@ import {
   stripeClient,
   safeBillingUrl,
   PLAN_LIMITS,
+  effectiveWorkspacePlan,
 } from "@/lib/billing";
 import { trustedRequestOrigin } from "@/lib/request-origin";
 import { readWorkflowBody } from "@/lib/workflows/http";
@@ -106,11 +107,10 @@ export async function GET(request: Request) {
             "public.subscriptions SELECT status,price_id,plan_id,period_start,period_end,trial_started_at,trial_end,cancel_at_period_end,canceled_at",
         },
       );
+      const effective = effectiveWorkspacePlan(subscription);
       const periodStart = await stage(
         "usage_period",
-        () =>
-          subscription?.period_start?.slice(0, 10) ||
-          new Date().toISOString().slice(0, 7) + "-01",
+        () => effective.periodStart,
       );
       const usage = await stage(
         "ai_usage_snapshot",
@@ -156,7 +156,10 @@ export async function GET(request: Request) {
         },
       );
       const plans = await stage("billing_plans", () =>
-        Object.entries(billingPlans()).map(([name, plan]) => ({
+        Object.entries({
+          free: { price: undefined, ...PLAN_LIMITS.free },
+          ...billingPlans(),
+        }).map(([name, plan]) => ({
           name,
           ...plan,
         })),
@@ -167,16 +170,10 @@ export async function GET(request: Request) {
             subscription,
             pendingPlan: reconciled?.pendingPlan || null,
             configured: !!process.env.STRIPE_SECRET_KEY,
-            enforced:
-              process.env.NODE_ENV === "production" ||
-              process.env.BILLING_ENFORCEMENT === "true",
-            currentPlan:
-              subscription?.plan_id && subscription.plan_id in PLAN_LIMITS
-                ? subscription.plan_id
-                : null,
-            currentLimits:
-              PLAN_LIMITS[subscription?.plan_id as keyof typeof PLAN_LIMITS] ||
-              null,
+            enforced: true,
+            currentPlan: effective.plan,
+            currentLimits: effective,
+            periodEnd: effective.periodEnd,
             usage,
             periodStart,
             invoices,

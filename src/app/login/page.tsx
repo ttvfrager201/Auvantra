@@ -13,10 +13,12 @@ export default async function Login({
   if (await identity()) redirect("/onboarding");
   const error = query.error;
   const message =
-    error === "oauth"
-      ? "Google sign-in could not be completed. Try again or sign in with your email and password."
-      : error === "confirmation"
-        ? "This confirmation link is invalid or expired. Try signing in if you already confirmed your email. Otherwise request another signup email."
-        : undefined;
+    error === "magic-link"
+      ? "This sign-in link is invalid or expired. Choose Forgot password? to request a new magic link."
+      : error === "oauth"
+        ? "Sign-in could not be completed. Try again, or choose Forgot password? to request a new magic link."
+        : error === "confirmation"
+          ? "This confirmation link is invalid or expired. Try signing in if you already confirmed your email. Otherwise request another signup email."
+          : undefined;
   return <AuthForm initialError={message} billing={billing} />;
 }

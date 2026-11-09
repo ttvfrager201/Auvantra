@@ -11,6 +11,7 @@ import {
   rateLimit,
   requireViewer,
   signup,
+  sendMagicLink,
   setupWorkspace,
 } from "@/lib/auth";
 import { readWorkspace } from "@/lib/db";
@@ -149,6 +150,25 @@ async function handle(
       rateLimit("login:global", 200, 900000);
       rateLimit("auth:" + data.email, 10, 900000);
       await login(data.email, data.password);
+      return NextResponse.json({ ok: true });
+    }
+    if (path === "auth/magic-link" && method === "POST") {
+      const { email } = z
+        .object({
+          email: z
+            .string()
+            .trim()
+            .max(254)
+            .pipe(z.email())
+            .transform((s) => s.toLowerCase()),
+        })
+        .parse(body);
+      rateLimit("magic-link:global", 30, 3600000);
+      rateLimit("magic-link:" + email, 3, 900000);
+      await sendMagicLink(
+        email,
+        new URL(process.env.APP_URL || req.url).origin,
+      );
       return NextResponse.json({ ok: true });
     }
     if (path === "auth/logout" && method === "POST") {

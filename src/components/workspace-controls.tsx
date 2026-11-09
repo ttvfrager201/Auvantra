@@ -20,6 +20,7 @@ type Billing = {
   };
   usage: { kind: string; amount: number; reserved: number }[];
   periodStart: string;
+  periodEnd: string;
   plans: {
     name: string;
     price?: string;
@@ -57,7 +58,7 @@ type Procedure = {
 export function WorkspaceControls() {
   const [billing, setBilling] = useState<Billing>();
   const managesExisting =
-    !!billing?.currentPlan &&
+    !!billing?.subscription?.price_id &&
     !["canceled", "incomplete_expired", "inactive", "free"].includes(
       billing.subscription?.status || "",
     );
@@ -65,18 +66,21 @@ export function WorkspaceControls() {
   const cancellationScheduled =
     subscription?.cancel_at_period_end && subscription.status === "active";
   const canceled = subscription?.status === "canceled";
-  const periodEnd = subscription?.period_end
-    ? new Date(subscription.period_end).toLocaleDateString()
+  const free = billing?.currentPlan === "free";
+  const periodEnd = billing?.periodEnd
+    ? new Date(billing.periodEnd).toLocaleDateString()
     : null;
-  const statusLabel = canceled
-    ? "Subscription canceled"
-    : cancellationScheduled
-      ? "Cancellation scheduled"
-      : subscription?.status === "active"
-        ? "Active subscription"
-        : subscription?.status === "past_due"
-          ? "Payment overdue"
-          : "Subscription required";
+  const statusLabel = free
+    ? "Free plan"
+    : canceled
+      ? "Subscription canceled"
+      : cancellationScheduled
+        ? "Cancellation scheduled"
+        : subscription?.status === "active"
+          ? "Active subscription"
+          : subscription?.status === "past_due"
+            ? "Payment overdue"
+            : "Free plan";
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [procedures, setProcedures] = useState<Procedure[]>([]);
@@ -190,7 +194,7 @@ export function WorkspaceControls() {
           <h2>Billing &amp; usage</h2>
           <p>Your AI team, with a plan that fits the work.</p>
         </div>
-        {billing?.currentPlan && (
+        {billing?.subscription?.price_id && (
           <button
             className="button"
             disabled={busy}
@@ -205,7 +209,7 @@ export function WorkspaceControls() {
         <>
           <div
             className="billing-summary"
-            data-active={billing.subscription?.status === "active"}
+            data-active={free || billing.subscription?.status === "active"}
           >
             <span className="billing-status" role="status">
               {statusLabel}
@@ -218,16 +222,18 @@ export function WorkspaceControls() {
             </h3>
             <p>
               {canceled
-                ? "Your subscription has ended. Choose a plan below to resume using Alex and your AI employees."
-                : cancellationScheduled
-                  ? `Your plan stays active${periodEnd ? ` until ${periodEnd}` : " until the end of your paid period"}. It will not renew. Manage billing to keep your subscription.`
-                  : billing.pendingPlan
-                    ? `Paid access until ${periodEnd || "the end of your billing period"}. Review your selected plan in Manage billing.`
-                    : subscription?.status === "active"
-                      ? `Next renewal ${periodEnd || "—"}`
-                      : subscription?.status === "past_due"
-                        ? "Update your payment method in Manage billing."
-                        : "Select a monthly plan below to start working with Alex and your AI employees."}
+                ? "Your paid subscription has ended. You can keep working within the Free allowance, or upgrade below."
+                : free
+                  ? `Your free allowance resets ${periodEnd || "on the first of each month"}. No card required.`
+                  : cancellationScheduled
+                    ? `Your plan stays active${periodEnd ? ` until ${periodEnd}` : " until the end of your paid period"}. It will not renew. Manage billing to keep your subscription.`
+                    : billing.pendingPlan
+                      ? `Paid access until ${periodEnd || "the end of your billing period"}. Review your selected plan in Manage billing.`
+                      : subscription?.status === "active"
+                        ? `Next renewal ${periodEnd || "—"}`
+                        : subscription?.status === "past_due"
+                          ? "Update your payment method in Manage billing."
+                          : "Start free, or choose a monthly plan for more capacity."}
             </p>
           </div>
           {billing.pendingPlan && (
@@ -246,8 +252,8 @@ export function WorkspaceControls() {
           )}
           {billing.subscription?.status === "canceled" && (
             <p role="status">
-              Your saved work is retained. Subscribing again restores access to
-              Alex and workflow execution.
+              Your saved work is retained. Free limits now apply. Upgrade for
+              more employees, connections, and workflow capacity.
             </p>
           )}
           {billing.currentLimits && (
@@ -321,7 +327,7 @@ export function WorkspaceControls() {
             {billing.plans.map((plan) => {
               const current =
                 billing.currentPlan === plan.name &&
-                billing.subscription?.status === "active";
+                (free || billing.subscription?.status === "active");
               const specs = [
                 ["Alex messages", plan.chatMessages, "chat_messages"],
                 ["Workflow runs", plan.workflowRuns, "workflow_runs"],
@@ -356,24 +362,42 @@ export function WorkspaceControls() {
                     {plan.name === "business" &&
                       " (provider limits and abuse safeguards apply)"}
                   </p>
-                  <p>Multi-app workflows · Manual approvals</p>
+                  {plan.name === "free" && (
+                    <>
+                      <p>Alex + 1 specialist · 1 member</p>
+                      <p>1 active workflow · Daily scheduling</p>
+                      <p>7-day activity history · No card required</p>
+                    </>
+                  )}
+                  <p>
+                    {plan.name === "free"
+                      ? "Manual approvals included"
+                      : "Multi-app workflows · Manual approvals"}
+                  </p>
                   <button
                     className="button"
                     disabled={
-                      busy || current || !plan.price || !billing.configured
+                      busy ||
+                      current ||
+                      !billing.configured ||
+                      (plan.name === "free" ? !managesExisting : !plan.price)
                     }
                     onClick={() =>
                       void openBilling(
-                        managesExisting ? "portal" : "checkout",
+                        managesExisting || plan.name === "free"
+                          ? "portal"
+                          : "checkout",
                         plan.name,
                       )
                     }
                   >
                     {current
                       ? "Current plan"
-                      : billing.subscription?.status === "active"
-                        ? `Change to ${plan.name}`
-                        : `Subscribe to ${plan.name}`}
+                      : plan.name === "free"
+                        ? "Manage cancellation"
+                        : billing.subscription?.status === "active"
+                          ? `Change to ${plan.name}`
+                          : `Subscribe to ${plan.name}`}
                   </button>
                 </article>
               );

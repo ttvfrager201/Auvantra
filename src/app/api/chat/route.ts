@@ -1,4 +1,4 @@
-import { workspaceEntitlement } from "@/lib/billing";
+import { assertEmployeeAccess, workspaceEntitlement } from "@/lib/billing";
 import { employeeRequest } from "@/lib/employee-intent";
 import { IntentPolicyError } from "@/lib/intent-policy";
 import { classifyIntent } from "@/lib/intent-gate";
@@ -232,6 +232,7 @@ export async function POST(req: Request) {
     if (a.data.status !== "active")
       throw new AppError("Resume this agent before chatting.", 409);
     const agent = a.data;
+    await assertEmployeeAccess(workerDatabase(), user, agent.id);
     const created = await db
       .from("chat_conversations")
       .upsert(

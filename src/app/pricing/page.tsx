@@ -21,15 +21,16 @@ export default function Pricing() {
         <div className={styles.pricingHeading}>
           <h1>Choose how your team works.</h1>
           <p>
-            Monthly plans for Alex, your AI employees, and connected workflows.
+            Start free with Alex and one connected app. Upgrade as your team
+            grows.
           </p>
           <p>
-            Billed monthly. Manage or cancel your subscription from your
-            workspace.
+            No card required for Free. Paid plans are billed monthly and can be
+            managed or canceled from your workspace.
           </p>
         </div>
         <div className={styles.pricingGrid}>
-          {(["starter", "pro", "business"] as const).map((id) => {
+          {(["free", "starter", "pro", "business"] as const).map((id) => {
             const p = PLAN_LIMITS[id];
             return (
               <article
@@ -45,8 +46,13 @@ export default function Pricing() {
                   ${p.priceCents / 100}
                   <small>/month</small>
                 </p>
-                <Link href="/dashboard/billing" className={styles.primary}>
-                  Choose {id[0].toUpperCase() + id.slice(1)}
+                <Link
+                  href={id === "free" ? "/signup" : "/dashboard/billing"}
+                  className={styles.primary}
+                >
+                  {id === "free"
+                    ? "Start free"
+                    : `Choose ${id[0].toUpperCase() + id.slice(1)}`}
                 </Link>
                 <ul>
                   <li>
@@ -62,7 +68,16 @@ export default function Pricing() {
                       ? "Unlimited connected applications, subject to provider limits and abuse safeguards"
                       : `${p.applications} connected applications`}
                   </li>
-                  <li>Multi-app workflows</li>
+                  {id === "free" ? (
+                    <>
+                      <li>Alex + 1 specialist · 1 member</li>
+                      <li>1 active workflow · Daily scheduling</li>
+                      <li>7-day activity history</li>
+                      <li>No card required</li>
+                    </>
+                  ) : (
+                    <li>Multi-app workflows</li>
+                  )}
                   <li>Manual approvals</li>
                 </ul>
               </article>
@@ -72,10 +87,11 @@ export default function Pricing() {
         <div className={styles.pricingDetails}>
           <h2>Clear limits. Work you can follow.</h2>
           <p>
-            Every plan includes multi-app workflows and manual approvals. Work
-            credits cover AI processing and actions in connected apps; message
-            and workflow limits apply separately. Choose a plan in your
-            workspace and pay securely through Stripe.
+            Every plan includes manual approvals. Free includes one connected
+            app and a monthly allowance that resets on the first of each month
+            (UTC). Work credits cover AI processing and actions in connected
+            apps; message and workflow limits apply separately. Upgrade in your
+            workspace when you need more capacity.
           </p>
           <Link href="/billing-policy">
             How usage and work credits are measured

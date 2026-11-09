@@ -24,6 +24,7 @@ export function AuthForm({
   initialError?: string;
   billing?: boolean;
 }) {
+  const [magicLink, setMagicLink] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState(initialError);
   const [confirmation, setConfirmation] = useState(false);
@@ -35,7 +36,7 @@ export function AuthForm({
     const data = Object.fromEntries(new FormData(e.currentTarget));
     try {
       const response = await fetch(
-        "/api/auth/" + (signup ? "signup" : "login"),
+        "/api/auth/" + (magicLink ? "magic-link" : signup ? "signup" : "login"),
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -44,13 +45,12 @@ export function AuthForm({
       );
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
-      if (result.confirmationRequired) {
+      if (magicLink || result.confirmationRequired) {
         setConfirmation(true);
         setBusy(false);
         return;
       }
-      window.location.href =
-        signup || billing ? "/dashboard/billing" : "/dashboard";
+      window.location.href = billing ? "/dashboard/billing" : "/dashboard";
     } catch (e) {
       setError(e instanceof Error ? e.message : "Please try again.");
       setBusy(false);
@@ -65,9 +65,19 @@ export function AuthForm({
           </Link>
           <header className={styles.heading}>
             <h1 id="auth-title">
-              Welcome to Auvantra <span aria-hidden="true">👋</span>
+              {magicLink ? (
+                "Forgot your password?"
+              ) : (
+                <>
+                  Welcome to Auvantra <span aria-hidden="true">👋</span>
+                </>
+              )}
             </h1>
-            <p>Your AI employees are ready to work.</p>
+            <p>
+              {magicLink
+                ? "We’ll email you a magic link to sign in without a password."
+                : "Your AI employees are ready to work."}
+            </p>
           </header>
           <nav className={styles.tabs} aria-label="Account access">
             <Link href="/login" aria-current={!signup ? "page" : undefined}>
@@ -81,8 +91,9 @@ export function AuthForm({
             <div className={styles.notice} role="status">
               <CircleCheck size={24} />
               <p>
-                Check your inbox for a confirmation email. Open the link to
-                finish setting up your workspace, then sign in.
+                {magicLink
+                  ? "If an account exists for this email, you’ll receive a magic link. Open it in this browser to sign in. Check your spam folder too."
+                  : "Check your inbox for a confirmation email. Open the link to finish setting up your workspace, then sign in."}
               </p>
             </div>
           ) : (
@@ -126,34 +137,53 @@ export function AuthForm({
                   />
                 </span>
               </label>
-              <label>
-                Password
-                <span className={styles.inputWrap}>
-                  <LockKeyhole size={20} aria-hidden="true" />
-                  <input
-                    name="password"
-                    type={showPassword ? "text" : "password"}
-                    placeholder={
-                      signup ? "At least 12 characters" : "Enter your password"
-                    }
-                    minLength={signup ? 12 : 1}
-                    maxLength={128}
-                    required
-                    autoComplete={signup ? "new-password" : "current-password"}
-                  />
-                  <button
-                    type="button"
-                    className={styles.reveal}
-                    aria-label={
-                      showPassword ? "Hide password" : "Show password"
-                    }
-                    aria-pressed={showPassword}
-                    onClick={() => setShowPassword(!showPassword)}
-                  >
-                    {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-                  </button>
-                </span>
-              </label>
+              {!magicLink && (
+                <label>
+                  Password
+                  <span className={styles.inputWrap}>
+                    <LockKeyhole size={20} aria-hidden="true" />
+                    <input
+                      name="password"
+                      type={showPassword ? "text" : "password"}
+                      placeholder={
+                        signup
+                          ? "At least 12 characters"
+                          : "Enter your password"
+                      }
+                      minLength={signup ? 12 : 1}
+                      maxLength={128}
+                      required
+                      autoComplete={
+                        signup ? "new-password" : "current-password"
+                      }
+                    />
+                    <button
+                      type="button"
+                      className={styles.reveal}
+                      aria-label={
+                        showPassword ? "Hide password" : "Show password"
+                      }
+                      aria-pressed={showPassword}
+                      onClick={() => setShowPassword(!showPassword)}
+                    >
+                      {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                    </button>
+                  </span>
+                </label>
+              )}
+              {!signup && !magicLink && (
+                <button
+                  type="button"
+                  className={styles.forgot}
+                  disabled={busy}
+                  onClick={() => {
+                    setMagicLink(true);
+                    setError("");
+                  }}
+                >
+                  Forgot password?
+                </button>
+              )}
               {error && (
                 <p role="alert" className={styles.error}>
                   {error}
@@ -162,12 +192,28 @@ export function AuthForm({
               <button className={styles.submit} disabled={busy}>
                 {busy
                   ? "One moment…"
-                  : signup
-                    ? "Create workspace"
-                    : "Continue"}
+                  : magicLink
+                    ? "Send magic link"
+                    : signup
+                      ? "Create workspace"
+                      : "Continue"}
                 {!busy && <ArrowRight size={20} aria-hidden="true" />}
               </button>
             </form>
+          )}
+          {magicLink && (
+            <button
+              type="button"
+              className={styles.forgot}
+              disabled={busy}
+              onClick={() => {
+                setMagicLink(false);
+                setConfirmation(false);
+                setError("");
+              }}
+            >
+              Back to sign in
+            </button>
           )}
           <div className={styles.divider}>
             <span>Or continue with</span>

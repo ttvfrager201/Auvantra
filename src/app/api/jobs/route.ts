@@ -195,8 +195,22 @@ export async function POST(request: Request) {
       });
     }
     if (body.action === "start") {
-      await workspaceEntitlement(workerDatabase(), user);
+      const plan = await workspaceEntitlement(workerDatabase(), user);
       const input = body.input;
+      if (plan.plan === "free" && input.timing === "event")
+        throw new AppError(
+          "App event triggers require a paid plan. Free includes daily scheduling.",
+          402,
+        );
+      if (
+        plan.plan === "free" &&
+        input.timing === "interval" &&
+        input.minutes < 1440
+      )
+        throw new AppError(
+          "Free includes daily scheduling. Choose daily or a slower schedule, or upgrade.",
+          402,
+        );
       await requireSafeIntent(input.objective);
       rejectSecrets(input);
       const agents = await listAgents(await createClient(), user.orgId);

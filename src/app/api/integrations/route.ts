@@ -45,13 +45,16 @@ export async function GET(req: Request) {
       .eq("organization_id", viewer.orgId)
       .is("deleted_at", null);
     if (agents.error) throw new AppError("Could not load AI employees.", 503);
-    const [apps, connections] = await Promise.all([
+    const [apps, connections, plan] = await Promise.all([
       integrationCatalog(),
       connectedIntegrations(viewer, connectionId),
+      workspaceEntitlement(workerDatabase(), viewer),
     ]);
     return Response.json(
       {
         apps,
+        plan: plan.plan,
+        applicationLimit: plan.applications,
         total: apps.length,
         ...connections,
         agents: agents.data,

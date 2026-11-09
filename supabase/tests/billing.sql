@@ -5,7 +5,7 @@ insert into public.organization_members values('22222222-2222-4222-8222-22222222
 do $$
 declare org uuid:='22222222-2222-4222-8222-222222222222'; actor uuid:='11111111-1111-4111-8111-111111111111'; r uuid; r2 uuid; total bigint;
 begin
- if (select status from public.subscriptions where organization_id=org)<>'inactive' then raise exception 'New workspace unexpectedly received free execution'; end if;
+ if (public.ai_current_plan(org)).id<>'free' then raise exception 'New workspace must start on Free'; end if;
  r:=public.ai_reserve_allowance(org,actor,'chat_messages','chat1',1,1,current_date,'test');
  r2:=public.ai_reserve_allowance(org,actor,'chat_messages','chat1',1,1,current_date,'test');
  if r<>r2 then raise exception 'Duplicate reserve'; end if;
@@ -25,9 +25,9 @@ begin
  perform public.ai_sync_billing_state(org,'cus_test','sub_test','active','price_pro','pro',now(),now()+interval '1 month',null,false,null,'evt_2',200);
  if (public.ai_current_plan(org)).employees<>5 then raise exception 'Paid entitlement'; end if;
  update public.subscriptions set status='past_due' where organization_id=org;
- begin perform public.ai_current_plan(org); raise exception 'Payment bypass'; exception when raise_exception then if SQLERRM not like 'Choose a subscription%' then raise; end if; end;
+ if (public.ai_current_plan(org)).id<>'free' then raise exception 'Unpaid subscription must use Free limits'; end if;
  update public.subscriptions set status='trialing',trial_end=now()-interval '1 second' where organization_id=org;
- begin perform public.ai_current_plan(org); raise exception 'Trial expiry bypass'; exception when raise_exception then if SQLERRM not like 'Choose a subscription%' then raise; end if; end;
+ if (public.ai_current_plan(org)).id<>'free' then raise exception 'Expired trial must use Free limits'; end if;
  r:=public.ai_reserve_allowance(org,actor,'work_credits','credits',10,100,current_date,'test');
  perform public.ai_settle_allowance(r,4);
  if (select available from public.credit_balances where organization_id=org)<>96 then raise exception 'Credit settlement balance'; end if;

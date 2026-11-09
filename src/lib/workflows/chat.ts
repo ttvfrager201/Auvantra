@@ -1,3 +1,5 @@
+import { setWorkflowResources } from "../workflow-entitlements";
+import { definitionSchema } from "./schema";
 import { requireSafeIntent } from "../intent-gate";
 import "server-only";
 import { AppError } from "../security";
@@ -48,7 +50,16 @@ export async function chatWorkflow(
     const w = store.get(user, input.workflowId || "");
     if (w.employee_id !== employee)
       throw new AppError("This workflow belongs to a different employee.", 403);
+    if (w.status !== "active")
+      throw new AppError("Activate this workflow before running it.", 409);
     await requireSafeIntent(w.definition, signal);
+    await setWorkflowResources(
+      workerDatabase(),
+      user,
+      w.id,
+      definitionSchema.parse(JSON.parse(w.definition)),
+      true,
+    );
     await meterWorkspace(
       workerDatabase(),
       user,

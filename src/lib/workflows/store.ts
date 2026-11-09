@@ -850,26 +850,28 @@ export class WorkflowStore {
       }
     });
   }
-  snapshot(user: Viewer) {
+  snapshot(user: Viewer, historyDays?: number) {
+    const cutoff =
+      historyDays === undefined ? 0 : this.now() - historyDays * 86400000;
     const q = (table: string) =>
       this.database
         .prepare(
-          `SELECT * FROM ${table} WHERE org_id=? AND user_id=? ORDER BY created_at DESC LIMIT 200`,
+          `SELECT * FROM ${table} WHERE org_id=? AND user_id=? AND (created_at>=? ${table === "wf_runs" ? "OR status NOT IN ('completed','failed','cancelled')" : ""}) ORDER BY created_at DESC LIMIT 200`,
         )
-        .all(user.orgId, user.id);
+        .all(user.orgId, user.id, cutoff);
     const runs = q("wf_runs");
     return {
       worker: this.health(),
       agentSteps: this.database
         .prepare(
-          "SELECT s.* FROM wf_agent_steps s JOIN wf_runs r ON r.id=s.run_id WHERE r.org_id=? AND r.user_id=? ORDER BY r.created_at DESC,s.position LIMIT 1000",
+          "SELECT s.* FROM wf_agent_steps s JOIN wf_runs r ON r.id=s.run_id WHERE r.org_id=? AND r.user_id=? AND (r.created_at>=? OR r.status NOT IN ('completed','failed','cancelled')) ORDER BY r.created_at DESC,s.position LIMIT 1000",
         )
-        .all(user.orgId, user.id),
+        .all(user.orgId, user.id, cutoff),
       summaries: this.database
         .prepare(
-          "SELECT s.run_id,s.summary FROM wf_agent_state s JOIN wf_runs r ON r.id=s.run_id WHERE r.org_id=? AND r.user_id=? AND s.summary IS NOT NULL ORDER BY r.created_at DESC LIMIT 200",
+          "SELECT s.run_id,s.summary FROM wf_agent_state s JOIN wf_runs r ON r.id=s.run_id WHERE r.org_id=? AND r.user_id=? AND s.summary IS NOT NULL AND (r.created_at>=? OR r.status NOT IN ('completed','failed','cancelled')) ORDER BY r.created_at DESC LIMIT 200",
         )
-        .all(user.orgId, user.id),
+        .all(user.orgId, user.id, cutoff),
       workflows: this.list(user),
       runs,
       approvals: this.database
@@ -880,14 +882,14 @@ export class WorkflowStore {
       notifications: q("wf_notifications"),
       audit: this.database
         .prepare(
-          "SELECT * FROM wf_audit WHERE org_id=? AND actor_id=? ORDER BY created_at DESC LIMIT 200",
+          "SELECT * FROM wf_audit WHERE org_id=? AND actor_id=? AND created_at>=? ORDER BY created_at DESC LIMIT 200",
         )
-        .all(user.orgId, user.id),
+        .all(user.orgId, user.id, cutoff),
       steps: this.database
         .prepare(
-          "SELECT s.* FROM wf_step_runs s JOIN wf_runs r ON r.id=s.run_id WHERE r.org_id=? AND r.user_id=? ORDER BY r.created_at DESC,s.position LIMIT 1000",
+          "SELECT s.* FROM wf_step_runs s JOIN wf_runs r ON r.id=s.run_id WHERE r.org_id=? AND r.user_id=? AND (r.created_at>=? OR r.status NOT IN ('completed','failed','cancelled')) ORDER BY r.created_at DESC,s.position LIMIT 1000",
         )
-        .all(user.orgId, user.id),
+        .all(user.orgId, user.id, cutoff),
     };
   }
 }

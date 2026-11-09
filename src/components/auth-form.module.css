@@ -661,3 +661,22 @@
     font-size: 13px;
   }
 }
+
+.forgot {
+  justify-self: end;
+  display: block;
+  margin-top: 12px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: #c37cff;
+  font: inherit;
+  cursor: pointer;
+}
+.forgot:hover {
+  text-decoration: underline;
+}
+.forgot:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}

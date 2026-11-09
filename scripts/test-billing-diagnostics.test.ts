@@ -212,7 +212,7 @@ before(async () => {
             if (args.path === "database")
               contents = `export const workerDatabase=()=>${access}.database;`;
             if (args.path === "billing")
-              contents = `import {billingPlans as realPlans} from ${JSON.stringify(path.resolve("src/lib/billing.ts"))}; export { PLAN_LIMITS,safeBillingUrl } from ${JSON.stringify(path.resolve("src/lib/billing.ts"))}; export const stripeClient=()=>${access}.stripe; export const billingPlans=()=>{if(${access}.fail==='billing_plans') throw new TypeError(${access}.privateText);return realPlans();};`;
+              contents = `import {billingPlans as realPlans} from ${JSON.stringify(path.resolve("src/lib/billing.ts"))}; export { PLAN_LIMITS,safeBillingUrl,effectiveWorkspacePlan } from ${JSON.stringify(path.resolve("src/lib/billing.ts"))}; export const stripeClient=()=>${access}.stripe; export const billingPlans=()=>{if(${access}.fail==='billing_plans') throw new TypeError(${access}.privateText);return realPlans();};`;
             return { contents, loader: "js", resolveDir: process.cwd() };
           });
         },
@@ -267,7 +267,9 @@ test("authenticated billing GET returns real scoped data and a unique request ID
   assert.equal(state.ownerRequired, true);
   const body = await result.response.json();
   assert.equal(body.subscription.status, "inactive");
-  assert.equal(body.plans.length, 3);
+  assert.equal(body.plans.length, 4);
+  assert.equal(body.currentPlan, "free");
+  assert.equal(body.currentLimits.workCredits, 250);
   assert.ok(state.scoped.length >= 4);
   assert.ok(state.scoped.every((value) => value === org));
   const id = result.response.headers.get("x-auvantra-request-id");

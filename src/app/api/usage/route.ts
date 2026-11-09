@@ -1,5 +1,5 @@
 import { AppError, requireViewer } from "@/lib/auth";
-import { billingPlans, PLAN_LIMITS } from "@/lib/billing";
+import { effectiveWorkspacePlan } from "@/lib/billing";
 import { workerDatabase } from "@/lib/workflows/services";
 
 export async function GET() {
@@ -12,13 +12,8 @@ export async function GET() {
       .eq("organization_id", user.orgId)
       .maybeSingle();
     if (error) throw new AppError("Could not check your plan allowance.", 503);
-    const plan = Object.entries(billingPlans()).find(
-      ([name, value]) =>
-        name === data?.plan_id && value.price && value.price === data.price_id,
-    );
-    const period =
-      data?.period_start?.slice(0, 10) ||
-      new Date().toISOString().slice(0, 7) + "-01";
+    const plan = effectiveWorkspacePlan(data);
+    const period = plan.periodStart;
     const result = await database.rpc("ai_usage_snapshot", {
       p_org: user.orgId,
       p_period: period,
@@ -26,17 +21,12 @@ export async function GET() {
     if (result.error) throw new AppError("Could not load current usage.", 503);
     return Response.json(
       {
-        currentPlan: plan?.[0] || null,
-        active:
-          !!plan &&
-          data?.status === "active" &&
-          Date.parse(data.period_end || "") > Date.now(),
-        enforced:
-          process.env.NODE_ENV === "production" ||
-          process.env.BILLING_ENFORCEMENT === "true",
+        currentPlan: plan.plan,
+        active: true,
+        enforced: true,
         canManageBilling: user.role === "owner",
-        periodEnd: data?.period_end || null,
-        limits: plan ? PLAN_LIMITS[plan[0] as keyof typeof PLAN_LIMITS] : null,
+        periodEnd: plan.periodEnd,
+        limits: plan,
         usage: result.data || [],
       },
       { headers: { "Cache-Control": "no-store" } },

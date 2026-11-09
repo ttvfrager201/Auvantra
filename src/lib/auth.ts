@@ -139,6 +139,25 @@ export async function login(email: string, password: string) {
   if (!data.user) throw new AppError("Could not verify your account.", 503);
   await provisionWorkspace(client, data.user);
 }
+/** Send passwordless access only for existing accounts. */
+export async function sendMagicLink(email: string, origin: string) {
+  const client = await createClient();
+  const { error } = await client.auth.signInWithOtp({
+    email,
+    options: {
+      shouldCreateUser: false,
+      emailRedirectTo: origin + "/auth/callback",
+    },
+  });
+  // Keep unknown-account responses indistinguishable from successful requests.
+  if (error && error.code !== "otp_disabled" && error.code !== "user_not_found")
+    throw new AppError(
+      error.status === 429
+        ? "Too many link requests. Please try again later."
+        : "Could not send your sign-in link. Please try again.",
+      error.status === 429 ? 429 : 503,
+    );
+}
 export async function logout() {
   const client = await createClient();
   const { error } = await client.auth.signOut({ scope: "local" });

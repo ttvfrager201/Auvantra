@@ -461,17 +461,14 @@ export function chatToolServices(
         { ...viewer, conversationId: turn.conversationId },
         evidenceAction,
       );
-      const entitlement = await workspaceEntitlement(workerDatabase(), viewer);
+      await workspaceEntitlement(workerDatabase(), viewer);
       const configuredMode = permissionMode(
         db(),
         viewer,
         active[0].id,
         conversation.data.agent_id,
       );
-      const mode =
-        entitlement.plan === "trial" && configuredMode === "allow"
-          ? "ask"
-          : configuredMode;
+      const mode = configuredMode;
       if (mode === "block")
         return {
           successful: false,
