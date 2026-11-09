@@ -1,3 +1,7 @@
+import {
+  billingStage as stage,
+  billingQueryError,
+} from "./billing-diagnostics";
 import "server-only";
 import { runtimeRole } from "./deployment";
 import { cache } from "react";
@@ -11,31 +15,52 @@ export { AppError, digest, rateLimit } from "./security";
 
 /** Authoritative verification with Supabase, including account revocation. */
 export const identity = cache(async () => {
-  const client = await createClient();
-  const {
-    data: { user },
-    error,
-  } = await client.auth.getUser();
-  if (error && (!error.status || error.status >= 500))
-    throw new AppError(
-      "Sign-in service is unavailable. Please try again.",
-      503,
-    );
-  return user;
+  const client = await stage("authentication_client", () => createClient(), {
+    source: "authentication",
+  });
+  return stage(
+    "authentication_user",
+    async () => {
+      const {
+        data: { user },
+        error,
+      } = await client.auth.getUser();
+      if (error && (!error.status || error.status >= 500))
+        throw billingQueryError(
+          "Sign-in service is unavailable. Please try again.",
+          error,
+          "authentication",
+        );
+      return user;
+    },
+    { source: "authentication", operation: "Supabase auth.getUser" },
+  );
 });
 export const viewer = cache(async (): Promise<Viewer | null> => {
   const user = await identity();
   if (!user) return null;
-  const client = await createClient();
+  const client = await stage("organization_client", () => createClient(), {
+    source: "authentication",
+  });
   const membership = await findMembership(client, user.id);
   if (!membership) return null;
-  const { data: organization, error } = await client
-    .from("organizations")
-    .select("id,name,owner_id")
-    .eq("id", membership.organization_id)
-    .single();
-  if (error || !organization)
-    throw new AppError("Could not load your workspace.", 503);
+  const organization = await stage(
+    "organization_lookup",
+    async () => {
+      const { data, error } = await client
+        .from("organizations")
+        .select("id,name,owner_id")
+        .eq("id", membership.organization_id)
+        .single();
+      if (error || !data)
+        throw billingQueryError("Could not load your workspace.", error);
+      return data;
+    },
+    {
+      source: "database",
+      operation: "public.organizations SELECT id,name,owner_id",
+    },
+  );
   const name =
     typeof user.user_metadata?.name === "string"
       ? user.user_metadata.name.slice(0, 80)
@@ -49,7 +74,12 @@ export const viewer = cache(async (): Promise<Viewer | null> => {
   };
   // Only simulator content is local. Supabase owns identity and membership.
   if (runtimeRole() !== "frontend")
-    ensureDemoWorkspace(result, organization.name, organization.owner_id);
+    await stage(
+      "workspace_mirror",
+      () =>
+        ensureDemoWorkspace(result, organization.name, organization.owner_id),
+      { source: "sqlite" },
+    );
   return result;
 });
 export async function requireViewer(owner = false) {

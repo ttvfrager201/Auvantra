@@ -1,3 +1,11 @@
+import {
+  billingStage as stage,
+  billingQueryError,
+  createBillingTrace,
+  withBillingTrace,
+  logBillingFailure,
+  logBillingSuccess,
+} from "@/lib/billing-diagnostics";
 import { reconcileBillingAccount } from "@/lib/billing-sync";
 import { requireViewer, AppError, rateLimit } from "@/lib/auth";
 import { workerDatabase } from "@/lib/workflows/services";
@@ -11,7 +19,7 @@ import { trustedRequestOrigin } from "@/lib/request-origin";
 import { readWorkflowBody } from "@/lib/workflows/http";
 import { z } from "zod";
 export const runtime = "nodejs";
-function failure(error: unknown) {
+function failure(error: unknown, requestId?: string) {
   return Response.json(
     {
       error:
@@ -20,6 +28,12 @@ function failure(error: unknown) {
           : "Billing is unavailable. No subscription change is confirmed.",
     },
     {
+      headers: requestId
+        ? {
+            "Cache-Control": "private, no-store",
+            "x-auvantra-request-id": requestId,
+          }
+        : undefined,
       status:
         error instanceof AppError
           ? error.status
@@ -29,78 +43,161 @@ function failure(error: unknown) {
     },
   );
 }
-export async function GET() {
-  try {
-    const user = await requireViewer(true);
-    const database = workerDatabase();
-    const account = await database
-      .from("subscriptions")
-      .select("stripe_customer_id")
-      .eq("organization_id", user.orgId)
-      .maybeSingle();
-    if (account.error)
-      throw new AppError("Could not verify billing account.", 503);
-    const reconciled =
-      account.data?.stripe_customer_id && process.env.STRIPE_SECRET_KEY
-        ? await reconcileBillingAccount(
-            database,
-            user.orgId,
-            account.data.stripe_customer_id,
-          )
-        : null;
-    const { data, error } = await database
-      .from("subscriptions")
-      .select(
-        "status,price_id,plan_id,period_start,period_end,trial_started_at,trial_end,cancel_at_period_end,canceled_at",
-      )
-      .eq("organization_id", user.orgId)
-      .maybeSingle();
-    if (error) throw new AppError("Could not verify the subscription.", 503);
-    const periodStart =
-      data?.period_start?.slice(0, 10) ||
-      new Date().toISOString().slice(0, 7) + "-01";
-    const usageRows = await workerDatabase().rpc("ai_usage_snapshot", {
-      p_org: user.orgId,
-      p_period: periodStart,
-    });
-    if (usageRows.error)
-      throw new AppError("Could not load workspace usage.", 503);
-    const usage = usageRows.data || [];
-    const invoiceResult = await workerDatabase()
-      .from("billing_invoices")
-      .select(
-        "id,status,currency,amount_paid,hosted_invoice_url,invoice_pdf,created_at",
-      )
-      .eq("organization_id", user.orgId)
-      .order("created_at", { ascending: false })
-      .limit(24);
-    if (invoiceResult.error)
-      throw new AppError("Could not load invoice history.", 503);
-    return Response.json(
-      {
-        subscription: data,
-        pendingPlan: reconciled?.pendingPlan || null,
-        configured: !!process.env.STRIPE_SECRET_KEY,
-        enforced:
-          process.env.NODE_ENV === "production" ||
-          process.env.BILLING_ENFORCEMENT === "true",
-        currentPlan:
-          data?.plan_id && data.plan_id in PLAN_LIMITS ? data.plan_id : null,
-        currentLimits:
-          PLAN_LIMITS[data?.plan_id as keyof typeof PLAN_LIMITS] || null,
-        usage,
-        periodStart,
-        invoices: invoiceResult.data || [],
-        plans: Object.entries(billingPlans()).map(([name, p]) => ({
+export async function GET(request: Request) {
+  const trace = createBillingTrace(request);
+  return withBillingTrace(trace, async () => {
+    try {
+      const user = await stage("authentication", () => requireViewer(true), {
+        source: "authentication",
+      });
+      const database = await stage("database_client", () => workerDatabase(), {
+        source: "database",
+      });
+      const account = await stage(
+        "subscription_lookup",
+        async () => {
+          const result = await database
+            .from("subscriptions")
+            .select("stripe_customer_id")
+            .eq("organization_id", user.orgId)
+            .maybeSingle();
+          if (result.error)
+            throw billingQueryError(
+              "Could not verify billing account.",
+              result.error,
+            );
+          return result.data;
+        },
+        {
+          source: "database",
+          operation: "public.subscriptions SELECT stripe_customer_id",
+        },
+      );
+      const reconciled =
+        account?.stripe_customer_id && process.env.STRIPE_SECRET_KEY
+          ? await stage("subscription_synchronization", () =>
+              reconcileBillingAccount(
+                database,
+                user.orgId,
+                account.stripe_customer_id,
+              ),
+            )
+          : null;
+      const subscription = await stage(
+        "subscription_read",
+        async () => {
+          const result = await database
+            .from("subscriptions")
+            .select(
+              "status,price_id,plan_id,period_start,period_end,trial_started_at,trial_end,cancel_at_period_end,canceled_at",
+            )
+            .eq("organization_id", user.orgId)
+            .maybeSingle();
+          if (result.error)
+            throw billingQueryError(
+              "Could not verify the subscription.",
+              result.error,
+            );
+          return result.data;
+        },
+        {
+          source: "database",
+          operation:
+            "public.subscriptions SELECT status,price_id,plan_id,period_start,period_end,trial_started_at,trial_end,cancel_at_period_end,canceled_at",
+        },
+      );
+      const periodStart = await stage(
+        "usage_period",
+        () =>
+          subscription?.period_start?.slice(0, 10) ||
+          new Date().toISOString().slice(0, 7) + "-01",
+      );
+      const usage = await stage(
+        "ai_usage_snapshot",
+        async () => {
+          const result = await database.rpc("ai_usage_snapshot", {
+            p_org: user.orgId,
+            p_period: periodStart,
+          });
+          if (result.error)
+            throw billingQueryError(
+              "Could not load workspace usage.",
+              result.error,
+            );
+          return result.data || [];
+        },
+        {
+          source: "database",
+          operation: "public.ai_usage_snapshot(uuid,date)",
+        },
+      );
+      const invoices = await stage(
+        "billing_invoices",
+        async () => {
+          const result = await database
+            .from("billing_invoices")
+            .select(
+              "id,status,currency,amount_paid,hosted_invoice_url,invoice_pdf,created_at",
+            )
+            .eq("organization_id", user.orgId)
+            .order("created_at", { ascending: false })
+            .limit(24);
+          if (result.error)
+            throw billingQueryError(
+              "Could not load invoice history.",
+              result.error,
+            );
+          return result.data || [];
+        },
+        {
+          source: "database",
+          operation:
+            "public.billing_invoices SELECT id,status,currency,amount_paid,hosted_invoice_url,invoice_pdf,created_at",
+        },
+      );
+      const plans = await stage("billing_plans", () =>
+        Object.entries(billingPlans()).map(([name, plan]) => ({
           name,
-          ...p,
+          ...plan,
         })),
-      },
-      { headers: { "Cache-Control": "no-store" } },
-    );
-  } catch (error) {
-    return failure(error);
-  }
+      );
+      const response = await stage("response_serialization", () =>
+        Response.json(
+          {
+            subscription,
+            pendingPlan: reconciled?.pendingPlan || null,
+            configured: !!process.env.STRIPE_SECRET_KEY,
+            enforced:
+              process.env.NODE_ENV === "production" ||
+              process.env.BILLING_ENFORCEMENT === "true",
+            currentPlan:
+              subscription?.plan_id && subscription.plan_id in PLAN_LIMITS
+                ? subscription.plan_id
+                : null,
+            currentLimits:
+              PLAN_LIMITS[subscription?.plan_id as keyof typeof PLAN_LIMITS] ||
+              null,
+            usage,
+            periodStart,
+            invoices,
+            plans,
+          },
+          {
+            headers: {
+              "Cache-Control": "no-store",
+              "x-auvantra-request-id": trace.requestId,
+            },
+          },
+        ),
+      );
+      logBillingSuccess();
+      return response;
+    } catch (error) {
+      const response = failure(error, trace.requestId);
+      logBillingFailure(trace, error, response.status);
+      return response;
+    }
+  });
 }
 export async function POST(request: Request) {
   try {

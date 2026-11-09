@@ -1,3 +1,7 @@
+import {
+  billingStage as stage,
+  billingQueryError,
+} from "../billing-diagnostics";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { AppError } from "../security";
 export type Membership = { organization_id: string; role: "owner" | "member" };
@@ -5,14 +9,27 @@ export async function findMembership(
   client: SupabaseClient,
   userId: string,
 ): Promise<Membership | null> {
-  const { data, error } = await client
-    .from("organization_members")
-    .select("organization_id,role")
-    .eq("user_id", userId)
-    .limit(1)
-    .maybeSingle();
-  if (error)
-    throw new AppError("Could not load your workspace. Please try again.", 503);
+  const data = await stage(
+    "organization_membership",
+    async () => {
+      const result = await client
+        .from("organization_members")
+        .select("organization_id,role")
+        .eq("user_id", userId)
+        .limit(1)
+        .maybeSingle();
+      if (result.error)
+        throw billingQueryError(
+          "Could not load your workspace. Please try again.",
+          result.error,
+        );
+      return result.data;
+    },
+    {
+      source: "database",
+      operation: "public.organization_members SELECT organization_id,role",
+    },
+  );
   if (data && !["owner", "member"].includes(data.role))
     throw new AppError("Workspace role is invalid.", 403);
   return data;

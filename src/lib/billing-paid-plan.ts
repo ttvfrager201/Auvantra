@@ -1,10 +1,11 @@
+import { billingStage } from "./billing-diagnostics";
 import type Stripe from "stripe";
 import { billingPlans, type PlanId } from "./billing";
 import { AppError } from "./security";
 
 // Subscription prices can change before Stripe collects an upgrade invoice.
 // Access follows a paid invoice line, never an unpaid selected price.
-export async function paidSubscriptionPlan(
+async function readPaidSubscriptionPlan(
   stripe: Stripe,
   subscription: Stripe.Subscription,
 ) {
@@ -74,5 +75,19 @@ export async function paidSubscriptionPlan(
   throw new AppError(
     "Subscription payment has not been verified. Complete payment in Manage billing.",
     503,
+  );
+}
+
+export async function paidSubscriptionPlan(
+  stripe: Stripe,
+  subscription: Stripe.Subscription,
+) {
+  return billingStage(
+    "stripe_paid_invoices",
+    () => readPaidSubscriptionPlan(stripe, subscription),
+    {
+      source: "stripe",
+      operation: "Stripe GET /v1/invoices; optional /v1/invoices/:id/lines",
+    },
   );
 }

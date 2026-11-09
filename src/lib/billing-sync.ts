@@ -1,3 +1,7 @@
+import {
+  billingStage as stage,
+  billingQueryError,
+} from "./billing-diagnostics";
 import { paidSubscriptionPlan } from "./billing-paid-plan";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
@@ -13,13 +17,15 @@ export async function reconcileBillingAccount(
   orgId: string,
   customer: string,
 ) {
-  const stripe = stripeClient();
-  const observedAt = Math.floor(Date.now() / 1000);
-  const subscriptions = await stripe.subscriptions.list({
-    customer,
-    status: "all",
-    limit: 100,
+  const stripe = await stage("stripe_client", () => stripeClient(), {
+    source: "stripe",
   });
+  const observedAt = Math.floor(Date.now() / 1000);
+  const subscriptions = await stage(
+    "stripe_subscriptions",
+    () => stripe.subscriptions.list({ customer, status: "all", limit: 100 }),
+    { source: "stripe", operation: "Stripe GET /v1/subscriptions" },
+  );
   const current = subscriptions.data.filter(
     (subscription) =>
       !["canceled", "incomplete_expired"].includes(subscription.status),
@@ -37,16 +43,20 @@ export async function reconcileBillingAccount(
   )
     throw new AppError("Billing account does not match this workspace.", 409);
   const item = subscription.items.data[0];
-  const plan = Object.entries(billingPlans()).find(
-    ([, value]) => value.price && value.price === item?.price.id,
-  )?.[0];
+  const plan = await stage(
+    "stripe_plan_mapping",
+    () =>
+      Object.entries(billingPlans()).find(
+        ([, value]) => value.price && value.price === item?.price.id,
+      )?.[0],
+  );
   if (subscription.items.data.length !== 1 || !plan)
     throw new AppError(
       "The purchased plan is not configured on this deployment.",
       503,
     );
   const paid = await paidSubscriptionPlan(stripe, subscription);
-  const result = await database.rpc("ai_sync_billing_state", {
+  const parameters = await stage("subscription_periods", () => ({
     p_org: orgId,
     p_customer: customer,
     p_subscription: subscription.id,
@@ -62,12 +72,19 @@ export async function reconcileBillingAccount(
     p_canceled: iso(subscription.canceled_at),
     p_event: `reconcile:${randomUUID()}`,
     p_created: observedAt,
-  });
-  if (result.error)
-    throw new AppError(
-      "Could not synchronize the purchased subscription.",
-      503,
-    );
+  }));
+  await stage(
+    "subscription_sync_database",
+    async () => {
+      const result = await database.rpc("ai_sync_billing_state", parameters);
+      if (result.error)
+        throw billingQueryError(
+          "Could not synchronize the purchased subscription.",
+          result.error,
+        );
+    },
+    { source: "database", operation: "public.ai_sync_billing_state" },
+  );
   return {
     pendingPlan:
       subscription.status === "active" && paid.plan !== plan ? plan : null,
