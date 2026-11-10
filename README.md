@@ -122,3 +122,10 @@ Move the remaining simulator records to PostgreSQL, add durable Inngest jobs, im
 ## Composio
 
 The official `@composio/core` SDK is installed. See [Composio setup](docs/COMPOSIO.md) to configure the API key and verify connectivity with `npm run composio:check`.
+
+## Search and public marketing pages
+
+The owner-confirmed canonical origin is `https://www.auvantra.com`. Run
+`npm run seo:validate` and `npm run test:seo` before deploying SEO changes.
+See [the SEO release guide](docs/seo.md) for domain verification, sitemap submission,
+Google Search Console indexing, and the optional public contact address setting.

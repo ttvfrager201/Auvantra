@@ -1,3 +1,5 @@
+import { privateMetadata } from "@/lib/seo";
+export const metadata = privateMetadata;
 import "./dashboard.css";
 import "./chat.css";
 import "./ai-usage.css";

@@ -83,6 +83,8 @@
     "test:billing:enforcement": "tsx --test scripts/test-billing-enforcement.ts",
     "test:billing:plans": "tsx --test scripts/test-billing-paid-plan.ts",
     "test:billing:postgres": "tsx scripts/test-billing-postgres.ts",
-    "stripe:configure:test": "node --env-file-if-exists=.env.local --import tsx scripts/configure-stripe-test.ts"
+    "stripe:configure:test": "node --env-file-if-exists=.env.local --import tsx scripts/configure-stripe-test.ts",
+    "seo:validate": "node --env-file-if-exists=.env.local --import tsx scripts/validate-seo.ts",
+    "test:seo": "tsx --test scripts/test-seo.test.ts"
   }
 }

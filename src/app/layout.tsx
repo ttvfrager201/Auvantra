@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
+import { siteUrl } from "@/lib/seo";
 import "./globals.css";
 import "./premium.css";
 import "./workspace-design.css";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 export const metadata: Metadata = {
-  title: "Auvantra · Your workforce, in sync",
+  title: {
+    default: "Auvuntra | Your workforce, in sync",
+    template: "%s | Auvuntra",
+  },
+  ...(siteUrl ? { metadataBase: new URL(siteUrl) } : {}),
   manifest: "/site.webmanifest",
   icons: {
     icon: [

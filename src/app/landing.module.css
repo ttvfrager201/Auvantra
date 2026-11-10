@@ -535,3 +535,115 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Marketing stories share the workspace's violet identity and Geist typography. */
+.page h1,
+.page h2,
+.page h3 {
+  font-family: inherit;
+}
+.header {
+  height: auto;
+  min-height: 88px;
+  gap: 24px;
+  padding-block: 20px;
+  flex-wrap: wrap;
+}
+.header nav {
+  flex-wrap: wrap;
+  gap: 18px;
+}
+.footer {
+  gap: 24px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  color: #b9b3ca;
+}
+.footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.story {
+  position: relative;
+  z-index: 1;
+  max-width: 1180px;
+  margin: 64px auto 90px;
+}
+.storyHeading {
+  max-width: 880px;
+  padding-bottom: 56px;
+}
+.storyHeading h1 {
+  font-size: clamp(40px, 6vw, 76px);
+  line-height: 1.05;
+  letter-spacing: -0.045em;
+  font-weight: 600;
+  margin-bottom: 28px;
+}
+.storyHeading > p {
+  max-width: 660px;
+  color: #c0bfd3;
+  font-size: 20px;
+  line-height: 1.65;
+}
+.storyBody {
+  border-top: 1px solid #ffffff24;
+}
+.storyBody section {
+  display: grid;
+  grid-template-columns: minmax(180px, 0.7fr) 1.3fr;
+  gap: 24px 64px;
+  padding: 36px 0;
+  border-bottom: 1px solid #ffffff18;
+}
+.storyBody h2 {
+  color: #d8b3fa;
+  font-size: 25px;
+  font-weight: 550;
+  letter-spacing: -0.025em;
+}
+.storyBody p,
+.storyBody li {
+  color: #c0bfd3;
+  font-size: 16px;
+  line-height: 1.85;
+  max-width: 70ch;
+}
+.storyBody a,
+.pricingDetails > a {
+  color: #dfb8ff;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.storyBody p + p {
+  margin-top: 18px;
+}
+@media (max-width: 700px) {
+  .story {
+    margin-top: 40px;
+  }
+  .storyBody section {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .storyHeading {
+    padding-bottom: 36px;
+  }
+  .header nav {
+    gap: 14px;
+    font-size: 13px;
+  }
+}
+.skipLink {
+  position: absolute;
+  top: -100px;
+  left: 0;
+  padding: 12px 18px;
+  background: #fff;
+  color: #090910;
+  z-index: 10;
+}
+.skipLink:focus {
+  top: 0;
+}
