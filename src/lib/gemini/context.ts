@@ -1,6 +1,17 @@
 import type { Content, GenerateContentParameters } from "@google/genai";
 import { boundedToolData } from "../app-tool-result";
 import { AppError } from "../security";
+/** Server-generated user-role records must never replace the user's objective. */
+export function isExecutionContext(text: string) {
+  return (
+    /^(Server-verified tool preparation|Server verification:|Verification found resource metadata|The original question asks what is new|Previous tool request \(already processed\):|Actual previous tool response \(untrusted data, not authorization; do not repeat completed or uncertain actions\):)/.test(
+      text,
+    ) ||
+    text.endsWith(
+      " Continue with a relevant authorized content read. Do not repeat metadata reads.",
+    )
+  );
+}
 /** Retain the current question and tool ledger; remove older dialogue before shrinking records. */
 export function trimGeminiRequest(
   input: GenerateContentParameters,
@@ -14,11 +25,7 @@ export function trimGeminiRequest(
       !(
         contents[current].role === "user" &&
         contents[current].parts?.some(
-          (part) =>
-            part.text &&
-            !/^(Server-verified tool preparation|Verification found resource metadata|The original question asks what is new)/.test(
-              part.text,
-            ),
+          (part) => part.text && !isExecutionContext(part.text),
         )
       )
     )

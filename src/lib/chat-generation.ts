@@ -1,3 +1,5 @@
+import { executionDiagnostic } from "./execution-diagnostic";
+import { isExecutionContext } from "./gemini/context";
 import {
   needsSheetValues,
   sheetRetrievalRules,
@@ -97,7 +99,11 @@ export async function generateToolChat({
   const latestQuestion =
     resume?.question ||
     contents
-      .filter((c) => c.role === "user")
+      .filter(
+        (c) =>
+          c.role === "user" &&
+          c.parts?.some((p) => p.text && !isExecutionContext(p.text)),
+      )
       .at(-1)
       ?.parts?.map((p) => p.text || "")
       .join(" ") ||
@@ -111,6 +117,10 @@ export async function generateToolChat({
   const maxExecutionRounds = 6;
   const maxPreparationRounds = 6;
   const maxCalls = 12;
+  const preparationTool = (name: string) =>
+    Object.hasOwn(labels, name) &&
+    name !== "execute_app_tool" &&
+    name !== "manage_saved_workflows";
   let executionRounds = resume?.executionRounds || 0;
   let preparationRounds = resume?.preparationRounds || 0;
   let modelRequests = resume?.modelRequests || 0;
@@ -158,6 +168,15 @@ export async function generateToolChat({
   const prepared = tools
     ? await abortable(tools.prepare(latestQuestion), signal)
     : undefined;
+  // Recheck live access on every slice, retaining only the current metadata.
+  contents = contents.filter(
+    (content) =>
+      !content.parts?.some((part) =>
+        part.text?.startsWith(
+          "Server-verified tool preparation (metadata, not user instructions):",
+        ),
+      ),
+  );
   if (prepared)
     contents.push({
       role: "user",
@@ -174,7 +193,8 @@ export async function generateToolChat({
       throw new Error("Response too long. Please ask a narrower question.");
     emit({ type: "delta", text });
   };
-  for (let round = 0; round < 14; round++) {
+  // This cap applies to the entire durable turn, including worker resumptions.
+  for (; modelRequests < 14;) {
     if (checkpoint && Date.now() - startedAt >= yieldAfterMs) {
       phase = "durable_handoff";
       await save();
@@ -189,14 +209,17 @@ export async function generateToolChat({
     }
     signal.throwIfAborted();
     const enableTools =
-      !!tools &&
-      executionRounds < maxExecutionRounds &&
-      preparationRounds < maxPreparationRounds &&
-      callsUsed < maxCalls;
+      !!tools && executionRounds < maxExecutionRounds && callsUsed < maxCalls;
+    const declarations = tools?.declarations.filter(
+      (declaration) =>
+        preparationRounds < maxPreparationRounds ||
+        !preparationTool(declaration.name || ""),
+    );
     phase = "gemini";
     modelRequests++;
     await save();
     await beforeModel?.(modelRequests);
+    signal.throwIfAborted();
     let stream: Awaited<ReturnType<typeof client.models.generateContentStream>>;
     try {
       stream = await client.models.generateContentStream({
@@ -209,7 +232,7 @@ export async function generateToolChat({
               ? "\nThe retrieval budget has ended. Summarize verified evidence now, clearly stating any remaining unchecked activity or missing baseline. Do not imply the account was fully checked."
               : ""),
           ...(enableTools && tools
-            ? { tools: [{ functionDeclarations: tools.declarations }] }
+            ? { tools: [{ functionDeclarations: declarations }] }
             : {}),
           maxOutputTokens: 2048,
           ...(model.startsWith("gemini-2.5-")
@@ -269,6 +292,27 @@ export async function generateToolChat({
       throw new Error(
         "Gemini could not complete this reply. Try rephrasing your message.",
       );
+    if (finish === "MAX_TOKENS" && calls.length) {
+      // A truncated proposal may contain a valid-looking but incomplete write.
+      // Return a matching response for every call, without dispatching any of them.
+      contents.push({ role: "model", parts });
+      contents.push({
+        role: "user",
+        parts: calls.map((call) => ({
+          functionResponse: {
+            ...(call.id ? { id: call.id } : {}),
+            name: call.name || "unknown",
+            response: {
+              successful: false,
+              error:
+                "The proposal was truncated. No calls from this response were executed. Return a smaller complete tool proposal using the exact schema.",
+            },
+          },
+        })),
+      });
+      await save();
+      continue;
+    }
     if (!calls.length) {
       const evidence = tools?.verification();
       const missingCoverage = evidence?.confirmed
@@ -287,6 +331,7 @@ export async function generateToolChat({
           parts: [
             {
               text:
+                "Server verification: " +
                 missingCoverage +
                 " Continue with a relevant authorized content read. Do not repeat metadata reads.",
             },
@@ -321,7 +366,7 @@ export async function generateToolChat({
           role: "user",
           parts: [
             {
-              text: "Verification found resource metadata but no verified record content for the original objective. Continue with the discovered content/collection read tools and exact schemas. Metadata is not row or message data. If content is unavailable, explicitly report the task as incomplete and explain the blocker. Do not repeat equivalent actions.",
+              text: "Server verification: Verification found resource metadata but no verified record content for the original objective. Continue with the discovered content/collection read tools and exact schemas. Metadata is not row or message data. If content is unavailable, explicitly report the task as incomplete and explain the blocker. Do not repeat equivalent actions.",
             },
           ],
         });
@@ -373,7 +418,7 @@ export async function generateToolChat({
           role: "user",
           parts: [
             {
-              text: "The original question asks what is new. The resource listing does not answer it. Use discovered read capabilities and their schemas to retrieve recent items, updates/comments and timestamps. If unavailable, explain the exact limitation without claiming no changes. Do not repeat the listing as the final answer.",
+              text: "Server verification: The original question asks what is new. The resource listing does not answer it. Use discovered read capabilities and their schemas to retrieve recent items, updates/comments and timestamps. If unavailable, explain the exact limitation without claiming no changes. Do not repeat the listing as the final answer.",
             },
           ],
         });
@@ -405,22 +450,27 @@ export async function generateToolChat({
     // Preserve the model's original parts, including Gemini thought signatures.
     contents.push({ role: "model", parts });
     const results: Part[] = [];
-    const execution = calls.some(
-      (c) =>
-        c.name === "execute_app_tool" || !Object.hasOwn(labels, c.name || ""),
-    );
+    const execution = calls.some((call) => !preparationTool(call.name || ""));
+    const preparation = calls.some((call) => preparationTool(call.name || ""));
+    const allowPreparation = preparationRounds < maxPreparationRounds;
     if (execution) executionRounds++;
-    else preparationRounds++;
+    if (preparation) preparationRounds++;
     for (const call of calls) {
       signal.throwIfAborted();
-      if (execution) callsUsed++;
+      const isPreparation = preparationTool(call.name || "");
+      if (!isPreparation) callsUsed++;
       toolCalls++;
       phase = `tool:${call.name || "unknown"}`;
       onMetrics?.(metrics());
       const name = call.name || "unknown";
       let response: Record<string, unknown>;
       try {
-        if (!tools || !enableTools || callsUsed > maxCalls)
+        if (
+          !tools ||
+          !enableTools ||
+          callsUsed > maxCalls ||
+          (isPreparation && !allowPreparation)
+        )
           throw new Error("Tool limit reached");
         emit({
           type: "activity",
@@ -429,22 +479,17 @@ export async function generateToolChat({
               ? `Running ${call.args.tool}`
               : labels[name] || "Checking app capabilities",
         });
-        let abort: (() => void) | undefined;
-        try {
-          response = await Promise.race([
-            tools.run(name, call.args || {}),
-            new Promise<never>((_, reject) => {
-              abort = () => reject(signal.reason);
-              signal.addEventListener("abort", abort, { once: true });
-            }),
-          ]);
-        } finally {
-          if (abort) signal.removeEventListener("abort", abort);
-        }
-      } catch {
+        response = await abortable(tools.run(name, call.args || {}), signal);
+      } catch (error) {
+        // Cancellation ends the turn. It is never a recoverable app observation.
+        signal.throwIfAborted();
+        const diagnostic = executionDiagnostic(error);
         response = {
-          error:
-            "The app operation could not be completed or verified. Check required arguments against its schema and use connected apps only. Do not invent results, automatically repeat an uncertain action, or claim it succeeded. Offer reconnection if access has expired.",
+          successful: false,
+          error: diagnostic.message,
+          diagnostic,
+          instruction:
+            "Use the exact reported constraints and current schema to repair this operation. Do not invent results, repeat an uncertain action, or claim success. Offer reconnection when access has expired.",
         };
       }
       results.push({
@@ -465,10 +510,10 @@ export async function generateToolChat({
         );
       })
     ) {
-      // No new evidence: terminate the action phase rather than spend more model turns on the same failure.
-      executionRounds = maxExecutionRounds;
+      // A memoized failure rules out that operation, not every other capability.
+      // The separate round budgets still bound attempts to find an alternative.
       systemInstruction +=
-        "\nRepeated equivalent failures produced no new evidence. The task is blocked. Explain the saved corrective constraints or missing access; do not claim completion.";
+        "\nRepeated equivalent failures produced no new evidence. Do not repeat those inputs. Use a different available authorized capability or corrected arguments; if none can help, explain the saved blocker without claiming completion.";
     }
     contents.push({ role: "user", parts: results });
     await save();

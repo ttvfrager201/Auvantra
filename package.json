@@ -58,7 +58,7 @@
     "build": "next build --webpack",
     "start": "next start --hostname 0.0.0.0",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test scripts/test-billing-diagnostics.test.ts scripts/test-deployment.test.ts scripts/test-billing-paid-plan.ts scripts/test-billing-enforcement.ts scripts/test-usage-visibility.ts scripts/test-read-reuse.ts scripts/test-free-tier-history.test.ts",
+    "test": "tsx --test scripts/test-billing-diagnostics.test.ts scripts/test-deployment.test.ts scripts/test-billing-paid-plan.ts scripts/test-billing-enforcement.ts scripts/test-usage-visibility.ts scripts/test-read-reuse.ts scripts/test-free-tier-history.test.ts scripts/test-ai-reliability.test.ts scripts/test-job-reliability.test.ts scripts/test-structured-generation.test.ts",
     "test:e2e": "tsx scripts/run-e2e.ts",
     "format": "prettier --write src tests *.ts *.json README.md",
     "format:check": "prettier --check src tests *.ts *.json README.md",
@@ -85,6 +85,8 @@
     "test:billing:postgres": "tsx scripts/test-billing-postgres.ts",
     "stripe:configure:test": "node --env-file-if-exists=.env.local --import tsx scripts/configure-stripe-test.ts",
     "seo:validate": "node --env-file-if-exists=.env.local --import tsx scripts/validate-seo.ts",
-    "test:seo": "tsx --test scripts/test-seo.test.ts"
+    "test:seo": "tsx --test scripts/test-seo.test.ts",
+    "test:ai": "tsx --test scripts/test-ai-reliability.test.ts scripts/test-job-reliability.test.ts scripts/test-structured-generation.test.ts",
+    "test:ai:live": "node --conditions=react-server --env-file-if-exists=.env.local --import tsx scripts/test-ai-live-smoke.ts"
   }
 }

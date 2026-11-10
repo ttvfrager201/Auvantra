@@ -212,10 +212,17 @@ export async function tickJob(
               grant?.scope.limits.toolCalls || job.approved_limits!.toolCalls!,
           }
         : undefined;
-    if (
-      job.runtime_ms >= definition.limits.runtimeMs ||
-      job.cursor >= definition.limits.steps
-    )
+    // The step allowance bounds actions, not the final evidence/coverage check.
+    // A job that used its last allowed step must still be able to finish.
+    const requireStepBudget = () => {
+      if (job!.cursor >= definition.limits.steps)
+        throw new WorkflowFault(
+          "Job step budget reached. Saved results are retained; increase the budget to perform more actions.",
+          false,
+          true,
+        );
+    };
+    if (job.runtime_ms >= definition.limits.runtimeMs)
       throw new WorkflowFault(
         "Job budget reached. Review the results and increase the budget before retrying.",
         false,
@@ -331,6 +338,7 @@ export async function tickJob(
         });
         return true;
       }
+      requireStepBudget();
       await mutate("plan", {
         step: {
           name: "Review complete campaign preview",
@@ -407,6 +415,7 @@ export async function tickJob(
         });
         return true;
       }
+      requireStepBudget();
       if (!job.state.pending) {
         scopedAction = { ...next };
         step = {
@@ -694,6 +703,7 @@ export async function tickJob(
         });
         return true;
       }
+      requireStepBudget();
       step = decision.step;
       if (
         step.employeeId !== job.employee_id ||
@@ -713,6 +723,7 @@ export async function tickJob(
             : `The employee is checking ${step.toolkit.replaceAll("_", " ")}.`,
       });
     }
+    requireStepBudget();
     if (step.processing) {
       const processing = {
         ...step.processing,

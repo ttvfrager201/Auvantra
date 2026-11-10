@@ -160,8 +160,28 @@ export function createChatTools(
   const receipts: ChatReceipt[] = [];
   const memo = new Map<string, Record<string, unknown>>();
   const declarations = [...chatToolDeclarations];
-  const apps = () => (catalog ??= services.catalog());
-  const connections = () => (connected ??= services.connected());
+  const apps = () =>
+    (catalog ??= services.catalog().catch((error) => {
+      catalog = undefined;
+      throw error;
+    }));
+  const connections = () =>
+    (connected ??= services.connected().catch((error) => {
+      connected = undefined;
+      throw error;
+    }));
+  const syncDeclarations = () => {
+    declarations.splice(
+      0,
+      declarations.length,
+      ...chatToolDeclarations,
+      ...[...described.values()].map((definition) => ({
+        name: definition.slug,
+        description: definition.description.slice(0, 1000),
+        parametersJsonSchema: definition.inputParameters,
+      })),
+    );
+  };
   const card = (app: IntegrationApp, connected: string[], reason = "") =>
     chatAppsSchema.element.parse({
       slug: app.slug,
@@ -204,15 +224,8 @@ export function createChatTools(
         if (!prepared.connected.includes(definition.toolkit)) continue;
         discovered.set(definition.slug, definition);
         described.set(definition.slug, definition);
-        const declaration = {
-          name: definition.slug,
-          description: definition.description.slice(0, 1000),
-          parametersJsonSchema: definition.inputParameters,
-        };
-        const index = declarations.findIndex((d) => d.name === definition.slug);
-        if (index < 0) declarations.push(declaration);
-        else declarations[index] = declaration;
       }
+      syncDeclarations();
       return {
         connectedApps: prepared.connected,
         readyTools: [...described.keys()],
@@ -241,6 +254,7 @@ export function createChatTools(
       authorizationKey = state.authorizationKey;
       state.discovered.forEach((d) => discovered.set(d.slug, d));
       state.described.forEach((d) => described.set(d.slug, d));
+      syncDeclarations();
       state.memo.forEach(([key, value]) => memo.set(key, value));
       receipts.push(...state.receipts);
       cards = state.cards;
@@ -371,13 +385,21 @@ export function createChatTools(
       } catch (error) {
         result = {
           successful: false,
-          error:
-            error instanceof Error ? error.message : "Tool preparation failed.",
+          error: executionDiagnostic(error).message,
+          diagnostic: executionDiagnostic(error),
         };
-        memo.set(key, result);
+        // Discovery and schema reads are safe to retry after transient failures.
+        // Never remove an execution tombstone: its external outcome may be unknown.
+        if (
+          name === "execute_app_tool" ||
+          !executionDiagnostic(error).retryable
+        )
+          memo.set(key, result);
         throw error;
       }
-      memo.set(key, result);
+      // The adapter proves schemaChanged before dispatch. Allow the same
+      // arguments against a refreshed schema; uncertain actions stay memoized.
+      if (result.schemaChanged !== true) memo.set(key, result);
       return result;
     },
     async runUncached(
@@ -456,6 +478,7 @@ export function createChatTools(
         )
           return { error: "The tool does not belong to a connected app." };
         described.set(tool, definition);
+        syncDeclarations();
         return {
           tool: definition.slug,
           name: definition.name,
@@ -517,6 +540,7 @@ export function createChatTools(
         }
         if (result.schemaChanged === true) {
           described.delete(tool);
+          syncDeclarations();
           for (const key of memo.keys())
             if (
               key.startsWith("get_app_tool_schema:") &&
