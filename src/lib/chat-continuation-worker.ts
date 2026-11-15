@@ -108,6 +108,10 @@ export async function tickChatContinuation(database: SupabaseClient) {
     const { client, model } = await abortable(geminiConfig(), signal);
     let modelReservation: string | undefined;
     const result = await generateToolChat({
+      executionIdentity: {
+        workspaceId: task.viewer.orgId,
+        executionId: task.requestId,
+      },
       client,
       model,
       beforeModel: async (n) => {

@@ -14,7 +14,12 @@ export type CatalogTool = {
  * never as proof that the provider has no other supported operations. */
 export const catalogLimit = 1000;
 export async function authorizedCatalog<T extends CatalogTool>(
-  access: { scope: string; toolkit: string; authConfigIds: string[] },
+  access: {
+    scope: string;
+    toolkit: string;
+    authConfigIds: string[];
+    limit?: number;
+  },
   load: (query: CapabilityQuery) => Promise<T[]>,
   search?: string,
 ): Promise<T[]> {
@@ -25,11 +30,14 @@ export async function authorizedCatalog<T extends CatalogTool>(
   const ids = [...new Set(access.authConfigIds)].sort();
   return chatToolCache.get(
     access.scope,
-    JSON.stringify(["catalog-v2", access.toolkit, ids, search]),
+    JSON.stringify(["catalog-v3", access.toolkit, ids, search, access.limit]),
     async () => {
       const result = await load({
         authConfigIds: ids,
-        limit: catalogLimit,
+        limit: Math.min(
+          access.limit || (search ? 100 : catalogLimit),
+          catalogLimit,
+        ),
         ...(search ? { search } : {}),
       });
       return result.filter((t) => t.toolkit?.slug === access.toolkit);

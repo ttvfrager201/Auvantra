@@ -1,0 +1,49 @@
+PHASE 2 IMPLEMENTATION
+
+Alex now uses a real Mastra Agent.generate reasoning/tool loop when
+MASTRA_AGENT_ENGINE_ENABLED=true. This replaces the earlier optional tool-only
+bridge. The flag remains false by default; no deployment was performed.
+
+The agent can discover and dispatch tools across authorized connected apps.
+It is not restricted to Gmail. Existing employee instructions, authorization,
+schema validation, approvals, billing and external execution receipts remain.
+
+FILES
+src/lib/mastra/alex.ts: actual Mastra Agent, task context, tool execution,
+bounded requests/calls, checkpoint updates and completion checks.
+src/lib/mastra/gemini-model.ts: model protocol adapter using the existing managed
+Gemini client. No alternative inference provider or independent quota manager.
+src/lib/chat-generation.ts: feature-flag dispatch; original loop is rollback path.
+src/lib/app-executions.ts: separate durable read leases and up to three attempts;
+successful reads reused; uncertain writes retain original duplicate protection.
+src/lib/chat-tool-services.ts: cancellation signal passed into read recovery.
+src/lib/chat-tools.ts: pending retryable reads are not permanently memoized.
+package.json/package-lock.json: explicit model protocol type dependency.
+.env.example: flag documentation.
+
+LOCAL VERIFICATION (inline commands; no new test scripts or infrastructure)
+- Simulated Gmail flow used the actual Mastra agent runtime: two model calls,
+  one authorized-dispatcher fixture read, one receipt, final response, no deferral.
+- Read recovery: first simulated read failed with 503, second succeeded, repeated
+  read reused receipt. Total read executions: two.
+- Uncertain write: repeated request executed the callback once only; both results
+  retained unknown-outcome status.
+- Final typechecking and production build passed.
+
+LIMITATIONS
+Live Gmail and other live integrations were not verified, at user direction.
+Simulated model/tool data establish plumbing behavior, not Gemini reasoning quality
+or real Composio connection health. There were no live external writes.
+General tool availability does not mean every business workflow has been verified.
+The model adapter currently supports text and tool content, not uploaded media.
+The existing worker/checkpoint path is retained; real restart behavior under the
+new agent has not been exercised in a deployed environment.
+New read leases use the existing local durable SQLite infrastructure. Successful
+receipt cleanup/retention still needs deployment-specific review.
+Completion checks reject missing body evidence and unconfirmed changes, but cannot
+prove the semantic accuracy of every generated summary or arbitrary business task.
+
+ROLLOUT
+Not ready for broad production rollout. Keep the flag off. The implementation is
+available for controlled development evaluation; live connection/schema/approval
+and deployed worker verification remain necessary before limited user rollout.

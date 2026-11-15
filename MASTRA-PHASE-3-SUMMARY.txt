@@ -1,0 +1,83 @@
+PHASE 3 - IMPLEMENTATION AND VERIFICATION
+
+Scope: shared Alex/employee engine across authorized connected tools, not Gmail
+only. No rollout was enabled. No live external records were changed.
+
+FILES CHANGED
+src/lib/mastra/rollout.ts: fail-closed workspace controls using a deployment-admin
+owned JSON file; no Supabase migration or client-controlled flag.
+src/lib/chat-generation.ts: select Mastra only for the authenticated workspace.
+src/app/api/chat/route.ts and src/lib/chat-continuation-worker.ts: supply workspace
+and execution IDs from authenticated/server-owned identities.
+src/lib/mastra/alex.ts: recheck rollout at model/tool boundaries; preserve existing
+authorization and approvals; general evidence feedback; enforce action budgets;
+bound saved context; metadata-only execution logging; disable framework raw logs.
+src/lib/mastra/telemetry.ts: allowlisted structured logs with hashed workspace and
+execution references, engine version, model/tool, outcome, failure category,
+duration and available read retry count. No prompts, email bodies or tool results.
+src/lib/mastra/gemini-model.ts: sanitized provider error categories and explicit
+empty-response failure. Managed Gemini quotas/fallback remain the only routing.
+src/lib/app-executions.ts: seven-day read-receipt expiry, bounded traffic-driven
+cleanup and backfill; preserve active leases and permanent write tombstones.
+.env.example: workspace configuration instructions.
+
+ACTUAL VERIFICATION
+Final TypeScript check and production build: PASSED.
+Real configured Gemini via existing managed client and actual Mastra Agent:
+- Model: gemini-3.1-flash-lite.
+- Two model requests, one synthetic local read tool call, correct final answer.
+- Reported usage: 298 total tokens. No Composio action or private data used.
+- No alternative model provider configured or invoked in this path.
+
+Inline local checks, without adding test files or infrastructure:
+- Completed tool read, checkpoint handoff, fresh agent resume: one read before
+  resume and one total read after resume; two model requests; final completion.
+- Unlisted workspace disabled; removing workspace immediately disabled selection.
+- Expired read lease recovered; expired read receipt removed by cleanup.
+- Simulated Gemini 429 translated to rate_limit with one failure callback.
+- Existing Phase 2 inline checks established bounded transient-read retry and
+  uncertain-write duplicate suppression. Those write safeguards remain intact.
+
+Real Gmail/Composio verification: NOT PERFORMED. User declined workspace selection
+and requested implementation only. Do not represent local fixtures as live reads.
+Deployed Railway restart/recovery verification: NOT PERFORMED.
+Provider timeout, process-kill recovery and every application's schema/approval
+behavior have not all been exercised. These remain rollout gates.
+
+SINGLE-WORKSPACE CONFIGURATION
+Only trusted deployment administrators with Railway configuration/volume access
+manage the rollout file. Do not expose file writes through a client API.
+1. On the shared persistent backend/worker volume, create an administrator-owned
+   file, for example /data/mastra-workspaces.json, containing exactly:
+   {"workspaces":["REPLACE-WITH-ACTUAL-ORGANIZATION-UUID"]}
+   Use an actual UUID; placeholders and malformed files fail closed. No wildcard.
+2. Configure Railway API AND worker:
+   MASTRA_AGENT_ENGINE_ENABLED=true
+   MASTRA_WORKSPACE_FLAGS_FILE=/data/mastra-workspaces.json
+3. Both processes must read the same file. Restrict write access to deployment
+   administrators. Use an atomic file replacement for changes.
+4. The global variable alone never enables anyone. Workspace membership comes
+   from existing authenticated request/worker records, never client flag data.
+5. Do not set a NEXT_PUBLIC variable. The frontend does not select the engine.
+
+ROLLBACK
+Atomically replace the file contents with {"workspaces":[]} or remove the target
+UUID. This stops further Mastra model/tool dispatch at the next boundary and
+selects the existing engine on subsequent requests/worker slices. An external
+request already sent cannot be recalled. Existing uncertain-write receipts prevent
+blind replay. In-progress users may need to retry after the disabled message.
+For a deployment-wide kill switch, set MASTRA_AGENT_ENGINE_ENABLED=false on API
+and worker; changing deployment environment variables may require restarting them.
+Missing, unreadable or malformed rollout files disable Mastra automatically.
+
+LIMITATIONS / READINESS
+Not production-ready and not yet approved for a real-user rollout. First perform
+authorized live read-only Composio verification and deployed restart/recovery.
+The inspected chat route accepts text, not uploaded media; the Mastra model adapter
+still explicitly rejects unsupported media parts. Media support is not implemented.
+Read receipt cleanup is traffic-driven and bounded to 100 expired rows per call;
+inactive installations need an operational cleanup pass if strict expiry is needed.
+Saved evidence snapshots remain governed by existing conversation/queue retention.
+Completion guards cannot prove every business requirement or summary's semantic
+accuracy. Successful tool receipt means that operation, not arbitrary task coverage.
+No claim of perfection or verified support for every external integration is made.

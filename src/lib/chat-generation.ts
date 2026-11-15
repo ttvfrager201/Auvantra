@@ -1,4 +1,5 @@
 import { executionDiagnostic } from "./execution-diagnostic";
+import { mastraEnabled } from "./mastra/rollout";
 import { isExecutionContext } from "./gemini/context";
 import {
   needsSheetValues,
@@ -17,6 +18,12 @@ import type { createChatTools } from "./chat-tools";
 import type { ChatApp, ChatReceipt } from "./chat-apps";
 
 export type ChatGenerationState = {
+  progress?: {
+    operation: string;
+    status:
+      "running" | "completed" | "blocked" | "awaiting_approval" | "unknown";
+    receiptId?: string;
+  }[];
   contents: Content[];
   systemInstruction: string;
   question: string;
@@ -55,6 +62,7 @@ const labels: Record<string, string> = {
 };
 
 export async function generateToolChat({
+  executionIdentity,
   client,
   model,
   contents,
@@ -70,6 +78,7 @@ export async function generateToolChat({
   onModelFailure,
   onModelUsage,
 }: {
+  executionIdentity?: { workspaceId: string; executionId: string };
   client: GeminiClient;
   model: string;
   contents: Content[];
@@ -89,6 +98,26 @@ export async function generateToolChat({
     actualModel: string,
   ) => Promise<void>;
 }) {
+  if (mastraEnabled(executionIdentity?.workspaceId)) {
+    const { generateAlex } = await import("./mastra/alex");
+    return generateAlex({
+      executionIdentity,
+      client,
+      model,
+      contents,
+      systemInstruction,
+      tools,
+      emit,
+      signal,
+      resume,
+      checkpoint,
+      yieldAfterMs,
+      onMetrics,
+      beforeModel,
+      onModelFailure,
+      onModelUsage,
+    });
+  }
   signal.throwIfAborted();
   if (resume) {
     contents = resume.contents;

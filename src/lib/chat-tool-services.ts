@@ -136,44 +136,80 @@ export function chatToolServices(
     const allowed = toolkits.filter((t) => auth.connected.includes(t)).sort();
     if (!allowed.length) return [];
     const definitions: import("./chat-tools").AppToolDefinition[] = [];
+    const failures: unknown[] = [];
     // Cache per toolkit, avoiding a combined provider result cap starving one app's tools.
     for (let offset = 0; offset < allowed.length; offset += 3) {
       const batch = await Promise.allSettled(
         allowed.slice(offset, offset + 3).map((toolkit) =>
-          chatToolCache.get(auth.scope, "toolkit:" + toolkit, async () => {
-            const tools = await measure("metadata_discovery", () =>
-              authorizedCatalog(
-                {
-                  scope: auth.scope,
+          chatToolCache.get(
+            auth.scope,
+            "toolkit:" + toolkit + ":" + query.trim().toLowerCase(),
+            async () => {
+              const tools = await measure("metadata_discovery", () =>
+                authorizedCatalog(
+                  {
+                    scope: auth.scope,
+                    toolkit,
+                    authConfigIds: auth.authConfigs[toolkit] || [],
+                    limit: 100,
+                  },
+                  (query) =>
+                    getComposio().tools.getRawComposioTools(query, undefined, {
+                      signal,
+                    }),
+                  query.trim().slice(0, 200),
+                ),
+              );
+              // Natural-language search can yield no lexical matches. A bounded
+              // catalog fallback keeps unfamiliar/new integrations discoverable.
+              const available = tools.length
+                ? tools
+                : await authorizedCatalog(
+                    {
+                      scope: auth.scope,
+                      toolkit,
+                      authConfigIds: auth.authConfigs[toolkit] || [],
+                      limit: 100,
+                    },
+                    (query) =>
+                      getComposio().tools.getRawComposioTools(
+                        query,
+                        undefined,
+                        { signal },
+                      ),
+                  );
+              return available
+                .filter(
+                  (t) =>
+                    t.toolkit?.slug === toolkit &&
+                    t.inputParameters &&
+                    typeof t.inputParameters === "object",
+                )
+                .map((tool) => ({
+                  slug: tool.slug,
+                  name: tool.name,
+                  description: tool.description || "",
                   toolkit,
-                  authConfigIds: auth.authConfigs[toolkit] || [],
-                },
-                (query) =>
-                  getComposio().tools.getRawComposioTools(query, undefined, {
-                    signal,
-                  }),
-              ),
-            );
-            return tools
-              .filter((t) => t.toolkit?.slug === toolkit)
-              .map((tool) => ({
-                slug: tool.slug,
-                name: tool.name,
-                description: tool.description || "",
-                toolkit,
-                version: tool.version || "",
-                inputParameters: tool.inputParameters || {
-                  type: "object",
-                  properties: {},
-                },
-              }));
-          }),
+                  version: tool.version || "",
+                  inputParameters: tool.inputParameters || {
+                    type: "object",
+                    properties: {},
+                  },
+                }));
+            },
+          ),
         ),
       );
       for (const result of batch)
         if (result.status === "fulfilled") definitions.push(...result.value);
+        else failures.push(result.reason);
       signal.throwIfAborted();
     }
+    if (!definitions.length && failures.length)
+      throw new Error(
+        "Authorized tool discovery failed: " +
+          executionDiagnostic(failures[0]).message,
+      );
     definitions.forEach((d) => metadataDefinitions.set(d.slug, d));
     return rankAppTools(definitions, query)
       .slice(0, 12)
@@ -202,6 +238,10 @@ export function chatToolServices(
             signal,
           }),
         );
+        if (!tool.inputParameters || typeof tool.inputParameters !== "object")
+          throw new Error(
+            "This provider did not supply a usable input schema. No action can be dispatched safely.",
+          );
         return {
           slug: tool.slug,
           name: tool.name,
@@ -242,7 +282,21 @@ export function chatToolServices(
       const candidates = [...metadataDefinitions.values()].filter(
         (t) => selected.includes(t.toolkit) && !needsToolApproval(t.slug),
       );
-      const reads = rankAppTools(candidates, query).slice(0, 4);
+      const ranked = rankAppTools(candidates, query);
+      // Give dependencies in different apps a chance without expanding the prompt.
+      const firstPerApp = [
+        ...new Map(
+          ranked.map((t) => [
+            t.toolkit,
+            ranked.find((r) => r.toolkit === t.toolkit)!,
+          ]),
+        ).values(),
+      ];
+      const reads = [
+        ...new Map(
+          [...firstPerApp, ...ranked].map((t) => [t.slug, t]),
+        ).values(),
+      ].slice(0, 4);
       const prepared = await Promise.allSettled(
         reads.map((t) => describe(t.slug)),
       );
@@ -526,6 +580,7 @@ export function chatToolServices(
           toolVersion: tool.version,
           accountId: active[0].id,
           readOnly: !needsToolApproval(tool.slug),
+          signal,
         },
         tool.slug,
         args,

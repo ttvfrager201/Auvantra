@@ -388,6 +388,10 @@ export async function POST(req: Request) {
         let modelReservation: string | undefined;
         const { answer, usage, apps, receipts, deferred } =
           await generateToolChat({
+            executionIdentity: {
+              workspaceId: user.orgId,
+              executionId: input.requestId,
+            },
             client,
             model,
             beforeModel: async (n) => {

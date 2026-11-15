@@ -80,8 +80,24 @@ export function confirmedToolResult(result: {
   error?: unknown;
   data?: unknown;
 }) {
+  if (!result || typeof result !== "object" || Array.isArray(result))
+    return false;
   if (result.successful !== true || result.error) return false;
   const hasFailure = (value: unknown, depth = 0): boolean => {
+    if (depth > 8) return false;
+    if (
+      typeof value === "string" &&
+      value.length <= 32000 &&
+      /^[\[{]/.test(value.trim())
+    ) {
+      try {
+        return hasFailure(JSON.parse(value), depth + 1);
+      } catch {
+        return true;
+      }
+    }
+    if (Array.isArray(value))
+      return value.some((item) => hasFailure(item, depth + 1));
     if (
       depth > 8 ||
       !value ||
@@ -98,7 +114,7 @@ export function confirmedToolResult(result: {
       (typeof record.statusCode === "number" && record.statusCode >= 400)
     )
       return true;
-    return ["data", "result", "response"].some((key) =>
+    return ["data", "result", "response", "results", "responses"].some((key) =>
       hasFailure(record[key], depth + 1),
     );
   };

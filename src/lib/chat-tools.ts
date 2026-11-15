@@ -399,7 +399,12 @@ export function createChatTools(
       }
       // The adapter proves schemaChanged before dispatch. Allow the same
       // arguments against a refreshed schema; uncertain actions stay memoized.
-      if (result.schemaChanged !== true) memo.set(key, result);
+      const pendingRead =
+        name === "execute_app_tool" &&
+        result.retryable === true &&
+        typeof (args as { tool?: unknown })?.tool === "string" &&
+        !needsToolApproval((args as { tool: string }).tool);
+      if (result.schemaChanged !== true && !pendingRead) memo.set(key, result);
       return result;
     },
     async runUncached(

@@ -1,5 +1,10 @@
 # AI and workflow reliability verification
 
+> Historical coverage record: the test scripts and npm test commands described
+> below were removed at the user's request on 2026-11-15. These commands are no
+> longer available. Current changes use typechecking and production builds only;
+> neither establishes live integration correctness. See `mastra-migration.md`.
+
 The regression suite runs with `npm test` or, independently, `npm run test:ai`.
 It needs no credentials, provider access, signed-in session, or cloud database.
 
