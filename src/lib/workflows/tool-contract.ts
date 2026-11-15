@@ -5,6 +5,26 @@ const options = { strict: false, allErrors: true, validateFormats: true };
 const draft7 = addFormats(new Ajv(options));
 const draft2020 = addFormats(new Ajv2020(options));
 
+/** Output validation does not authorize retrying an external operation. */
+export function validateToolOutput(schema: unknown, data: unknown) {
+  if (!schema || typeof schema !== "object" || !Object.keys(schema).length)
+    return;
+  const engine = String(
+    (schema as { $schema?: string }).$schema || "",
+  ).includes("2020-12")
+    ? draft2020
+    : draft7;
+  try {
+    const validator = engine.compile(schema);
+    if (!validator(data))
+      throw new Error(
+        "Provider response did not match its declared output schema.",
+      );
+  } finally {
+    engine.removeSchema(schema);
+  }
+}
+
 /** Validate without coercing, stripping, or silently adding unreviewed arguments. */
 export function validateToolArguments(
   schema: unknown,

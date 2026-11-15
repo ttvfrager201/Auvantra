@@ -1,0 +1,87 @@
+AUVANTRA UNIVERSAL EXECUTION UPGRADE — 2026-11-15
+
+Implementation results
+The existing Mastra Agent.generate execution path now receives server-derived
+capability metadata. Composio catalog readOnlyHint and mutation hints determine
+READ, WRITE or UNKNOWN. Names and model predictions do not authorize reads.
+Missing or contradictory metadata fails closed. Existing permission and sensitive
+action policies remain authoritative. No integration allowlist was introduced.
+
+Root cause found in code
+The previous effect classifier used tool-name verbs, and discovery discarded
+provider effect tags. An unfamiliar listing name could therefore be treated as
+a write. The exact production invoice tool and receipt were not available here;
+this report does not claim that the production incident was reproduced.
+
+Files changed
+src/lib/tool-capability.ts: typed catalog-derived capability contract, effect
+provenance, schemas, required inputs, pagination/filter hints and retry policy.
+src/lib/chat-tool-services.ts: retain capabilities; classify from fresh catalog
+metadata at dispatch; preserve authorization and approval checks; validate output.
+src/lib/chat-tools.ts: pass capabilities and actual effect into execution evidence,
+completion accounting, cached-read handling and dynamic schema responses.
+src/lib/workflows/services.ts: use catalog capabilities in workflow preparation and
+authorization; UNKNOWN actions require approval, and changed classifications fail
+existing stale-action checks.
+src/lib/app-executions.ts: corrected reads cannot bypass an earlier unfinished or
+unknown write receipt. Existing read leases, bounded retries and reuse remain.
+src/lib/chat-generation.ts: persist short dependency/evidence plans in checkpoints.
+src/lib/mastra/alex.ts: actual Mastra planning and evidence-analysis tools; persisted
+plans and original execution budgets; evidence-based read/write accounting.
+src/lib/evidence-analysis.ts: deterministic record deduplication and decimal totals
+grouped by currency, with conflicting duplicate and partial-data detection.
+src/lib/workflows/tool-contract.ts: reusable provider output schema validation.
+
+Planning, execution and recovery
+Simple tasks can continue directly. Complex tasks can save up to six dependent
+steps with evidence requirements. Planning grants no permissions. Analysis accepts
+stored successful read evidence rather than model-invented records. Existing
+dynamic discovery, scoped schema loading, secure dispatcher, Gemini quota routing,
+durable worker checkpoints and bounded execution are retained.
+Provider acknowledgment alone is insufficient for confirmed write accounting.
+Malformed output on a write leaves an uncertain result rather than safe replay.
+Read reclassification preserves existing uncertain-write tombstones for review.
+
+Local verification (inline only; no test scripts or infrastructure added)
+- Name-only invoice-list classification contrasted with metadata READ classification.
+- Missing tags -> UNKNOWN; mutation hint -> WRITE; contradictory hints -> UNKNOWN.
+- Invalid input fields rejected; nested provider failures rejected.
+- Output schemas accept valid records and reject missing/wrong-type identifiers.
+- USD 0.1 + 0.2 yields exactly 0.300000; EUR stays separate; duplicate rows removed;
+  continuation cursor marks totals partial.
+- In-memory durable receipt simulation: an unknown write followed by a corrected
+  read made zero provider reads and retained the unknown-outcome block.
+- Recoverable read simulation: one 503 followed by success; subsequent call reused
+  the successful result, with two provider attempts total.
+- Actual Mastra Agent.generate with mocked Gemini/provider: plan, one read,
+  deterministic analysis, then final answer; four model calls, one provider read,
+  two persisted plan steps and zero confirmed writes.
+- Existing npm run typecheck and npm run build both passed (exit code 0).
+
+Limitations and deployment readiness
+No live Gemini or Composio verification was performed for this change. No external
+writes, Stripe charges, production restarts or global rollout were performed.
+Local receipt simulations do not establish deployed Railway restart recovery.
+The production unknown-outcome receipt was not inspected or replayed.
+Tools without trustworthy catalog hints remain conservative UNKNOWN; a name that
+sounds read-only does not exempt them from approval or write safeguards.
+Output schema validation is wired into chat dispatch; workflow result validation
+continues to use its existing provider evidence checks.
+Aggregation currently consumes one retained read observation; it does not merge
+every provider's paginated datasets automatically. Provider pagination conventions
+and business-objective completeness still require real integration validation.
+Plans guide reasoning; they do not independently prove objective completion.
+Generic mocked checks do not establish coverage of every Composio integration.
+Not declared production-ready: live read-only and deployed recovery checks remain.
+
+Controlled rollout and rollback
+Default remains off. For a selected backend/worker environment, configure
+MASTRA_AGENT_ENGINE_ENABLED=true and MASTRA_WORKSPACE_FLAGS_FILE to a server-owned
+JSON file containing {"workspaces":["SELECTED-WORKSPACE-UUID"]}.
+Use the same intended configuration on API and worker. Never use a client flag.
+Remove the workspace UUID from that file for immediate boundary-level rollback;
+or set MASTRA_AGENT_ENGINE_ENABLED=false and redeploy/restart the affected services.
+Subsequent requests use the existing engine. In-flight external operations cannot
+be recalled; preserve receipts and reconcile uncertain writes before resuming.
+Rollout rollback selects the old engine; reverting these shared dispatcher changes
+requires a code rollback as well. Do not delete conversations, checkpoints or receipts.

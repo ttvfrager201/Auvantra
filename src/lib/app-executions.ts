@@ -206,6 +206,43 @@ export async function executeOnce(
         .digest("hex")
     : legacyId;
   if (identity.readOnly) {
+    // Reclassification must never bypass an earlier uncertain write claim.
+    const oldWriteId = createHash("sha256")
+      .update(
+        JSON.stringify([
+          identity.organizationId,
+          identity.userId,
+          identity.conversationId,
+          identity.requestId,
+          identity.accountId,
+          tool,
+          null,
+          stable(args),
+        ]),
+      )
+      .digest("hex");
+    const uncertain = database
+      .prepare(
+        "SELECT status,result FROM app_tool_executions WHERE (id=? OR id=?) AND org_id=? AND user_id=?",
+      )
+      .all(oldWriteId, legacyId, identity.organizationId, identity.userId) as {
+      status: string;
+      result?: string;
+    }[];
+    if (
+      uncertain.some(
+        (row) =>
+          row.status !== "finished" ||
+          !row.result ||
+          JSON.parse(row.result).outcomeUnknown === true,
+      )
+    )
+      return {
+        successful: false,
+        outcomeUnknown: true,
+        error:
+          "An earlier operation has an uncertain outcome. Reconcile its receipt before retrying; updated read metadata does not clear the original claim.",
+      };
     const previous = database
       .prepare(
         "SELECT result FROM app_tool_executions WHERE id=? AND org_id=? AND user_id=?",

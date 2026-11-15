@@ -1,3 +1,4 @@
+import { toolCapability } from "./tool-capability";
 import { createInternalEmployees } from "./internal-employees";
 import { employeeRequest } from "./employee-intent";
 import { saveChatSource, assertChatReplySource } from "./chat-source-evidence";
@@ -46,6 +47,7 @@ import type { ChatToolServices } from "./chat-tools";
 import {
   confirmedToolResult,
   validateToolArguments,
+  validateToolOutput,
   toolFailureMessage,
 } from "./workflows/tool-contract";
 
@@ -187,6 +189,7 @@ export function chatToolServices(
                 )
                 .map((tool) => ({
                   slug: tool.slug,
+                  capability: toolCapability(tool),
                   name: tool.name,
                   description: tool.description || "",
                   toolkit,
@@ -244,6 +247,7 @@ export function chatToolServices(
           );
         return {
           slug: tool.slug,
+          capability: toolCapability(tool),
           name: tool.name,
           description: tool.description || "",
           toolkit: tool.toolkit?.slug || "",
@@ -280,7 +284,7 @@ export function chatToolServices(
       const query = question;
       await discover(selected, query);
       const candidates = [...metadataDefinitions.values()].filter(
-        (t) => selected.includes(t.toolkit) && !needsToolApproval(t.slug),
+        (t) => selected.includes(t.toolkit) && t.capability?.effect === "READ",
       );
       const ranked = rankAppTools(candidates, query);
       // Give dependencies in different apps a chance without expanding the prompt.
@@ -358,16 +362,8 @@ export function chatToolServices(
     describe,
     execute: async (tool, args) => {
       await requireSafeIntent(objective, signal);
-      enforcePolicy(
-        actionPolicy(tool.slug, args, needsToolApproval(tool.slug)),
-      );
+
       await execution?.authorize?.();
-      if (execution?.readOnly && needsToolApproval(tool.slug))
-        return {
-          successful: false,
-          error:
-            "Background chat continuation cannot execute changes. Request this action in chat for approval.",
-        };
       if (!turn)
         return {
           successful: false,
@@ -410,6 +406,15 @@ export function chatToolServices(
             "The app's tool schema changed. Retrieve the current schema and prepare a fresh action for review.",
         };
       }
+      const capability = toolCapability(currentTool);
+      const write = capability.effect !== "READ";
+      enforcePolicy(actionPolicy(tool.slug, args, write));
+      if (execution?.readOnly && write)
+        return {
+          successful: false,
+          error:
+            "This operation is not a verified read. Request it in chat for review.",
+        };
       // Resolve credentials afresh, on the server, immediately before every call.
       // Never accept account IDs, user identity, or authentication from Gemini.
       const accounts = await getComposio().connectedAccounts.list(
@@ -470,7 +475,7 @@ export function chatToolServices(
           tool: tool.slug,
           toolkit: tool.toolkit,
           args,
-          write: needsToolApproval(tool.slug),
+          write: write,
         },
         signal,
       );
@@ -507,7 +512,7 @@ export function chatToolServices(
         version: tool.version!,
         accountId: active[0].id,
         args,
-        write: needsToolApproval(tool.slug),
+        write: write,
         approval: true,
       };
       assertChatReplySource(
@@ -529,7 +534,7 @@ export function chatToolServices(
           error:
             "Actions for this account and AI employee are blocked in Integrations.",
         };
-      if (mode === "read" && needsToolApproval(tool.slug))
+      if (mode === "read" && write)
         return {
           successful: false,
           error:
@@ -541,10 +546,11 @@ export function chatToolServices(
           error: "The connected account changed. Request a new approval.",
         };
       if (
-        needsToolApproval(tool.slug) &&
-        (mode !== "allow" ||
-          requiresSensitiveConfirmation(tool.slug) ||
-          !routineAction(tool.slug)) &&
+        (requiresSensitiveConfirmation(tool.slug) ||
+          (write &&
+            (capability.effect === "UNKNOWN" ||
+              mode !== "allow" ||
+              !routineAction(tool.slug)))) &&
         !(
           approvedTool?.slug === tool.slug &&
           JSON.stringify(approvedTool.args) === JSON.stringify(args)
@@ -571,7 +577,7 @@ export function chatToolServices(
         };
       }
       signal.throwIfAborted();
-      return executeOnce(
+      const executed = await executeOnce(
         db(),
         {
           organizationId: viewer.orgId,
@@ -579,7 +585,7 @@ export function chatToolServices(
           ...turn,
           toolVersion: tool.version,
           accountId: active[0].id,
-          readOnly: !needsToolApproval(tool.slug),
+          readOnly: !write,
           signal,
         },
         tool.slug,
@@ -587,13 +593,7 @@ export function chatToolServices(
         async () => {
           signal.throwIfAborted();
           await assertApplicationAccess(workerDatabase(), viewer, tool.toolkit);
-          await reserveMessaging(
-            database,
-            viewer,
-            tool.slug,
-            args,
-            needsToolApproval(tool.slug),
-          );
+          await reserveMessaging(database, viewer, tool.slug, args, write);
           await meterWorkspace(
             workerDatabase(),
             viewer,
@@ -616,11 +616,21 @@ export function chatToolServices(
                 { signal },
               ),
           );
-          if (
-            needsToolApproval(tool.slug) &&
-            confirmedToolResult(result) &&
-            !result.log_id
-          )
+          if (confirmedToolResult(result)) {
+            try {
+              validateToolOutput(capability.outputSchema, result.data);
+            } catch {
+              return {
+                successful: false,
+                outcomeUnknown: write,
+                capability,
+                error:
+                  "The app response could not be verified against its output schema. Inspect the provider receipt before repeating a change.",
+                logId: result.log_id,
+              };
+            }
+          }
+          if (write && confirmedToolResult(result) && !result.log_id)
             return {
               successful: false,
               outcomeUnknown: true,
@@ -649,6 +659,7 @@ export function chatToolServices(
             { successful: confirmedToolResult(result), data: result.data },
           );
           return {
+            capability,
             ...toolResultPayload({
               data: result.data,
               successful: confirmedToolResult(result),
@@ -674,6 +685,7 @@ export function chatToolServices(
           };
         },
       );
+      return { ...executed, capability };
     },
   };
 }

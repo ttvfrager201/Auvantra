@@ -1,3 +1,4 @@
+import { toolCapability } from "../tool-capability";
 import { generateStructured } from "../structured-generation";
 import { setWorkflowResources } from "../workflow-entitlements";
 import {
@@ -708,7 +709,7 @@ export function workflowServices(database: SupabaseClient): WorkflowServices {
       )
         args.include_signature = false;
       const a = await account(user, step.toolkit, signal);
-      const write = needsToolApproval(tool.slug);
+      const write = toolCapability(tool).effect !== "READ";
       const hints = (context as { recovery?: RecoveryHint[] })?.recovery || [];
       const hint: RecoveryHint | undefined = repairedArguments
         ? {
@@ -738,8 +739,9 @@ export function workflowServices(database: SupabaseClient): WorkflowServices {
         args,
         write,
         approval:
+          toolCapability(tool).effect === "UNKNOWN" ||
           step.approval ||
-          mandatoryApproval(tool.slug) ||
+          (write && mandatoryApproval(tool.slug)) ||
           (write &&
             permissionMode(db(), user, a.id, step.employeeId) !== "allow"),
       };
@@ -940,7 +942,7 @@ export function workflowServices(database: SupabaseClient): WorkflowServices {
             true,
           );
       }
-      const write = needsToolApproval(tool.slug);
+      const write = toolCapability(tool).effect !== "READ";
       if (action.write !== write)
         throw new WorkflowFault(
           "The saved action was prepared with an obsolete tool safety classification. Prepare a fresh action before execution; nothing was dispatched.",

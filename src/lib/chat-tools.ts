@@ -24,6 +24,7 @@ export type ToolSummary = {
   toolkit: string;
 };
 export type AppToolDefinition = ToolSummary & {
+  capability?: import("./tool-capability").ToolCapability;
   version: string;
   inputParameters: Record<string, unknown>;
 };
@@ -203,11 +204,11 @@ export function createChatTools(
         prepared.authorizationKey !== authorizationKey
       ) {
         for (const [key, value] of memo) {
-          const source = value.source as { tool?: string } | undefined;
+          const source = value.source as
+            { tool?: string; effect?: string } | undefined;
           // Prior writes remain tombstones, even after scope changes. Reads must
           // be re-observed under the new account/permission boundary.
-          if (!source?.tool || !needsToolApproval(source.tool))
-            memo.delete(key);
+          if (!source?.tool || source.effect === "READ") memo.delete(key);
         }
         described.clear();
         discovered.clear();
@@ -229,6 +230,13 @@ export function createChatTools(
       return {
         connectedApps: prepared.connected,
         readyTools: [...described.keys()],
+        capabilities: [...described.values()].map((d) => ({
+          tool: d.slug,
+          effect: d.capability?.effect || "UNKNOWN",
+          requiredInputs: d.capability?.requiredInputs,
+          paginationInputs: d.capability?.paginationInputs,
+          approval: d.capability?.approval || "required",
+        })),
         instruction:
           "Connections were checked live. These tools already have verified schemas and may be called directly. Do not rediscover or request their schemas. Use the fewest reads needed to answer the actual question.",
       };
@@ -275,13 +283,14 @@ export function createChatTools(
               app: string;
               tool: string;
               version: string;
+              effect?: string;
             };
             return {
               action: {
                 toolkit: source.app,
                 tool: source.tool,
                 version: source.version,
-                write: needsToolApproval(source.tool),
+                write: source.effect !== "READ",
               },
               output: {
                 successful: r.successful === true,
@@ -307,13 +316,13 @@ export function createChatTools(
       return {
         attempted: observations.length,
         confirmed: successful.length,
-        confirmedWrites: successful.filter((r) =>
-          needsToolApproval((r.source as { tool: string }).tool),
+        confirmedWrites: successful.filter(
+          (r) => (r.source as { effect?: string }).effect === "WRITE",
         ).length,
         unconfirmedWrites: observations.filter(
           (r) =>
             r.successful !== true &&
-            needsToolApproval((r.source as { tool: string }).tool),
+            (r.source as { effect?: string }).effect !== "READ",
         ).length,
         hasContent,
         hasSheetValues: successful.some((r) => {
@@ -403,7 +412,8 @@ export function createChatTools(
         name === "execute_app_tool" &&
         result.retryable === true &&
         typeof (args as { tool?: unknown })?.tool === "string" &&
-        !needsToolApproval((args as { tool: string }).tool);
+        described.get((args as { tool: string }).tool)?.capability?.effect ===
+          "READ";
       if (result.schemaChanged !== true && !pendingRead) memo.set(key, result);
       return result;
     },
@@ -489,6 +499,7 @@ export function createChatTools(
           name: definition.name,
           description: definition.description,
           inputParameters: definition.inputParameters,
+          capability: definition.capability,
         };
       }
       if (name === "execute_app_tool") {
@@ -524,6 +535,7 @@ export function createChatTools(
             correctiveConstraints: {
               tool,
               inputParameters: definition.inputParameters,
+              capability: definition.capability,
             },
             instruction:
               "No action was dispatched. Correct the invalid arguments; do not repeat equivalent inputs.",
@@ -598,6 +610,11 @@ export function createChatTools(
             app: definition.toolkit,
             accountId: result.accountId,
             tool,
+            effect:
+              (
+                result.capability as
+                  import("./tool-capability").ToolCapability | undefined
+              )?.effect || "UNKNOWN",
             version: definition.version,
             checkedAt: receipt.at,
             receiptId: result.receiptId,

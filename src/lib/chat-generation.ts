@@ -18,6 +18,7 @@ import type { createChatTools } from "./chat-tools";
 import type { ChatApp, ChatReceipt } from "./chat-apps";
 
 export type ChatGenerationState = {
+  plan?: { goal: string; dependsOn: number[]; evidenceRequired: string }[];
   progress?: {
     operation: string;
     status:
