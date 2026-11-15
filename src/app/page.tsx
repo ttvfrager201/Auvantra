@@ -52,15 +52,16 @@ export default function Home() {
         <section className={styles.hero}>
           <div className={styles.copy}>
             <span className={styles.eyebrow}>
-              <Sparkles size={15} /> YOUR AI TEAM, WORKING WITH YOU
+              A place for the work between the meetings.
             </span>
             <h1>
-              Give good work
-              <br />a little more room.
+              Less chasing.
+              <br />
+              More finishing.
             </h1>
             <p>
-              Auvuntra brings your AI employees, everyday tasks, and human
-              approvals together in one clear workspace.
+              Bring the inbox, the follow-ups, and the next steps to Alex. Give
+              your AI team the brief. Keep the decisions that matter.
             </p>
             <div className={styles.actions}>
               <Link href="/signup" className={styles.primary}>
@@ -84,14 +85,12 @@ export default function Home() {
             aria-label="Auvuntra workspace preview"
           >
             <div className={styles.previewTop}>
-              <div className={styles.alex}>
-                <Sparkles size={27} />
-              </div>
+              <div className={styles.alex}>A</div>
               <div>
                 <strong>Alex</strong>
                 <span>Your supervisor AI</span>
               </div>
-              <i>● Online</i>
+              <i>Example workspace</i>
             </div>
             <div className={styles.team}>
               <span>
@@ -105,7 +104,7 @@ export default function Home() {
               </span>
             </div>
             <div className={styles.taskTitle}>
-              A little work, moving forward
+              Two loose ends. One place to pick them up.
             </div>
             <div className={styles.task}>
               <span className={styles.app}>✉</span>
@@ -121,7 +120,10 @@ export default function Home() {
                 <Clock3 size={14} /> Needs approval
               </span>
             </div>
-            <div className={styles.previewFoot}>People and AI, in sync.</div>
+            <div className={styles.previewFoot}>
+              An illustration of your workspace. Review the details before an
+              action goes ahead.
+            </div>
           </aside>
         </section>
         <section className={styles.benefits}>
@@ -129,7 +131,7 @@ export default function Home() {
             <span>
               <Bot size={19} />
             </span>
-            <h2>A team with clear roles</h2>
+            <h2>Give everyone a brief.</h2>
             <p>
               Give each AI employee a purpose and the right tools for the work.
             </p>
@@ -138,7 +140,7 @@ export default function Home() {
             <span>
               <ShieldCheck size={19} />
             </span>
-            <h2>Human oversight built in</h2>
+            <h2>Keep the final say.</h2>
             <p>
               Review meaningful actions and stay in charge of what happens next.
             </p>
@@ -147,7 +149,7 @@ export default function Home() {
             <span>
               <Sparkles size={19} />
             </span>
-            <h2>Work that keeps moving</h2>
+            <h2>Leave a trail of work.</h2>
             <p>
               Turn repeatable tasks into workflows your team can review and
               improve.

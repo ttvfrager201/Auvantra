@@ -10,6 +10,7 @@ import "@/components/workflows.css";
 import "../workspace-design.css";
 import "./final-dashboard.css";
 import "./workspace-tabs.css";
+import "../studio.css";
 
 export default function DashboardLayout({
   children,

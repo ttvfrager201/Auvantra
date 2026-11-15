@@ -680,3 +680,134 @@
   opacity: 0.6;
   cursor: wait;
 }
+/* Account access follows the studio palette. */
+.page {
+  background: #edf3f5;
+  color: #182d3d;
+}
+.page:before,
+.page:after,
+.preview:before,
+.preview:after {
+  display: none;
+}
+.preview {
+  background: #203e53;
+  border: 0;
+  border-radius: 8px 8px 30px 8px;
+  box-shadow: none;
+}
+.heading p {
+  color: #536b7a;
+}
+.tabs {
+  background: #e0eaf0;
+  border-color: #c4d3dc;
+  border-radius: 6px;
+}
+.tabs a {
+  color: #365468;
+}
+.tabs a[aria-current],
+.tabs .active {
+  background: #203e53;
+  border-color: #203e53;
+  color: #fff;
+  box-shadow: none;
+}
+.inputWrap {
+  background: #fff;
+  border-color: #b8cbd6;
+  border-radius: 6px;
+}
+.inputWrap input {
+  color: #182d3d;
+}
+.inputWrap svg {
+  color: #607a8a;
+}
+.inputWrap input::placeholder {
+  color: #647f8e;
+}
+.form label {
+  color: #365468;
+}
+.submit {
+  background: #203e53;
+  border-color: #203e53;
+  border-radius: 6px;
+  box-shadow: none;
+}
+.submit:hover {
+  background: #31566d;
+}
+.forgot,
+.switch a {
+  color: #285773;
+}
+.google {
+  background: #fff;
+  color: #203e53;
+  border-color: #b8cbd6;
+  border-radius: 6px;
+}
+.divider {
+  color: #536b7a;
+}
+.divider:before,
+.divider:after {
+  background: #c4d3dc;
+}
+.switch {
+  color: #536b7a;
+}
+.security {
+  color: #607a8a;
+}
+.alex {
+  background: #d6e6ee;
+  border: 0;
+  color: #203e53;
+  box-shadow: none;
+  border-radius: 50% 50% 50% 8px;
+}
+.activity {
+  background: #29495e;
+  border-color: #ffffff25;
+}
+.team > span {
+  background: #29495e;
+  border-color: #ffffff25;
+}
+.bot {
+  background: #35596d;
+  color: #d6e6ee;
+}
+.previewFooter {
+  color: #bdd2df;
+}
+.notice {
+  background: #e0eaf0;
+  color: #203e53;
+}
+.page :is(a, button, input):focus-visible {
+  outline: 3px solid #bf7247;
+  outline-offset: 3px;
+}
+.preview {
+  color: #edf3f5;
+}
+.previewHeader h2,
+.caption h2,
+.team > span,
+.task {
+  color: #edf3f5;
+}
+.previewHeader p,
+.caption p,
+.exampleLabel {
+  color: #bed2df;
+}
+.inputWrap {
+  border: 1px solid #b8cbd6;
+}

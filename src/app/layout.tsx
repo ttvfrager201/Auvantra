@@ -3,6 +3,7 @@ import { siteUrl } from "@/lib/seo";
 import "./globals.css";
 import "./premium.css";
 import "./workspace-design.css";
+import "./studio.css";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 export const metadata: Metadata = {

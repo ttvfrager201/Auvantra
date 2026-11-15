@@ -1,0 +1,312 @@
+/* Shared studio identity: quiet work surfaces, ink navigation, clear focus. */
+:root {
+  --aos-shell: #152c3c;
+  --aos-canvas: #1c3547;
+  --aos-raised: #254355;
+  --aos-text: #edf3f5;
+  --aos-muted: #b0c3cf;
+  --aos-iris: #a8ccdf;
+  --aos-border: #ffffff20;
+}
+body {
+  font-family: var(--font-geist-sans), sans-serif;
+}
+.week-two.final-dashboard {
+  --ink: #edf3f5;
+  --muted: #b0c3cf;
+  --green: #a8ccdf;
+  --line: #ffffff20;
+  background: #152c3c;
+}
+.final-dashboard.week-two .sidebar {
+  background: #152c3c;
+  border-right: 1px solid #ffffff20;
+}
+.final-dashboard.week-two .main-shell {
+  background: #1c3547;
+}
+.final-dashboard.week-two .workspace-switch {
+  background: #203d50;
+  border-radius: 5px;
+}
+.final-dashboard.week-two .nav-link {
+  border-radius: 5px;
+}
+.final-dashboard.week-two .nav-link.selected {
+  background: #305569;
+  color: #fff;
+  box-shadow: inset 3px 0 #dc9b75;
+}
+.final-dashboard.week-two .topbar {
+  background: #1c3547;
+  border-color: #ffffff20;
+}
+.final-dashboard.week-two .brand-mark {
+  color: #a8ccdf;
+}
+.week-two .button.primary,
+.final-dashboard .button.primary {
+  background: #d6e6ee;
+  color: #183347;
+  border-color: #d6e6ee;
+  box-shadow: none;
+  border-radius: 5px;
+}
+.week-two :is(h1, h2, h3) {
+  font-family: var(--font-geist-sans), sans-serif;
+}
+.week-two :is(.panel, .card, .w-card) {
+  box-shadow: none;
+  border-color: #ffffff20;
+  border-radius: 8px;
+  background: #203b4d;
+}
+.os-root,
+.os-dialog,
+.os-menu,
+.os-toast {
+  --os-accent: #285773;
+  --os-border: #d1dfe6;
+  --os-muted: #536d7c;
+}
+.os-root {
+  background: #edf3f5;
+  color: #182d3d;
+}
+.os-sidebar {
+  background: #e1ebf0;
+}
+.os-nav-item.is-active {
+  background: #cbdde7;
+  color: #173f59;
+  box-shadow: inset 3px 0 #a94e2a;
+}
+.os-nav-label,
+.os-small-label {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
+}
+.os-topbar {
+  background: #edf3f5;
+}
+.os-panel,
+.os-metric,
+.os-agent-card,
+.os-workflow-card,
+.os-integration-card,
+.os-pricing-card {
+  border-radius: 7px;
+  box-shadow: none;
+}
+.os-root h1 {
+  font-weight: 550;
+  font-size: 32px;
+  letter-spacing: -1.2px;
+}
+.os-root h2 {
+  font-weight: 600;
+}
+.auth-page {
+  background: #edf3f5;
+}
+.auth-story {
+  background: #203e53;
+  color: #fff;
+}
+.auth-story:before,
+.auth-story:after {
+  display: none;
+}
+.auth-story h1 {
+  font-weight: 550;
+  letter-spacing: -0.045em;
+}
+.auth-story h1 em {
+  color: inherit;
+  font-style: normal;
+}
+.auth-form-wrap {
+  background: #edf3f5;
+  color: #182d3d;
+}
+.auth-form-wrap .muted {
+  color: #536b7a;
+}
+.auth-form-wrap input {
+  background: #fff;
+  color: #182d3d;
+  border-color: #b8cbd6;
+  border-radius: 5px;
+}
+.auth-form-wrap .button.primary {
+  background: #203e53;
+  color: #fff;
+  border: 1px solid #203e53;
+  box-shadow: none;
+  border-radius: 5px;
+}
+:is(.week-two, .os-root, .auth-page)
+  :is(a, button, input, select, textarea):focus-visible {
+  outline: 3px solid #d88b5b;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .week-two *,
+  .os-root * {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+.final-dashboard .fd-dashboard::before {
+  display: none;
+}
+.final-dashboard
+  :is(.fd-search, .fd-composer, .fd-stat, .fd-panel, .w-sidebar-note) {
+  background: #203b4d;
+  border-color: #ffffff24;
+  box-shadow: none;
+  border-radius: 8px;
+}
+.final-dashboard .fd-actions > a,
+.final-dashboard .fd-actions > button {
+  background: #254355;
+  border-color: #ffffff24;
+  box-shadow: none;
+  border-radius: 7px;
+}
+.final-dashboard .fd-actions svg {
+  color: #b1d1e1;
+}
+.final-dashboard .fd-stat > span {
+  background: #304f62;
+  color: #d4e5ee;
+  border-radius: 6px;
+}
+.final-dashboard .fd-avatar {
+  background: #d7e6ed;
+  color: #203e53;
+}
+.final-dashboard .fd-composer button,
+.final-dashboard .fd-tabs button.selected {
+  background: #d6e6ee;
+  color: #183347;
+  box-shadow: none;
+}
+.final-dashboard .fd-welcome h1 {
+  font-weight: 500;
+  letter-spacing: -1.3px;
+}
+.final-dashboard .fd-welcome h1 span {
+  color: inherit;
+}
+.final-dashboard .fd-panel h2 {
+  font-weight: 550;
+}
+.final-dashboard .fd-table-scroll {
+  border-radius: 0;
+}
+.os-metric-label,
+.os-metric-main,
+.os-metric-change,
+.os-overview-status,
+.os-approval-mini-heading,
+.os-panel-full-button,
+.os-connected-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.os-metric-label,
+.os-metric-main,
+.os-connected-footer {
+  justify-content: space-between;
+}
+.os-metric-main {
+  margin: 20px 0 12px;
+}
+.os-metric-change {
+  font-size: 11px;
+}
+.os-approval-mini {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  padding: 18px 20px;
+  text-align: left;
+}
+.os-approval-mini-heading time {
+  margin-left: auto;
+  color: var(--os-muted);
+  font-size: 11px;
+}
+.os-review-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--os-accent);
+}
+.os-panel-full-button {
+  justify-content: center;
+  width: 100%;
+  padding: 14px;
+}
+.os-agent-status-list > button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 13px 20px;
+  text-align: left;
+}
+.os-agent-status-list > button > span:nth-child(2) {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+}
+.os-agent-status-list small {
+  color: var(--os-muted);
+}
+.os-agent-state {
+  font-size: 11px;
+}
+.os-connected-apps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 20px;
+}
+.os-connected-apps > button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.os-connected-footer {
+  padding: 0 20px 20px;
+}
+.os-activity-item,
+.os-workflow-mini-list > button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 20px;
+}
+.os-activity-item > span,
+.os-workflow-mini-list > button > span:nth-child(2) {
+  display: grid;
+  gap: 5px;
+}
+.os-mission-right .os-panel {
+  overflow: hidden;
+}
+.os-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+.os-mission-grid .os-panel {
+  min-width: 0;
+}
+.os-table-scroll{position:relative}
