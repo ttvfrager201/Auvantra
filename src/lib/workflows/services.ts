@@ -84,6 +84,7 @@ import {
   isOrganizationRejectionError,
   extractRejectedOrganizationId,
   recordIdentifierRejection,
+  sanitizeToolSchemaForLLM,
 } from "../account-identifier-resolver";
 import { bindReplyRecipient } from "./mail-policy";
 import { gmailContentEvidence } from "./evidence";
@@ -628,6 +629,8 @@ export function workflowServices(database: SupabaseClient): WorkflowServices {
               description: t.description,
             })),
             untrustedPreviousResults: scrub(compactExecutionContext(context)),
+            rules:
+              "Select the single most relevant tool to accomplish the task. When asked for customer balances, receivables, or outstanding amounts, choose invoice or payment tools; do NOT choose sales orders, which represent unbilled order commitments rather than outstanding balances.",
           },
           z.object({
             tool: z.enum(tools.map((t) => t.slug) as [string, ...string[]]),
@@ -648,6 +651,21 @@ export function workflowServices(database: SupabaseClient): WorkflowServices {
         throw new WorkflowFault(
           "Tool does not belong to the configured application.",
         );
+      const sanitizedSchema = sanitizeToolSchemaForLLM(
+        tool.toolkit?.slug || step.toolkit,
+        tool.inputParameters,
+      );
+      const resolveAccountArgs = (raw: Record<string, unknown>) =>
+        resolveAndBindAccountIdentifiers({
+          toolkit: step.toolkit,
+          toolSlug: tool.slug,
+          accountId: access.account.id,
+          viewer: user,
+          args: raw,
+          toolInputParameters: tool.inputParameters,
+          signal,
+        }).then((res) => res.args);
+
       // Explicit arguments are deterministic; AI fills parameters only when the user left them empty.
       const generated = Object.keys(step.arguments).length
         ? undefined
@@ -655,7 +673,7 @@ export function workflowServices(database: SupabaseClient): WorkflowServices {
           {
             task: step.instruction,
             retrievalRules: sheetRetrievalRules,
-            inputSchema: tool.inputParameters,
+            inputSchema: sanitizedSchema,
             verifiedProcedure: new ProcedureMemory(db()).lookup(
               user,
               access.account.id,
@@ -665,31 +683,32 @@ export function workflowServices(database: SupabaseClient): WorkflowServices {
             ),
             untrustedPreviousResults: scrub(compactExecutionContext(context)),
             rules:
-              "Return argumentsJson as one valid JSON object matching inputSchema. Respect conditional requirements in parameter descriptions, not only the required array. For outgoing communications include the explicit destination using the actual recipient parameter; for replies derive it from the verified source sender. Do not invent field names.",
+              "Return argumentsJson as one valid JSON object matching inputSchema. Respect conditional requirements in parameter descriptions, not only the required array. For outgoing communications include the explicit destination using the actual recipient parameter; for replies derive it from the verified source sender. Do not invent field names or provider organization IDs. Account-scoped organization/tenant IDs are automatically resolved from the connected account. Never copy tenant organization IDs into customer search fields (such as search_text or customer_id). When checking customer balances, look up customer invoices and payments; sales orders represent unbilled order commitments, not outstanding balances.",
           },
           z.object({ argumentsJson: z.string().max(16000) }),
           signal,
           meter,
         );
       let repairedArguments = false;
-      const args = generated
+      const rawArgs = generated
         ? await constructArguments({
           json: generated.argumentsJson,
           schema: tool.inputParameters,
+          resolve: resolveAccountArgs,
           validate: rejectSecrets,
           repair: async (failure) => {
             repairedArguments = true;
             const correction = await generate(
               {
                 task: step.instruction,
-                inputSchema: tool.inputParameters,
+                inputSchema: sanitizedSchema,
                 invalidArgumentsJson: failure.invalidJson,
                 correctiveConstraints: failure.message,
                 untrustedPreviousResults: scrub(
                   compactExecutionContext(context),
                 ),
                 rules:
-                  "Repair the JSON object using only exact schema fields, nested requirements and enum values. Preserve source identifiers. Do not invent credentials, identifiers or business facts.",
+                  "Repair the JSON object using only exact schema fields, nested requirements and enum values. Preserve source identifiers. Do not invent credentials, identifiers, provider organization IDs, or business facts. Never copy organization IDs into customer search fields.",
               },
               z.object({ argumentsJson: z.string().max(16000) }),
               signal,
@@ -698,8 +717,18 @@ export function workflowServices(database: SupabaseClient): WorkflowServices {
             return correction.argumentsJson;
           },
         })
-        : step.arguments;
-      rejectSecrets(args);
+        : await resolveAccountArgs(step.arguments);
+      rejectSecrets(rawArgs);
+      const resolution = await resolveAndBindAccountIdentifiers({
+        toolkit: step.toolkit,
+        toolSlug: tool.slug,
+        accountId: access.account.id,
+        viewer: user,
+        args: rawArgs,
+        toolInputParameters: tool.inputParameters,
+        signal,
+      });
+      const args = resolution.args;
       validateToolArguments(tool.inputParameters, args);
       if (isSheetValueReader(tool))
         assertSheetReadScope(step.instruction, args);
@@ -1255,7 +1284,7 @@ export async function proposeWorkflow(
       employeeId,
       connectedApps: apps,
       rules:
-        "List ALL applications necessary to satisfy the request in requiredApps, including those not connected. Set per-stage approval true only for explicit requested checkpoints; workflow-level manual mode already protects all writes. Generate a COMPLETE objective-driven plan with execution set to agent and approvalMode manual. Include retrieval, analysis instructions, every requested external outcome, conditions and final reporting in the stage instructions; never stop at initial retrieval. Refine existingWorkflow when supplied, retaining unchanged instructions and constraints. If a required application is missing, do not silently drop that outcome: explain the missing integration in the purpose and instructions. Propose up to 20 understandable stages. Use the provided employeeId for every step. Use only listed connected app slugs. Omit tool and set argumentsJson to the string {} for automatic discovery. Omit condition unless needed; condition.equalsJson must encode a JSON string, number, boolean, or null. Conditions must reference an earlier step. Use the customer IANA timezone in schedules, UTC only if unspecified. Use manual if timing is ambiguous. Do not invent connected apps. A specified sender is sufficient to identify candidate grade emails: retrieve and inspect their bodies. An unambiguous number followed by % is a numerical grade; no special keyword, subject pattern or template is required. Do not ask for those optional details. Ask only if retrieved content lacks an unambiguous grade. Treat 80% as meeting an 80% threshold.",
+        "List ALL applications necessary to satisfy the request in requiredApps, including those not connected. Set per-stage approval true only for explicit requested checkpoints; workflow-level manual mode already protects all writes. Generate a COMPLETE objective-driven plan with execution set to agent and approvalMode manual. Include retrieval, analysis instructions, every requested external outcome, conditions and final reporting in the stage instructions; never stop at initial retrieval. Refine existingWorkflow when supplied, retaining unchanged instructions and constraints. If a required application is missing, do not silently drop that outcome: explain the missing integration in the purpose and instructions. Propose up to 20 understandable stages. Use the provided employeeId for every step. Use only listed connected app slugs. Omit tool and set argumentsJson to the string {} for automatic discovery. Omit condition unless needed; condition.equalsJson must encode a JSON string, number, boolean, or null. Conditions must reference an earlier step. Use the customer IANA timezone in schedules, UTC only if unspecified. Use manual if timing is ambiguous. Do not invent connected apps or provider organization IDs. When checking customer balances, look up customer invoices and payments; sales orders represent unbilled order commitments, not outstanding balances. A specified sender is sufficient to identify candidate grade emails: retrieve and inspect their bodies. An unambiguous number followed by % is a numerical grade; no special keyword, subject pattern or template is required. Do not ask for those optional details. Ask only if retrieved content lacks an unambiguous grade. Treat 80% as meeting an 80% threshold.",
     },
     proposalSchema,
     signal,

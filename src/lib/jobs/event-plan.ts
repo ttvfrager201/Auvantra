@@ -5,6 +5,7 @@ import { AppError } from "../security";
 import { rankAppTools } from "../app-tool-result";
 import { generate, rejectSecrets } from "../workflows/services";
 import { validateToolArguments } from "../workflows/tool-contract";
+import { sanitizeToolSchemaForLLM } from "../account-identifier-resolver";
 import type { JobInput } from "./schema";
 export type EventAccount = { accountId: string; toolkit: string; name: string };
 /** The customer describes when work should happen; the employee selects actual supported capabilities. */
@@ -123,7 +124,10 @@ export async function planJobEvent(
     {
       objective: input.objective,
       event: { name: type.name, description: type.description },
-      configurationSchema: type.config,
+      configurationSchema: sanitizeToolSchemaForLLM(
+        type.toolkit?.slug || selected.account.toolkit,
+        type.config,
+      ),
       instructions: type.instructions,
       rules:
         "Return a valid trigger configuration using documented defaults and constraints explicitly present in the objective. Do not invent resource IDs. If a required business detail is missing, put a concise question in missing, such as which channel or project to watch. Never ask the user for JSON, API parameters, or event slugs. This step configures only what event starts the job. Do not ask how to extract grades, which grade keywords to use, how to parse email bodies, or how to perform downstream work. An unambiguous percentage such as 95% already defines a numerical grade and needs no special keyword or template.",

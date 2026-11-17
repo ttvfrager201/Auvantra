@@ -4,6 +4,7 @@ import { validateToolArguments } from "./workflows/tool-contract";
 export async function constructArguments(input: {
   json: string;
   schema: unknown;
+  resolve?: (args: Record<string, unknown>) => Promise<Record<string, unknown>> | Record<string, unknown>;
   validate: (args: Record<string, unknown>) => void;
   repair: (failure: {
     message: string;
@@ -13,8 +14,11 @@ export async function constructArguments(input: {
   let json = input.json;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const args = z.record(z.string(), z.unknown()).parse(JSON.parse(json));
+      let args = z.record(z.string(), z.unknown()).parse(JSON.parse(json));
       input.validate(args);
+      if (input.resolve) {
+        args = await input.resolve(args);
+      }
       validateToolArguments(input.schema, args);
       return args;
     } catch (error) {
