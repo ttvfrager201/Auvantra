@@ -166,10 +166,8 @@ export function toolFailureMessage(
     return `The connected ${app} account could not be accessed. Reconnect it and retry.`;
   if (/insufficient.*scope|missing.*scope/i.test(detail))
     return `${app} denied this action due to missing OAuth scopes. Reconnect ${app} with the required scopes.`;
-  if (
-    / insufficient.* permission | permission.denied |\b403\b / i.test(detail)
-  )
-  return `${app} denied permission for this action. Review the connected account permissions.`;
+  if (/insufficient.*permission|permission\.denied|\b403\b/i.test(detail))
+    return `${app} denied permission for this action. Review the connected account permissions.`;
   if (/rate.limit|too.many.requests|\b429\b/i.test(detail))
     return `${app} is temporarily rate-limited. Read actions can retry when capacity is available.`;
   return `${app} did not confirm successful execution. Inspect the provider receipt before retrying.`;
