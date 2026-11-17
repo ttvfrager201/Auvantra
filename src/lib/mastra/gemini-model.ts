@@ -12,6 +12,23 @@ import type {
 import type { GeminiClient } from "../gemini-routing";
 import { executionDiagnostic } from "../execution-diagnostic";
 
+function cleanJsonSchemaForGemini(schema: unknown): Record<string, unknown> {
+  if (!schema || typeof schema !== "object") return { type: "object", properties: {} };
+  const cloned = structuredClone(schema) as Record<string, unknown>;
+  delete cloned.$schema;
+  delete cloned.$defs;
+  delete cloned.definitions;
+  if (cloned.properties && typeof cloned.properties === "object") {
+    const props = cloned.properties as Record<string, unknown>;
+    for (const [key, val] of Object.entries(props)) {
+      if (val && typeof val === "object") {
+        props[key] = cleanJsonSchemaForGemini(val);
+      }
+    }
+  }
+  return cloned;
+}
+
 /** Mastra model protocol backed exclusively by the application's managed Gemini client.
  * No API key, provider registry, or second retry/quota layer is used here. */
 export function managedGeminiModel(options: {
@@ -35,30 +52,64 @@ export function managedGeminiModel(options: {
       }
       const parts: Part[] = message.content.map((part): Part => {
         if (part.type === "text") return { text: part.text };
-        if (part.type === "tool-call")
+        if (part.type === "tool-call") {
+          let args: Record<string, unknown> = {};
+          if (typeof part.input === "string") {
+            try {
+              args = JSON.parse(part.input);
+            } catch {
+              args = {};
+            }
+          } else if (
+            part.input &&
+            typeof part.input === "object" &&
+            !Array.isArray(part.input)
+          ) {
+            args = part.input as Record<string, unknown>;
+          }
           return {
             functionCall: {
-              id: part.toolCallId,
+              ...(part.toolCallId ? { id: part.toolCallId } : {}),
               name: part.toolName,
-              args: part.input as Record<string, unknown>,
+              args,
             },
           };
-        if (part.type === "tool-result")
+        }
+        if (part.type === "tool-result") {
+          const rawOutput =
+            (part.output as { value?: unknown })?.value ?? part.output;
+          let response: Record<string, unknown>;
+          if (
+            typeof rawOutput === "object" &&
+            rawOutput !== null &&
+            !Array.isArray(rawOutput)
+          ) {
+            response = rawOutput as Record<string, unknown>;
+          } else {
+            response = { result: rawOutput };
+          }
           return {
             functionResponse: {
-              id: part.toolCallId,
+              ...(part.toolCallId ? { id: part.toolCallId } : {}),
               name: part.toolName,
-              response: { result: part.output.value },
+              response,
             },
           };
+        }
         throw new Error(
           "This development agent supports text and tool evidence only.",
         );
       });
-      contents.push({
-        role: message.role === "assistant" ? "model" : "user",
-        parts,
-      });
+      const role = message.role === "assistant" ? "model" : "user";
+      const lastContent = contents[contents.length - 1];
+      if (lastContent && lastContent.role === role) {
+        if (!lastContent.parts) {
+          lastContent.parts = [];
+        }
+        lastContent.parts.push(...parts);
+      } else {
+        contents.push({ role, parts });
+      }
     }
     const signal = AbortSignal.any([
       options.signal,
@@ -85,7 +136,9 @@ export function managedGeminiModel(options: {
                       return {
                         name: tool.name,
                         description: tool.description,
-                        parametersJsonSchema: tool.inputSchema,
+                        parametersJsonSchema: cleanJsonSchemaForGemini(
+                          tool.inputSchema,
+                        ),
                       };
                     }),
                   },

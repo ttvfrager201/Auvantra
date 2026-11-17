@@ -16,10 +16,16 @@ export function validateToolOutput(schema: unknown, data: unknown) {
     : draft7;
   try {
     const validator = engine.compile(schema);
-    if (!validator(data))
-      throw new Error(
-        "Provider response did not match its declared output schema.",
-      );
+    if (validator(data)) return;
+    if (data && typeof data === "object") {
+      const rec = data as Record<string, unknown>;
+      if (rec.response_data && validator(rec.response_data)) return;
+      if (rec.data && validator(rec.data)) return;
+      if (validator({ response_data: data })) return;
+    }
+    throw new Error(
+      "Provider response did not match its declared output schema.",
+    );
   } finally {
     engine.removeSchema(schema);
   }

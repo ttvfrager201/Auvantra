@@ -909,13 +909,13 @@ return {
               { signal },
             ),
         );
-        if (confirmedToolResult(result)) {
+        if (write && confirmedToolResult(result)) {
           try {
             validateToolOutput(capability.outputSchema, result.data);
           } catch {
             return {
               successful: false,
-              outcomeUnknown: write,
+              outcomeUnknown: true,
               capability,
               error:
                 "The app response could not be verified against its output schema. Inspect the provider receipt before repeating a change.",
