@@ -30,21 +30,42 @@ export function isSheetValueReader(tool: CapabilityTool) {
   );
 }
 export function capabilityScore(tool: CapabilityTool, objective: string) {
-  if (!needsSheetValues(objective)) return 0;
-  if (isSheetValueReader(tool))
-    return (
-      180 +
-      (/values/i.test(tool.slug) ? 30 : 0) -
-      (/batch/i.test(tool.slug) ? 35 : 0)
-    );
-  const identity = `${tool.slug} ${tool.name || ""}`.replaceAll("_", " ");
-  if (/\b(download|export)\b/i.test(identity)) return -180;
+  let score = 0;
+  if (needsSheetValues(objective)) {
+    if (isSheetValueReader(tool))
+      score +=
+        180 +
+        (/values/i.test(tool.slug) ? 30 : 0) -
+        (/batch/i.test(tool.slug) ? 35 : 0);
+    const identity = `${tool.slug} ${tool.name || ""}`.replaceAll("_", " ");
+    if (/\b(download|export)\b/i.test(identity)) score -= 180;
+    if (
+      /sheet|spreadsheet/i.test(identity) &&
+      /\b(get|read|list|fetch)\b/i.test(identity)
+    )
+      score += 35;
+  }
+  // Balance inquiries: distinguish invoices, payments and sales orders
   if (
-    /sheet|spreadsheet/i.test(identity) &&
-    /\b(get|read|list|fetch)\b/i.test(identity)
-  )
-    return 35;
-  return 0;
+    /\b(?:balances?|outstanding|amount\s+owed|receivables?|unpaid)\b/i.test(
+      objective,
+    )
+  ) {
+    const identity = `${tool.slug} ${tool.name || ""}`.replaceAll("_", " ");
+    if (
+      /\b(?:invoices?|payments?|receivables?|credit.?notes?|bills?)\b/i.test(
+        identity,
+      )
+    ) {
+      score += 60;
+    }
+    if (
+      /\b(?:sales.?orders?|salesorders?|quotes?|estimates?)\b/i.test(identity)
+    ) {
+      score -= 60;
+    }
+  }
+  return score;
 }
 export type ValuePage = {
   range: string;
@@ -121,6 +142,10 @@ export function capabilitySearchText(objective: string) {
     [
       /\b(?:invoices?|bills?|billing|expenses?|payments?|accounting|bookkeeping|receipts?)\b/i,
       "invoices bills expenses list get fetch search details find status",
+    ],
+    [
+      /\b(?:balances?|outstanding|amount\s+owed|receivables?|unpaid)\b/i,
+      "invoices unpaid invoices payments receivables balances list get",
     ],
     [
       /\b(?:check|find|show|list|get|inspect|see|view|display|fetch|status|latest|recent)\b/i,

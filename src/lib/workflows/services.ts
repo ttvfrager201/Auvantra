@@ -79,6 +79,12 @@ import {
   toolFailureMessage,
   validateToolArguments,
 } from "./tool-contract";
+import {
+  resolveAndBindAccountIdentifiers,
+  isOrganizationRejectionError,
+  extractRejectedOrganizationId,
+  recordIdentifierRejection,
+} from "../account-identifier-resolver";
 import { bindReplyRecipient } from "./mail-policy";
 import { gmailContentEvidence } from "./evidence";
 export const workflowStore = () => {
@@ -983,6 +989,15 @@ export function workflowServices(database: SupabaseClient): WorkflowServices {
     },
     async execute(user, action, signal) {
       await assertApplicationAccess(database, user, action.toolkit);
+      const resolution = await resolveAndBindAccountIdentifiers({
+        toolkit: action.toolkit,
+        toolSlug: action.tool,
+        accountId: action.accountId,
+        viewer: user,
+        args: action.args,
+        signal,
+      });
+      action.args = resolution.args;
       await reserveMessaging(
         database,
         user,
@@ -1020,6 +1035,19 @@ export function workflowServices(database: SupabaseClient): WorkflowServices {
           );
         });
       if (!confirmedToolResult(result)) {
+        if (isOrganizationRejectionError(result.error, result.data)) {
+          const rejectedOrgId = extractRejectedOrganizationId(action.args, result.error, result.data);
+          if (rejectedOrgId) {
+            recordIdentifierRejection(
+              action.toolkit,
+              action.accountId,
+              "organization_id",
+              rejectedOrgId,
+              result.error,
+              result.data,
+            );
+          }
+        }
         const diagnostic = executionDiagnostic(result, action);
         throw new WorkflowFault(
           toolFailureMessage(result, action.toolkit || "Composio"),

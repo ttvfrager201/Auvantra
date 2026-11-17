@@ -4,6 +4,12 @@ import { objectiveEvidenceError } from "./objective-evidence";
 import { needsToolApproval } from "./tool-approval";
 import { sheetValuePages, isSheetValueReader } from "./retrieval-capabilities";
 import { validateToolArguments } from "./workflows/tool-contract";
+import {
+  sanitizeToolSchemaForLLM,
+  isOrganizationRejectionError,
+  extractRejectedOrganizationId,
+  type ResolvedIdentifiersResult,
+} from "./account-identifier-resolver";
 import { observeToolResult } from "./tool-observation";
 import { stableToolKey } from "./chat-tool-cache";
 import { compactChatEvidence } from "./chat-tool-context";
@@ -47,6 +53,10 @@ export type ChatToolServices = {
   expired?(): Promise<string[]>;
   discover(toolkits: string[], query: string): Promise<ToolSummary[]>;
   describe?(slug: string): Promise<AppToolDefinition>;
+  resolveIdentifiers?(
+    tool: AppToolDefinition,
+    args: Record<string, unknown>,
+  ): Promise<ResolvedIdentifiersResult>;
   execute?(
     tool: AppToolDefinition,
     args: Record<string, unknown>,
@@ -534,7 +544,10 @@ export function createChatTools(
       tool: definition.slug,
       name: definition.name,
       description: definition.description,
-      inputParameters: definition.inputParameters,
+      inputParameters: sanitizeToolSchemaForLLM(
+        definition.toolkit,
+        definition.inputParameters,
+      ),
       capability: definition.capability,
     };
   }
@@ -568,6 +581,25 @@ export function createChatTools(
       Array.isArray(parameters)
     )
       return { error: "Tool arguments must be a JSON object." };
+
+    let resolvedDiagnostics: import("./account-identifier-resolver").ResolutionDiagnostic | undefined;
+    if (services.resolveIdentifiers) {
+      try {
+        const resolved = await services.resolveIdentifiers(
+          definition,
+          parameters as Record<string, unknown>,
+        );
+        parameters = resolved.args;
+        resolvedDiagnostics = resolved.diagnostic;
+      } catch (error) {
+        return {
+          successful: false,
+          phase: "identifier_resolution",
+          error: (error as Error).message,
+        };
+      }
+    }
+
     try {
       validateToolArguments(
         definition.inputParameters,
@@ -600,6 +632,24 @@ export function createChatTools(
         error:
           "The app did not confirm the outcome. Check its connection and verify the action before retrying.",
       };
+    }
+    if (resolvedDiagnostics) {
+      result.identifierDiagnostics = resolvedDiagnostics;
+    }
+    if (
+      isOrganizationRejectionError(result.error, result.data) ||
+      (result.diagnostic && isOrganizationRejectionError((result.diagnostic as { message?: string }).message))
+    ) {
+      const rejectedOrgId = extractRejectedOrganizationId(
+        parameters as Record<string, unknown>,
+        result.error,
+        result.data,
+      );
+      if (rejectedOrgId) {
+        for (const key of memo.keys()) {
+          if (key.includes(rejectedOrgId)) memo.delete(key);
+        }
+      }
     }
     if (result.schemaChanged === true) {
       described.delete(tool);

@@ -154,6 +154,8 @@ export function toolFailureMessage(
     JSON.stringify({
       error: result.error,
       providerError: data.error,
+      message: data.message,
+      code: data.code,
       status: data.status,
       statusCode: data.statusCode,
     }) || "";
@@ -166,6 +168,12 @@ export function toolFailureMessage(
     return `The connected ${app} account could not be accessed. Reconnect it and retry.`;
   if (/insufficient.*scope|missing.*scope/i.test(detail))
     return `${app} denied this action due to missing OAuth scopes. Reconnect ${app} with the required scopes.`;
+  if (
+    /not associated with.*organization|invalid.*organization|organization.*(?:not found|does not exist)|6041/i.test(
+      detail,
+    )
+  )
+    return `The connected ${app} account is not associated with the requested organization. The organization has been invalidated.`;
   if (/insufficient.*permission|permission\.denied|\b403\b/i.test(detail))
     return `${app} denied permission for this action. Review the connected account permissions.`;
   if (/rate.limit|too.many.requests|\b429\b/i.test(detail))

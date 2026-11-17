@@ -51,6 +51,12 @@ import {
   validateToolOutput,
   toolFailureMessage,
 } from "./workflows/tool-contract";
+import {
+  resolveAndBindAccountIdentifiers,
+  isOrganizationRejectionError,
+  extractRejectedOrganizationId,
+  recordIdentifierRejection,
+} from "./account-identifier-resolver";
 
 export function chatToolServices(
   viewer: Viewer,
@@ -598,6 +604,36 @@ return {
   expired: async () => (await authorization()).expired,
   discover,
   describe,
+  resolveIdentifiers: async (tool, args) => {
+    const accounts = await getComposio().connectedAccounts.list(
+      {
+        userIds: [composioUserId(viewer)],
+        toolkitSlugs: [tool.toolkit],
+        statuses: ["ACTIVE"],
+        accountType: "PRIVATE",
+        limit: 100,
+      },
+      { signal },
+    );
+    const active = accounts.items.filter(
+      (account) =>
+        account.toolkit.slug === tool.toolkit &&
+        account.status === "ACTIVE" &&
+        !account.isDisabled,
+    );
+    if (active.length === 0) {
+      return { args, mutated: false, injected: {}, sanitized: {} };
+    }
+    return resolveAndBindAccountIdentifiers({
+      toolkit: tool.toolkit,
+      toolSlug: tool.slug,
+      accountId: active[0].id,
+      viewer,
+      args,
+      toolInputParameters: tool.inputParameters,
+      signal,
+    });
+  },
   execute: async (tool, args) => {
     await requireSafeIntent(objective, signal);
 
@@ -687,6 +723,16 @@ return {
         error:
           "Multiple accounts are connected for this app. Choose one account in Integrations before executing this action.",
       };
+    const resolution = await resolveAndBindAccountIdentifiers({
+      toolkit: tool.toolkit,
+      toolSlug: tool.slug,
+      accountId: active[0].id,
+      viewer,
+      args,
+      toolInputParameters: tool.inputParameters,
+      signal,
+    });
+    args = resolution.args;
     const database = execution?.database || (await createClient());
     const conversation = await database
       .from("chat_conversations")
@@ -905,8 +951,22 @@ return {
           evidenceAction,
           { successful: confirmedToolResult(result), data: result.data },
         );
+        if (!confirmedToolResult(result) && isOrganizationRejectionError(result.error, result.data)) {
+          const rejectedOrgId = extractRejectedOrganizationId(args, result.error, result.data);
+          if (rejectedOrgId) {
+            recordIdentifierRejection(
+              tool.toolkit,
+              active[0].id,
+              "organization_id",
+              rejectedOrgId,
+              result.error,
+              result.data,
+            );
+          }
+        }
         return {
           capability,
+          ...(resolution.diagnostic ? { identifierDiagnostics: resolution.diagnostic } : {}),
           ...toolResultPayload({
             data: result.data,
             successful: confirmedToolResult(result),
