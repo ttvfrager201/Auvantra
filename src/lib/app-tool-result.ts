@@ -89,10 +89,10 @@ export function toolResultPayload(result: {
     data,
     ...(truncated
       ? {
-          truncated: true,
-          message:
-            "Showing shortened content or fewer records. Request fewer records or narrower fields for complete results.",
-        }
+        truncated: true,
+        message:
+          "Showing shortened content or fewer records. Request fewer records or narrower fields for complete results.",
+      }
       : {}),
     error: result.error ? String(result.error).slice(0, 700) : undefined,
     logId: result.logId,
@@ -100,7 +100,12 @@ export function toolResultPayload(result: {
 }
 
 export function rankAppTools<
-  T extends { slug: string; name: string; description?: string },
+  T extends {
+    slug: string;
+    name: string;
+    description?: string;
+    capability?: { effect?: string };
+  },
 >(tools: T[], query: string): T[] {
   const normalize = (text: string) =>
     text
@@ -121,34 +126,83 @@ export function rankAppTools<
       "get",
       "fetch",
       "search",
+      "read",
+      "view",
+      "find",
+      "show",
+      "check",
       "create",
       "send",
       "update",
       "delete",
     ].includes(word),
   );
-  return tools
-    .map((tool, index) => {
-      const name = normalize(tool.name);
-      const slug = normalize(tool.slug);
-      const description = normalize(tool.description || "");
-      const score =
-        terms.reduce(
-          (score, term) =>
-            score +
-            (name.includes(term)
-              ? 14
-              : slug.includes(term)
-                ? 10
-                : description.includes(term)
-                  ? 1
-                  : 0),
-          0,
-        ) +
-        (verb && name[0] === verb ? 12 : 0) +
-        capabilityScore(tool, query);
-      return { tool, index, score };
-    })
-    .sort((a, b) => b.score - a.score || a.index - b.index)
-    .map(({ tool }) => tool);
+  const readObjective =
+    !/send|reply|create|update|delete|prepare|draft|follow.?up|handle/i.test(
+      query,
+    ) ||
+    /\b(?:list|get|fetch|search|read|view|find|show|check|what|recent|latest|invoices?|status)\b/i.test(
+      query,
+    );
+
+  const scored = tools.map((tool, index) => {
+    const name = normalize(tool.name);
+    const slug = normalize(tool.slug);
+    const description = normalize(tool.description || "");
+    const effect = tool.capability?.effect;
+
+    const termScore = terms.reduce(
+      (score, term) =>
+        score +
+        (name.includes(term)
+          ? 14
+          : slug.includes(term)
+            ? 10
+            : description.includes(term)
+              ? 1
+              : 0),
+      0,
+    );
+
+    const verbScore =
+      verb && (name.includes(verb) || slug.includes(verb)) ? 12 : 0;
+
+    const isReadTool =
+      effect === "READ" ||
+      (!effect &&
+        /\b(?:list|get|fetch|search|read|find|view)\b/i.test(
+          `${tool.slug} ${tool.name}`.replaceAll("_", " "),
+        ));
+
+    const readBoost = readObjective && isReadTool ? 24 : 0;
+    const writePenalty =
+      readObjective && effect === "WRITE" ? -8 : 0;
+
+    const score =
+      termScore +
+      verbScore +
+      readBoost +
+      writePenalty +
+      capabilityScore(tool, query);
+
+    return { tool, index, score, isReadTool };
+  });
+
+  scored.sort((a, b) => b.score - a.score || a.index - b.index);
+
+  if (readObjective) {
+    const reads: typeof scored = [];
+    const others: typeof scored = [];
+    for (const item of scored) {
+      if (item.isReadTool) {
+        reads.push(item);
+      } else {
+        others.push(item);
+      }
+    }
+    const combined = [...reads, ...others];
+    return combined.map(({ tool }) => tool);
+  }
+
+  return scored.map(({ tool }) => tool);
 }

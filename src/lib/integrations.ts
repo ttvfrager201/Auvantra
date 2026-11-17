@@ -63,6 +63,7 @@ export async function connectedIntegrations(
 ) {
   let confirmedSlug: string | null = null;
   const connected = new Set<string>();
+  const expired = new Set<string>();
   const accounts: {
     id: string;
     slug: string;
@@ -75,7 +76,7 @@ export async function connectedIntegrations(
     const page = await getComposio().connectedAccounts.list(
       {
         userIds: [composioUserId(viewer)],
-        statuses: ["ACTIVE"],
+        statuses: ["ACTIVE", "EXPIRED", "INITIATED", "FAILED"],
         accountType: "PRIVATE",
         limit: 100,
         cursor,
@@ -84,21 +85,30 @@ export async function connectedIntegrations(
     );
     for (const account of page.items) {
       if (account.isDisabled) continue;
-      accounts.push({
-        id: account.id,
-        slug: account.toolkit.slug,
-        status: account.status,
-        authConfigId: account.authConfig.id,
-        ...(account.alias?.trim()
-          ? { label: account.alias.trim().slice(0, 200) }
-          : {}),
-      });
-      connected.add(account.toolkit.slug);
-      if (account.id === connectionId) confirmedSlug = account.toolkit.slug;
+      if (account.status === "ACTIVE") {
+        accounts.push({
+          id: account.id,
+          slug: account.toolkit.slug,
+          status: account.status,
+          authConfigId: account.authConfig?.id,
+          ...(account.alias?.trim()
+            ? { label: account.alias.trim().slice(0, 200) }
+            : {}),
+        });
+        connected.add(account.toolkit.slug);
+        if (account.id === connectionId) confirmedSlug = account.toolkit.slug;
+      } else if (account.status === "EXPIRED") {
+        expired.add(account.toolkit.slug);
+      }
     }
     cursor = page.nextCursor || undefined;
   } while (cursor);
-  return { connected: [...connected], accounts, confirmedSlug };
+  return {
+    connected: [...connected],
+    expired: [...expired].filter((s) => !connected.has(s)),
+    accounts,
+    confirmedSlug,
+  };
 }
 
 export function integrationError(error: unknown) {

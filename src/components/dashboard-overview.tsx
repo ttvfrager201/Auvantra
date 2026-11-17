@@ -128,10 +128,17 @@ export function DashboardOverview({
       <div className="fd-columns">
         <div className="fd-primary">
           <div className="fd-welcome">
-            <h1>
-              Good afternoon, {name.split(" ")[0]} <span>👋</span>
-            </h1>
-            <p>Your AI employees are ready to work.</p>
+            <div>
+              <p>{name.split(" ")[0]}’s workspace</p>
+              <h1>Make room for<br />the work that matters.</h1>
+            </div>
+            <Link className="fd-team-link" href="/dashboard/agents">
+              <span className="fd-team-initials" aria-hidden="true">
+                <span>A</span>
+                {agents.slice(0, 2).map((agent) => <span key={agent.id}>{agent.name.slice(0, 1)}</span>)}
+              </span>
+              Meet your team <ArrowRight size={15} />
+            </Link>
           </div>
           {owner && (
             <FirstTaskOnboarding
@@ -150,11 +157,14 @@ export function DashboardOverview({
               if (!usageBlocksTask(usage.data, "chat")) onChat(draft);
             }}
           >
+            <header className="fd-desk-heading">
+              <span className="fd-alex-monogram" aria-hidden="true">a.</span>
+              <div><strong>Leave it with Alex</strong><p>Describe the outcome. Start here.</p></div>
+            </header>
             <div>
-              <Sparkles size={22} />
               <input
                 aria-label="Give Alex a task"
-                placeholder="Give Alex a task or describe a workflow..."
+                placeholder="What would you like to get done?"
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
               />
@@ -171,7 +181,7 @@ export function DashboardOverview({
                 aria-label="Send task to Alex"
                 disabled={usageBlocksTask(usage.data, "chat")}
               >
-                <Send size={23} />
+                <span>Talk to Alex</span><ArrowRight size={18} />
               </button>
             </footer>
           </form>
@@ -179,7 +189,7 @@ export function DashboardOverview({
             <button onClick={() => onChat("")}>
               <Zap />
               <span>
-                <strong>New Job</strong>
+                <strong>New task</strong>
                 <small>Assign a one-time task</small>
               </span>
             </button>
@@ -193,7 +203,7 @@ export function DashboardOverview({
             <Link href="/dashboard/integrations">
               <Plug />
               <span>
-                <strong>Connect App</strong>
+                <strong>Connect an app</strong>
                 <small>Add an integration</small>
               </span>
             </Link>
@@ -201,7 +211,7 @@ export function DashboardOverview({
               <button onClick={onCreate}>
                 <Users />
                 <span>
-                  <strong>Add AI Employee</strong>
+                  <strong>Add a teammate</strong>
                   <small>Create a new role</small>
                 </span>
               </button>
@@ -250,13 +260,14 @@ export function DashboardOverview({
           <section className="fd-panel fd-jobs">
             <header>
               <h2>
-                <LayoutGrid /> Jobs
+                Work queue
               </h2>
               <div className="fd-tabs">
                 {["Active", "Completed", "Failed"].map((t) => (
                   <button
                     key={t}
                     className={tab === t ? "selected" : ""}
+                    aria-pressed={tab === t}
                     onClick={() => setTab(t)}
                   >
                     {t}
@@ -265,7 +276,7 @@ export function DashboardOverview({
                 ))}
               </div>
               <Link href="/dashboard/workflows">
-                View All <ArrowRight size={15} />
+                All jobs <ArrowRight size={15} />
               </Link>
             </header>
             {error && (
@@ -352,16 +363,16 @@ export function DashboardOverview({
             <div>
               <h2>
                 {worker === true
-                  ? "System Online"
+                  ? "Ready for the next task"
                   : worker === false
-                    ? "Worker Offline"
+                    ? "Background work is paused"
                     : "Workspace"}
               </h2>
               <p>
                 {worker === true
-                  ? "Job worker is available"
+                  ? "Background tasks are available"
                   : worker === false
-                    ? "Job worker is unavailable"
+                    ? "Chat is available. Jobs need attention."
                     : "Your AI workspace"}
               </p>
             </div>
@@ -370,7 +381,7 @@ export function DashboardOverview({
           <section className="fd-panel fd-apps">
             <header>
               <h2>
-                Connected Apps <span>({apps.length})</span>
+                Your toolkit <span>({apps.length})</span>
               </h2>
               <Link href="/dashboard/integrations">
                 Manage <ArrowRight size={15} />
@@ -403,7 +414,7 @@ export function DashboardOverview({
           </section>
           <section className="fd-panel fd-activity">
             <header>
-              <h2>Recent Activity</h2>
+              <h2>Latest updates</h2>
               <Link href="/dashboard/workflows">
                 View All <ArrowRight size={15} />
               </Link>

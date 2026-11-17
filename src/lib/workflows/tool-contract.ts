@@ -57,8 +57,8 @@ export function validateToolArguments(
     if (extra.length)
       throw new Error(
         "The proposed action has invalid app inputs (unrecognized): " +
-          extra.join(", ") +
-          ". Use the app's actual parameter names.",
+        extra.join(", ") +
+        ". Use the app's actual parameter names.",
       );
   }
   try {
@@ -70,14 +70,14 @@ export function validateToolArguments(
       if (!validator(args))
         throw new Error(
           "The proposed action has invalid app inputs: " +
-            (validator.errors || [])
-              .slice(0, 12)
-              .map(
-                (issue) =>
-                  `${issue.instancePath || "arguments"} ${issue.message} ${JSON.stringify(issue.params)}`,
-              )
-              .join("; ") +
-            ". Correct these constraints using the selected schema.",
+          (validator.errors || [])
+            .slice(0, 12)
+            .map(
+              (issue) =>
+                `${issue.instancePath || "arguments"} ${issue.message} ${JSON.stringify(issue.params)}`,
+            )
+            .join("; ") +
+          ". Correct these constraints using the selected schema.",
         );
     } finally {
       engine.removeSchema(schema);
@@ -164,10 +164,12 @@ export function toolFailureMessage(
     )
   )
     return `The connected ${app} account could not be accessed. Reconnect it and retry.`;
+  if (/insufficient.*scope|missing.*scope/i.test(detail))
+    return `${app} denied this action due to missing OAuth scopes. Reconnect ${app} with the required scopes.`;
   if (
-    /insufficient.*(permission|scope)|permission.denied|\b403\b/i.test(detail)
+    / insufficient.* permission | permission.denied |\b403\b / i.test(detail)
   )
-    return `${app} denied permission for this action. Review the connected account permissions.`;
+  return `${app} denied permission for this action. Review the connected account permissions.`;
   if (/rate.limit|too.many.requests|\b429\b/i.test(detail))
     return `${app} is temporarily rate-limited. Read actions can retry when capacity is available.`;
   return `${app} did not confirm successful execution. Inspect the provider receipt before retrying.`;

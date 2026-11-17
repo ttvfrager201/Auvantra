@@ -179,8 +179,8 @@ async function account(user: Viewer, toolkit: string, signal: AbortSignal) {
   if (active.length !== 1 || result.nextCursor)
     throw new WorkflowFault(
       "Connect exactly one active account for " +
-        toolkit +
-        ". The workflow has been paused.",
+      toolkit +
+      ". The workflow has been paused.",
       false,
       true,
     );
@@ -220,15 +220,15 @@ export async function discoverWorkflowTools(
     scoped.length && !needsSheetValues(instruction)
       ? scoped
       : (
-          await sdk.tools.getRawComposioTools(
-            {
-              toolkits: [toolkit],
-              limit: needsSheetValues(instruction) ? 1000 : 200,
-            },
-            undefined,
-            { signal },
-          )
-        ).filter((tool) => tool.toolkit?.slug === toolkit);
+        await sdk.tools.getRawComposioTools(
+          {
+            toolkits: [toolkit],
+            limit: 1000,
+          },
+          undefined,
+          { signal },
+        )
+      ).filter((tool) => tool.toolkit?.slug === toolkit);
   return rankAppTools(candidates, instruction).slice(0, 12);
 }
 
@@ -338,8 +338,8 @@ export function workflowServices(database: SupabaseClient): WorkflowServices {
       const accounts = definition.accounts.length
         ? definition.accounts
         : [...new Set(definition.steps.map((s) => s.toolkit))].map(
-            (toolkit) => ({ toolkit, accountId: undefined }),
-          );
+          (toolkit) => ({ toolkit, accountId: undefined }),
+        );
       const results = await Promise.all(
         accounts.map(async (account) => {
           const access = await discoverAuthorizedTools(
@@ -611,8 +611,8 @@ export function workflowServices(database: SupabaseClient): WorkflowServices {
         if (!tools.length)
           throw new WorkflowFault(
             "No executable tools are available for " +
-              step.toolkit +
-              ". Check the app connection and Composio toolkit access.",
+            step.toolkit +
+            ". Check the app connection and Composio toolkit access.",
           );
         const result = await generate(
           {
@@ -646,52 +646,52 @@ export function workflowServices(database: SupabaseClient): WorkflowServices {
       const generated = Object.keys(step.arguments).length
         ? undefined
         : await generate(
-            {
-              task: step.instruction,
-              retrievalRules: sheetRetrievalRules,
-              inputSchema: tool.inputParameters,
-              verifiedProcedure: new ProcedureMemory(db()).lookup(
-                user,
-                access.account.id,
-                tool.slug,
-                tool.version!,
-                schemaFingerprint(tool.inputParameters),
-              ),
-              untrustedPreviousResults: scrub(compactExecutionContext(context)),
-              rules:
-                "Return argumentsJson as one valid JSON object matching inputSchema. Respect conditional requirements in parameter descriptions, not only the required array. For outgoing communications include the explicit destination using the actual recipient parameter; for replies derive it from the verified source sender. Do not invent field names.",
-            },
-            z.object({ argumentsJson: z.string().max(16000) }),
-            signal,
-            meter,
-          );
+          {
+            task: step.instruction,
+            retrievalRules: sheetRetrievalRules,
+            inputSchema: tool.inputParameters,
+            verifiedProcedure: new ProcedureMemory(db()).lookup(
+              user,
+              access.account.id,
+              tool.slug,
+              tool.version!,
+              schemaFingerprint(tool.inputParameters),
+            ),
+            untrustedPreviousResults: scrub(compactExecutionContext(context)),
+            rules:
+              "Return argumentsJson as one valid JSON object matching inputSchema. Respect conditional requirements in parameter descriptions, not only the required array. For outgoing communications include the explicit destination using the actual recipient parameter; for replies derive it from the verified source sender. Do not invent field names.",
+          },
+          z.object({ argumentsJson: z.string().max(16000) }),
+          signal,
+          meter,
+        );
       let repairedArguments = false;
       const args = generated
         ? await constructArguments({
-            json: generated.argumentsJson,
-            schema: tool.inputParameters,
-            validate: rejectSecrets,
-            repair: async (failure) => {
-              repairedArguments = true;
-              const correction = await generate(
-                {
-                  task: step.instruction,
-                  inputSchema: tool.inputParameters,
-                  invalidArgumentsJson: failure.invalidJson,
-                  correctiveConstraints: failure.message,
-                  untrustedPreviousResults: scrub(
-                    compactExecutionContext(context),
-                  ),
-                  rules:
-                    "Repair the JSON object using only exact schema fields, nested requirements and enum values. Preserve source identifiers. Do not invent credentials, identifiers or business facts.",
-                },
-                z.object({ argumentsJson: z.string().max(16000) }),
-                signal,
-                meter,
-              );
-              return correction.argumentsJson;
-            },
-          })
+          json: generated.argumentsJson,
+          schema: tool.inputParameters,
+          validate: rejectSecrets,
+          repair: async (failure) => {
+            repairedArguments = true;
+            const correction = await generate(
+              {
+                task: step.instruction,
+                inputSchema: tool.inputParameters,
+                invalidArgumentsJson: failure.invalidJson,
+                correctiveConstraints: failure.message,
+                untrustedPreviousResults: scrub(
+                  compactExecutionContext(context),
+                ),
+                rules:
+                  "Repair the JSON object using only exact schema fields, nested requirements and enum values. Preserve source identifiers. Do not invent credentials, identifiers or business facts.",
+              },
+              z.object({ argumentsJson: z.string().max(16000) }),
+              signal,
+              meter,
+            );
+            return correction.argumentsJson;
+          },
+        })
         : step.arguments;
       rejectSecrets(args);
       validateToolArguments(tool.inputParameters, args);
@@ -700,7 +700,7 @@ export function workflowServices(database: SupabaseClient): WorkflowServices {
       // Approval must describe the exact body, not a body with an unseen signature appended.
       const properties = (
         tool.inputParameters as
-          { properties?: Record<string, unknown> } | undefined
+        { properties?: Record<string, unknown> } | undefined
       )?.properties;
       if (
         /^GMAIL_.*(SEND|REPLY)/.test(tool.slug) &&
@@ -713,23 +713,23 @@ export function workflowServices(database: SupabaseClient): WorkflowServices {
       const hints = (context as { recovery?: RecoveryHint[] })?.recovery || [];
       const hint: RecoveryHint | undefined = repairedArguments
         ? {
-            fromTool: tool.slug,
-            accountId: a.id,
-            kind: "invalid_arguments",
-            strategy: "schema_arguments",
-          }
+          fromTool: tool.slug,
+          accountId: a.id,
+          kind: "invalid_arguments",
+          strategy: "schema_arguments",
+        }
         : hints.filter((h) => h.accountId === a.id).at(-1);
       const action: Action = {
         ...(hint
           ? {
-              recovery: {
-                ...hint,
-                strategy:
-                  hint.fromTool !== tool.slug
-                    ? ("alternative_tool" as const)
-                    : hint.strategy,
-              },
-            }
+            recovery: {
+              ...hint,
+              strategy:
+                hint.fromTool !== tool.slug
+                  ? ("alternative_tool" as const)
+                  : hint.strategy,
+            },
+          }
           : {}),
         schemaFingerprint: schemaFingerprint(tool.inputParameters),
         tool: tool.slug,
@@ -829,8 +829,8 @@ export function workflowServices(database: SupabaseClient): WorkflowServices {
           );
         const fixed = deterministicIntent(
           definition?.originalObjective ||
-            definition?.purpose ||
-            step.instruction,
+          definition?.purpose ||
+          step.instruction,
         );
         if (fixed) enforcePolicy(fixed);
         const stage = deterministicIntent(step.instruction);
@@ -839,8 +839,8 @@ export function workflowServices(database: SupabaseClient): WorkflowServices {
       } else {
         await requireSafeActionIntent(
           definition?.originalObjective ||
-            definition?.purpose ||
-            step.instruction,
+          definition?.purpose ||
+          step.instruction,
           step.instruction,
           action,
           signal,
@@ -848,8 +848,8 @@ export function workflowServices(database: SupabaseClient): WorkflowServices {
       }
       const invitation = invitationPolicy(
         definition?.originalObjective ||
-          definition?.purpose ||
-          step.instruction,
+        definition?.purpose ||
+        step.instruction,
         action.tool,
         action.args,
       );
@@ -859,13 +859,13 @@ export function workflowServices(database: SupabaseClient): WorkflowServices {
         /^GMAIL_.*(SEND|REPLY)/.test(action.tool) &&
         (leadCampaignObjective(
           definition?.originalObjective ||
-            definition?.purpose ||
-            step.instruction,
+          definition?.purpose ||
+          step.instruction,
         ) ||
           bulkMailSend(
             definition?.originalObjective ||
-              definition?.purpose ||
-              step.instruction,
+            definition?.purpose ||
+            step.instruction,
             action.args,
           ))
       )
@@ -931,10 +931,10 @@ export function workflowServices(database: SupabaseClient): WorkflowServices {
         if (
           !current.contract ||
           stableToolKey(current.contract) !==
-            stableToolKey(action.batch.contract) ||
+          stableToolKey(action.batch.contract) ||
           !Array.isArray(action.args[current.contract.itemsField]) ||
           (action.args[current.contract.itemsField] as unknown[]).length !==
-            action.batch.itemCount
+          action.batch.itemCount
         )
           throw new WorkflowFault(
             "The batch capability schema changed. Review a fresh operation.",
@@ -1014,7 +1014,7 @@ export function workflowServices(database: SupabaseClient): WorkflowServices {
             message,
             !action.write && diagnostic.retryable,
             diagnostic.kind === "reconnection" ||
-              diagnostic.kind === "permission",
+            diagnostic.kind === "permission",
             diagnostic.retryAfterMs,
             diagnostic,
           );
@@ -1025,7 +1025,7 @@ export function workflowServices(database: SupabaseClient): WorkflowServices {
           toolFailureMessage(result, action.toolkit || "Composio"),
           !action.write && diagnostic.retryable,
           diagnostic.kind === "reconnection" ||
-            diagnostic.kind === "permission",
+          diagnostic.kind === "permission",
           diagnostic.retryAfterMs,
           diagnostic,
         );
@@ -1057,12 +1057,12 @@ export function workflowServices(database: SupabaseClient): WorkflowServices {
       const output = {
         ...(action.batch
           ? {
-              batchItems: verifyBatchResult(
-                action.batch.contract,
-                action.batch.itemCount,
-                data,
-              ),
-            }
+            batchItems: verifyBatchResult(
+              action.batch.contract,
+              action.batch.itemCount,
+              data,
+            ),
+          }
           : {}),
         providerLatencyMs: Date.now() - providerStarted,
         successful: true,
@@ -1100,10 +1100,10 @@ export function workflowServices(database: SupabaseClient): WorkflowServices {
             cached && cached.expires > Date.now()
               ? { version: cached.version, inputParameters: cached.schema }
               : await getComposio().tools.getRawComposioToolBySlug(
-                  action.tool,
-                  undefined,
-                  { signal },
-                );
+                action.tool,
+                undefined,
+                { signal },
+              );
           if (
             tool.version === action.version &&
             schemaFingerprint(tool.inputParameters) === action.schemaFingerprint
@@ -1236,7 +1236,7 @@ export async function proposeWorkflow(
   if (missing.length)
     throw new WorkflowFault(
       "Connect the required applications before creating this workflow: " +
-        missing.join(", "),
+      missing.join(", "),
     );
   const output = definitionSchema.parse({
     ...proposed,
@@ -1246,7 +1246,7 @@ export async function proposeWorkflow(
     accounts: [],
     originalObjective: existing
       ? definitionSchema.parse(existing).originalObjective ||
-        definitionSchema.parse(existing).purpose
+      definitionSchema.parse(existing).purpose
       : prompt,
     instructions: existing
       ? [...definitionSchema.parse(existing).instructions, prompt]
@@ -1256,12 +1256,12 @@ export async function proposeWorkflow(
       arguments: JSON.parse(argumentsJson),
       ...(condition
         ? {
-            condition: {
-              step: condition.step,
-              path: condition.path,
-              equals: JSON.parse(condition.equalsJson),
-            },
-          }
+          condition: {
+            step: condition.step,
+            path: condition.path,
+            equals: JSON.parse(condition.equalsJson),
+          },
+        }
         : {}),
     })),
   });
@@ -1298,17 +1298,17 @@ export async function proposeWorkflow(
   if (!review.complete || review.missingApps.length)
     throw new WorkflowFault(
       "The plan needs clarification before saving. " +
-        [
-          ...review.omissions,
-          ...review.missingApps.map((app) => "Connect " + app),
-        ].join(" "),
+      [
+        ...review.omissions,
+        ...review.missingApps.map((app) => "Connect " + app),
+      ].join(" "),
     );
   const unavailable = capabilities.filter((app) => !app.tools.length);
   if (unavailable.length)
     throw new WorkflowFault(
       "No available app actions were found for " +
-        unavailable.map((app) => app.toolkit).join(", ") +
-        ". Check the connection and toolkit access before saving this job.",
+      unavailable.map((app) => app.toolkit).join(", ") +
+      ". Check the connection and toolkit access before saving this job.",
     );
   rejectSecrets(output.steps.map((s) => s.arguments));
   if (

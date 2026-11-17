@@ -11,6 +11,7 @@ import "../workspace-design.css";
 import "./final-dashboard.css";
 import "./workspace-tabs.css";
 import "../studio.css";
+import "./task-desk.css";
 
 export default function DashboardLayout({
   children,

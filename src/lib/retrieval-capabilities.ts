@@ -118,6 +118,18 @@ export function capabilitySearchText(objective: string) {
       /\b(content|read|summari[sz]e)\b/i,
       "read fetch retrieve content text body values",
     ],
+    [
+      /\b(?:invoices?|bills?|billing|expenses?|payments?|accounting|bookkeeping|receipts?)\b/i,
+      "invoices bills expenses list get fetch search details find status",
+    ],
+    [
+      /\b(?:check|find|show|list|get|inspect|see|view|display|fetch|status|latest|recent)\b/i,
+      "list get fetch search retrieve find view read",
+    ],
+    [
+      /\b(?:tasks?|issues?|tickets?|boards?|items?|projects?)\b/i,
+      "list get fetch search items tasks issues boards",
+    ],
   ];
   return [
     objective,

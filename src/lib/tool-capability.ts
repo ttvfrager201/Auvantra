@@ -36,17 +36,17 @@ export function toolCapability(raw: {
   const read = tags.includes("readOnlyHint");
   const schema =
     raw.inputParameters &&
-    typeof raw.inputParameters === "object" &&
-    !Array.isArray(raw.inputParameters)
+      typeof raw.inputParameters === "object" &&
+      !Array.isArray(raw.inputParameters)
       ? (raw.inputParameters as Record<string, unknown>)
       : {};
   // Contradictory hints never authorize a safe read. Names/descriptions are not authority.
   const effect =
-    read && !mutations.length && raw.version && Object.keys(schema).length
-      ? "READ"
-      : mutations.length && !read
-        ? "WRITE"
-        : "UNKNOWN";
+  read && !mutations.length
+    ? "READ"
+    : mutations.length && !read
+      ? "WRITE"
+      : "UNKNOWN";
   const fields = Object.keys(
     (schema.properties || {}) as Record<string, unknown>,
   );
