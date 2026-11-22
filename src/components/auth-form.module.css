@@ -3,11 +3,10 @@
   overflow: hidden;
   position: relative;
   isolation: isolate;
-  background:
-    radial-gradient(ellipse at 86% 18%, #40125e25, transparent 42%), #090910;
-  color: #f5f4fa;
+  background: #f1f6fc;
+  color: #172b45;
   font-family: var(--font-geist-sans, sans-serif);
-  --muted: #bdbcd2;
+  --muted: #586b80;
 }
 .page::before,
 .page::after {
@@ -16,10 +15,10 @@
   z-index: -1;
   width: 650px;
   height: 230px;
-  border-top: 2px solid #b15bff;
+  border-top: 2px solid #dce5ee;
   border-radius: 50%;
   pointer-events: none;
-  box-shadow: 0 -12px 35px -18px #c264ff;
+  box-shadow: none;
   transform: rotate(-17deg);
 }
 .page::before {
@@ -76,8 +75,8 @@
   grid-template-columns: 1fr 1fr;
   margin-bottom: 28px;
   border-radius: 16px;
-  border: 1px solid #ffffff0c;
-  background: #ffffff05;
+  border: 1px solid #dce5ee;
+  background: #edf3f9;
 }
 .tabs a {
   padding: 13px 8px;
@@ -87,11 +86,9 @@
   font-weight: 550;
 }
 .tabs a[aria-current="page"] {
-  background: linear-gradient(110deg, #7334b66b, #8c40ce85);
-  border-color: #a855ef;
-  box-shadow:
-    inset 0 0 15px #b366ff21,
-    0 0 18px #a750ff12;
+  background: #f1f6fc;
+  border-color: #dce5ee;
+  box-shadow: none;
 }
 .form {
   display: grid;
@@ -110,12 +107,12 @@
   padding: 0 16px;
   border: 1px solid #bab2e133;
   border-radius: 13px;
-  background: linear-gradient(110deg, #ffffff05, #ffffff08);
-  color: #f5f4fa;
-  box-shadow: inset 0 1px 1px #ffffff04;
+  background: #f1f6fc;
+  color: #172b45;
+  box-shadow: none;
 }
 .form input::placeholder {
-  color: #aaa9c2;
+  color: #586b80;
   opacity: 1;
   font-weight: 400;
 }
@@ -127,7 +124,7 @@
 .inputWrap > svg {
   position: absolute;
   left: 17px;
-  color: #bdbbd9;
+  color: #172b45;
   pointer-events: none;
 }
 .inputWrap input {
@@ -144,23 +141,21 @@
   background: transparent;
   border: 0;
   border-radius: 7px;
-  color: #bdbbd9;
+  color: #172b45;
 }
 .reveal:hover {
-  color: white;
-  background: #ffffff0b;
+  color: #172b45;
+  background: #edf3f9;
 }
 .submit {
   width: 100%;
   min-height: 56px;
   margin-top: 12px;
-  border: 1px solid #b56dff;
+  border: 1px solid #dce5ee;
   border-radius: 13px;
-  background: linear-gradient(105deg, #a342f4, #9638ed);
-  box-shadow:
-    inset 0 1px 4px #ffffff20,
-    0 0 26px #9e41ee20;
-  color: white;
+  background: #172b45;
+  box-shadow: none;
+  color: #ffffff;
   font-size: 18px;
   font-weight: 600;
   display: flex;
@@ -169,7 +164,7 @@
   gap: 13px;
 }
 .submit:hover {
-  background: #ae50ff;
+  background: #172b45;
 }
 .switch {
   margin: 30px 0 0;
@@ -178,7 +173,7 @@
   line-height: 1.8;
 }
 .switch a {
-  color: #c37cff;
+  color: #2868ad;
   display: inline-flex;
   gap: 8px;
   align-items: center;
@@ -190,7 +185,7 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  color: #8f8ca7;
+  color: #586b80;
   font-size: 12px;
 }
 .notice {
@@ -198,25 +193,25 @@
   display: flex;
   gap: 14px;
   align-items: flex-start;
-  background: #b46aff12;
-  border: 1px solid #b46aff40;
+  background: #e6f0fc;
+  border: 1px solid #dce5ee;
   border-radius: 13px;
 }
 .notice svg {
   flex-shrink: 0;
-  color: #c37cff;
+  color: #2868ad;
 }
 .notice p {
   margin: 0;
   line-height: 1.7;
 }
 .error {
-  color: #ffb1bf;
+  color: #172b45;
   margin: 0;
   line-height: 1.5;
 }
 .page :is(a, button, input):focus-visible {
-  outline: 2px solid #c68cff;
+  outline: 2px solid #dce5ee;
   outline-offset: 4px;
 }
 .preview {
@@ -224,16 +219,10 @@
   isolation: isolate;
   overflow: hidden;
   padding: 43px 26px 30px;
-  border: 1px solid #b568ef90;
+  border: 1px solid #dce5ee;
   border-radius: 18px;
-  background: linear-gradient(
-    145deg,
-    #29144475,
-    #10101b 40%,
-    #10101b 75%,
-    #281a3f80
-  );
-  box-shadow: inset 0 1px 0 #c579ff70;
+  background: #f1f6fc;
+  box-shadow: none;
 }
 .preview::before {
   content: "";
@@ -244,8 +233,8 @@
   width: 510px;
   height: 310px;
   border-radius: 50%;
-  border-bottom: 2px solid #b650ff;
-  box-shadow: 0 12px 32px -13px #b335ff;
+  border-bottom: 2px solid #dce5ee;
+  box-shadow: none;
   transform: rotate(-18deg);
 }
 .previewHeader {
@@ -257,15 +246,13 @@
 .alex {
   width: 84px;
   height: 84px;
-  border: 1px solid #c17dff;
+  border: 1px solid #dce5ee;
   border-radius: 26px;
   display: grid;
   place-items: center;
-  color: white;
-  background: radial-gradient(circle, #a532f266, #2c1048 75%);
-  box-shadow:
-    inset 0 2px 7px #d99aff,
-    0 0 20px #a136f64a;
+  color: #172b45;
+  background: #f1f6fc;
+  box-shadow: none;
 }
 .alex svg {
   filter: drop-shadow(0 0 7px #c167ff);
@@ -287,8 +274,8 @@
   align-items: center;
   gap: 7px;
   padding: 7px 12px 7px 7px;
-  background: #ffffff04;
-  border: 1px solid #ffffff09;
+  background: #edf3f9;
+  border: 1px solid #dce5ee;
   border-radius: 30px;
   font-size: 12px;
   white-space: nowrap;
@@ -296,8 +283,8 @@
 .bot {
   display: grid;
   place-items: center;
-  color: #b8a0ff;
-  background: #a77cf01c;
+  color: #172b45;
+  background: #e6f0fc;
   border-radius: 50%;
   width: 32px;
   height: 32px;
@@ -309,18 +296,18 @@
   border-radius: 50%;
 }
 .team .more {
-  color: #c6bfdd;
+  color: #172b45;
   padding-left: 13px;
 }
 .activity {
   padding: 13px 16px;
   border: 1px solid #b3a2df30;
   border-radius: 14px;
-  background: #ffffff04;
+  background: #edf3f9;
 }
 .exampleLabel {
   font-size: 11px;
-  color: #9892af;
+  color: #586b80;
   margin: 0 0 7px;
 }
 .activityRow {
@@ -332,7 +319,7 @@
   font-size: 11px;
 }
 .activityRow + .activityRow {
-  border-top: 1px solid #ffffff08;
+  border-top: 1px solid #dce5ee;
 }
 .appIcon {
   width: 25px;
@@ -346,11 +333,11 @@
   color: #ed594f;
 }
 .slack {
-  color: #48d5b0;
+  color: #586b80;
   font-size: 30px;
 }
 .calendar {
-  color: #4589f6;
+  color: #586b80;
   font-size: 14px;
   background: white;
   border-radius: 3px;
@@ -365,11 +352,11 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  color: #c9c4db;
+  color: #172b45;
 }
 .owner svg {
   flex-shrink: 0;
-  color: #bca1f6;
+  color: #2868ad;
 }
 .complete,
 .waiting {
@@ -383,11 +370,11 @@
   font-size: 10px;
 }
 .complete {
-  color: #43eb8c;
+  color: #586b80;
   background: #13b5521b;
 }
 .waiting {
-  color: #f4cb45;
+  color: #586b80;
   background: #dfb41b1b;
 }
 .caption {
@@ -414,7 +401,7 @@
   align-items: center;
   gap: 8px;
   font-size: 12px;
-  color: #ac8fce;
+  color: #2868ad;
 }
 @media (min-width: 1500px) {
   .layout {
@@ -534,12 +521,12 @@
   min-height: 52px;
   border: 1px solid #bab2e126;
   border-radius: 13px;
-  background: linear-gradient(110deg, #ffffff05, #ffffff08);
+  background: #f1f6fc;
   font-weight: 550;
 }
 .google:hover {
-  background: #ffffff0d;
-  border-color: #b568ef90;
+  background: #edf3f9;
+  border-color: #dce5ee;
 }
 @media (min-width: 801px) and (max-height: 850px) {
   .layout {
@@ -669,7 +656,7 @@
   padding: 4px 0;
   border: 0;
   background: transparent;
-  color: #c37cff;
+  color: #2868ad;
   font: inherit;
   cursor: pointer;
 }
@@ -681,7 +668,8 @@
   cursor: wait;
 }
 @keyframes floatPreview {
-  0%, 100% {
+  0%,
+  100% {
     transform: translateY(0);
   }
   50% {
@@ -690,7 +678,8 @@
 }
 
 @keyframes pulseArc {
-  0%, 100% {
+  0%,
+  100% {
     opacity: 0.8;
   }
   50% {
@@ -706,11 +695,13 @@
 .preview {
   animation: floatPreview 7s ease-in-out infinite;
   backdrop-filter: blur(16px);
-  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease;
+  transition:
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.3s ease;
 }
 
 .preview:hover {
-  box-shadow: inset 0 1px 0 #c579ff90, 0 20px 50px -10px rgba(168, 85, 247, 0.15);
+  box-shadow: none;
 }
 
 .form input {
@@ -718,9 +709,9 @@
 }
 
 .form input:focus {
-  border-color: #b46aff;
-  box-shadow: 0 0 18px rgba(180, 106, 255, 0.25);
-  background: rgba(255, 255, 255, 0.07);
+  border-color: #dce5ee;
+  box-shadow: none;
+  background: #edf3f9;
 }
 
 .submit {
@@ -730,7 +721,7 @@
 
 .submit:hover:not(:disabled) {
   transform: translateY(-2px);
-  box-shadow: inset 0 1px 4px #ffffff30, 0 0 35px rgba(168, 85, 247, 0.45);
+  box-shadow: none;
 }
 
 .submit:active:not(:disabled) {
@@ -743,8 +734,8 @@
 
 .google:hover {
   transform: translateY(-2px);
-  border-color: rgba(180, 106, 255, 0.5);
-  box-shadow: 0 8px 24px -5px rgba(0, 0, 0, 0.5), 0 0 15px rgba(180, 106, 255, 0.15);
+  border-color: #dce5ee;
+  box-shadow: none;
 }
 
 .tabs a {
@@ -752,13 +743,112 @@
 }
 
 .tabs a:hover:not([aria-current="page"]) {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.05);
+  color: #172b45;
+  background: #edf3f9;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .page::before,
   .preview {
     animation: none !important;
+  }
+}
+
+/* Account pages share the sky-blue visual language of the public site. */
+.page {
+  background: #fff;
+}
+.page::before,
+.page::after,
+.preview::before {
+  display: none;
+}
+.layout {
+  max-width: 1240px;
+  gap: 70px;
+}
+.preview {
+  background: linear-gradient(155deg, #b4d5f8, #e5f1fe);
+  border: 0;
+  border-radius: 28px;
+  padding: 44px 30px;
+}
+.alex {
+  background: #fff;
+  color: #2868ad;
+  border: 0;
+  box-shadow: 0 8px 0 #91bce6;
+}
+.alex svg {
+  filter: none;
+}
+.heading h1 {
+  font-size: clamp(30px, 3vw, 42px);
+  font-weight: 550;
+  letter-spacing: -1.4px;
+}
+.tabs {
+  background: #f1f5f9;
+  border-color: #e1e8ef;
+  border-radius: 30px;
+  padding: 4px;
+}
+.tabs a {
+  border-radius: 24px;
+}
+.tabs a[aria-current="page"] {
+  background: #fff;
+  border-color: #dce5ee;
+  color: #172b45;
+}
+.form input {
+  background: #fff;
+  border-color: #cbd9e8;
+}
+.submit {
+  border-radius: 30px;
+  border-color: #172b45;
+}
+.submit:hover {
+  background: #2e4e73;
+}
+.google {
+  background: #fff;
+  border-color: #cbd9e8;
+  border-radius: 30px;
+}
+.activity {
+  background: #ffffffba;
+  border-color: #fff;
+}
+.team > span {
+  background: #ffffffb0;
+  border-color: transparent;
+}
+.complete {
+  color: #267345;
+  background: #eaf6ee;
+}
+.waiting {
+  color: #866015;
+  background: #fff4dc;
+}
+.error {
+  color: #b42336;
+}
+.reveal:hover {
+  background: #e6f0fc;
+  color: #172b45;
+}
+.page :is(a, button, input):focus-visible {
+  outline: 3px solid #2868ad;
+  outline-offset: 3px;
+}
+@media (max-width: 800px) {
+  .layout {
+    gap: 35px;
+  }
+  .preview {
+    padding: 28px 20px;
   }
 }

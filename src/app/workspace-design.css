@@ -1,12 +1,12 @@
 /* AgentOS visual system. Shared by the live workspace and account setup. */
 :root {
-  --aos-shell: #141419;
-  --aos-canvas: #19191f;
-  --aos-raised: #222229;
-  --aos-text: #eeeef2;
-  --aos-muted: #a5a3b1;
-  --aos-iris: #ad9af3;
-  --aos-border: #ffffff12;
+  --aos-shell: #f6f9fc;
+  --aos-canvas: #f6f9fc;
+  --aos-raised: #f6f9fc;
+  --aos-text: #172b45;
+  --aos-muted: #586b80;
+  --aos-iris: #2868ad;
+  --aos-border: #dce5ee;
 }
 body {
   background: var(--aos-shell);
@@ -43,7 +43,7 @@ body {
   padding: 11px;
 }
 .week-two .workspace-letter {
-  background: #2c2936;
+  background: #f6f9fc;
   border-radius: 6px;
 }
 .week-two .w-nav-caption {
@@ -58,7 +58,7 @@ body {
   font-size: 13px;
   border-radius: 7px;
   gap: 11px;
-  color: #a5a3b1;
+  color: #586b80;
 }
 .week-two .nav-link svg {
   width: 17px;
@@ -67,16 +67,16 @@ body {
 .week-two .nav-link.selected {
   background: #ad9af312;
   border-color: transparent;
-  color: #c9baf9;
+  color: #172b45;
   box-shadow: none;
 }
 .week-two .nav-link.selected::before {
   display: none;
 }
 .week-two .w-count {
-  background: #ffffff09;
+  background: #edf3f9;
   border: 0;
-  color: #bdb6d4;
+  color: #172b45;
 }
 .week-two .w-sidebar-note {
   background: transparent;
@@ -86,16 +86,16 @@ body {
 }
 .week-two .w-sidebar-note strong {
   font-size: 11px;
-  color: #c7c4d0;
+  color: #172b45;
   font-weight: 500;
 }
 .week-two .w-sidebar-note p {
-  color: #93909f;
+  color: #586b80;
   font-size: 11px;
   line-height: 1.7;
 }
 .week-two .w-sidebar-note > svg {
-  color: #98909f;
+  color: #586b80;
 }
 .week-two .profile {
   border-top: 1px solid var(--aos-border);
@@ -116,7 +116,7 @@ body {
 .week-two .w-provider {
   background: transparent;
   border: 0;
-  color: #aaa6b4;
+  color: #586b80;
   font-size: 11px;
 }
 .week-two .main-content {
@@ -148,7 +148,7 @@ body {
   font-size: 11px;
   color: var(--aos-muted);
   font-weight: 400;
-  border-left: 1px solid #ffffff20;
+  border-left: 1px solid #dce5ee;
   padding-left: 10px;
   margin-left: 2px;
 }
@@ -160,7 +160,7 @@ body {
 }
 .week-two .ac-agent-row select {
   font-size: 12px;
-  color: #b6b1c1;
+  color: #586b80;
 }
 .week-two .ac-body {
   scrollbar-color: #48434f transparent;
@@ -184,7 +184,7 @@ body {
   place-items: center;
   width: 64px;
   height: 64px;
-  color: #d4c7ff;
+  color: #172b45;
   background: #ad9af30c;
   border: 1px solid #ad9af335;
   border-radius: 22px;
@@ -211,7 +211,7 @@ body {
   height: 7px;
   background: var(--aos-iris);
   border-radius: 50%;
-  box-shadow: 0 0 0 5px var(--aos-canvas);
+  box-shadow: none;
 }
 .week-two .ac-welcome h3 {
   color: var(--aos-text);
@@ -240,9 +240,9 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  color: #c0bacd;
+  color: #172b45;
   background: transparent;
-  border: 1px solid #ffffff16;
+  border: 1px solid #dce5ee;
   border-radius: 7px;
   padding: 10px 12px;
   font-size: 11px;
@@ -251,26 +251,26 @@ body {
     border-color 160ms;
 }
 .ac-starting-points button:hover {
-  background: #ffffff05;
+  background: #edf3f9;
   border-color: #ad9af366;
   color: var(--aos-text);
 }
 .ac-starting-points button svg {
-  color: #8b839c;
+  color: #586b80;
 }
 .week-two form.ac-composer {
   width: calc(100% - 80px);
   max-width: 760px;
   margin: 0 auto;
   background: var(--aos-raised);
-  border: 1px solid #ffffff20;
+  border: 1px solid #dce5ee;
   border-radius: 14px;
   padding: 18px 18px 12px;
-  box-shadow: 0 8px 30px #00000010;
+  box-shadow: none;
 }
 .week-two form.ac-composer:focus-within {
   border-color: #ad9af380;
-  box-shadow: 0 0 0 3px #ad9af309;
+  box-shadow: none;
 }
 .week-two .ac-composer textarea {
   font-size: 14px;
@@ -278,11 +278,11 @@ body {
   min-height: 48px;
 }
 .week-two .ac-composer textarea::placeholder {
-  color: #9994a6;
+  color: #586b80;
 }
 .week-two .ac-send {
   background: var(--aos-iris);
-  color: #211935;
+  color: #2868ad;
   border: 0;
   box-shadow: none;
   border-radius: 8px;
@@ -291,7 +291,7 @@ body {
   background: #c0b0ff;
 }
 .week-two .ac-footer {
-  color: #96909f;
+  color: #586b80;
   font-size: 11px;
   padding: 14px 20px 24px;
 }
@@ -300,17 +300,17 @@ body {
   padding: 24px 30px 36px;
 }
 .week-two .ac-message > p {
-  color: #d6d2de;
+  color: #172b45;
   font-size: 14px;
   line-height: 1.85;
 }
 .week-two .ac-message-user {
-  background: #28252f;
-  border-color: #ffffff0c;
+  background: #f6f9fc;
+  border-color: #dce5ee;
   border-radius: 14px 14px 4px 14px;
 }
 .week-two .ac-message-label {
-  color: #c2b1ed;
+  color: #172b45;
 }
 .week-two .page-heading h1 {
   font-size: 30px;
@@ -350,8 +350,8 @@ body {
   border-color: var(--aos-border);
 }
 .week-two .w-agent-avatar {
-  background: #2e293c;
-  color: #c6b4f6;
+  background: #f6f9fc;
+  color: #172b45;
   border: 1px solid #ad9af326;
   border-radius: 50%;
   width: 40px;
@@ -376,7 +376,7 @@ body {
   gap: 8px;
   padding: 6px 0;
   font-size: 12px;
-  color: #c1bacd;
+  color: #172b45;
   cursor: pointer;
 }
 .employee-profile[open] summary svg {
@@ -391,16 +391,16 @@ body {
   overflow-wrap: anywhere;
 }
 .week-two .button {
-  border-color: #ffffff20;
+  border-color: #dce5ee;
   border-radius: 7px;
-  background: #ffffff04;
+  background: #edf3f9;
   box-shadow: none;
   font-size: 12px;
 }
 .week-two .button.primary {
   background: var(--aos-iris);
   border-color: transparent;
-  color: #211935;
+  color: #2868ad;
   font-weight: 550;
   box-shadow: none;
 }
@@ -409,7 +409,7 @@ body {
 }
 .week-two .w-icon {
   background: #ad9af311;
-  color: #bca8ee;
+  color: #172b45;
   border-radius: 9px;
 }
 .week-two .main-content:has(.integrations-page) {
@@ -473,8 +473,8 @@ body {
   border-color: var(--aos-border);
 }
 .week-two .jobs-panel {
-  background: #1d1c24;
-  border-color: #ffffff16;
+  background: #f6f9fc;
+  border-color: #dce5ee;
   border-radius: 10px;
   box-shadow: none;
 }
@@ -511,7 +511,7 @@ body {
 }
 .week-two .jobs button.jobs-primary {
   background: var(--aos-iris);
-  color: #211935;
+  color: #2868ad;
   border-color: transparent;
   box-shadow: none;
 }
@@ -521,7 +521,7 @@ body {
   border-radius: 10px;
 }
 .week-two .job-permissions {
-  background: #1e1c27;
+  background: #f6f9fc;
   border-color: #ad9af342;
   border-radius: 12px;
 }
@@ -542,7 +542,7 @@ body {
   display: none;
 }
 .week-two :is(button, a, summary, input, select, textarea):focus-visible {
-  outline: 2px solid #bdabfa;
+  outline: 2px solid #dce5ee;
   outline-offset: 4px;
 }
 .week-two textarea:focus-visible {
@@ -570,12 +570,12 @@ body {
 .auth-form-wrap input {
   background: var(--aos-raised);
   color: var(--aos-text);
-  border-color: #ffffff25;
+  border-color: #dce5ee;
   border-radius: 8px;
 }
 .auth-form-wrap .button.primary {
   background: var(--aos-iris);
-  color: #211935;
+  color: #2868ad;
   border: 0;
   box-shadow: none;
   border-radius: 8px;
@@ -589,42 +589,42 @@ body {
   font-weight: 650;
   letter-spacing: -0.7px;
   margin-bottom: 36px;
-  color: #f5f4fa;
+  color: #172b45;
 }
 .onboarding-mark {
   display: grid;
   place-items: center;
   width: 36px;
   height: 36px;
-  border: 1px solid rgba(180, 106, 255, 0.4);
+  border: 1px solid #dce5ee;
   border-radius: 10px;
-  color: #b46aff;
-  background: rgba(180, 106, 255, 0.1);
-  box-shadow: 0 0 16px rgba(180, 106, 255, 0.2);
+  color: #2868ad;
+  background: #e6f0fc;
+  box-shadow: none;
 }
 .onboarding-steps {
   display: flex;
   gap: 24px;
   margin-bottom: 28px;
-  color: #9f9bb4;
+  color: #586b80;
   font-size: 13px;
   font-weight: 550;
 }
 .onboarding-steps span:first-child::before {
   content: "✓";
   margin-right: 7px;
-  color: #4ade80;
+  color: #586b80;
   font-weight: 700;
 }
 .onboarding-steps [aria-current] {
-  color: #c084fc;
-  border-bottom: 2px solid #b46aff;
+  color: #2868ad;
+  border-bottom: 2px solid #dce5ee;
   padding-bottom: 3px;
 }
 .onboarding-assurance {
   font-size: 12px;
   line-height: 1.7;
-  color: #9f9bb4;
+  color: #586b80;
   margin: 24px 0 16px;
 }
 @media (max-width: 1100px) and (min-width: 701px) {
@@ -666,7 +666,7 @@ body {
   }
   .week-two .w-mobile-nav a[aria-current] {
     background: #ad9af314;
-    color: #ccbcfb;
+    color: #172b45;
   }
   .week-two .w-workspace-body {
     min-height: calc(100dvh - 108px);
@@ -748,19 +748,19 @@ body {
   margin-block: 18px;
 }
 .week-two .job-scope-review > button:first-child {
-  color: #d6c7ff;
+  color: #172b45;
   border-color: #ad9af355;
   background: #ad9af312;
 }
 .week-two .job-scope-review p {
   font-size: 12px;
-  color: #b8b0c7;
+  color: #172b45;
   line-height: 1.8;
   margin: 12px 0;
   overflow-wrap: anywhere;
 }
 .week-two .job-scope-review h4 {
-  color: #eeeaf5;
+  color: #172b45;
   font-size: 17px;
   line-height: 1.5;
   font-weight: 500;
@@ -771,11 +771,11 @@ body {
 }
 .week-two .job-scope-review li {
   padding: 14px 0;
-  border-top: 1px solid #ffffff10;
+  border-top: 1px solid #dce5ee;
 }
 .week-two .job-scope-review pre {
-  background: #16151c;
-  border: 1px solid #ffffff12;
+  background: #f6f9fc;
+  border: 1px solid #dce5ee;
   padding: 16px;
   border-radius: 7px;
   font-size: 12px;

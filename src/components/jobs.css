@@ -1,7 +1,7 @@
 .jobs {
   max-width: 1150px;
   margin: auto;
-  color: #eeeaf8;
+  color: #172b45;
 }
 .jobs-heading {
   display: flex;
@@ -16,7 +16,7 @@
 }
 .jobs-heading p,
 .jobs-muted {
-  color: #9993ad;
+  color: #586b80;
   font-size: 13px;
 }
 .jobs-icon {
@@ -25,12 +25,12 @@
   width: 48px;
   height: 48px;
   border-radius: 16px;
-  background: #8b5cf622;
-  color: #b9a0ff;
+  background: #e6f0fc;
+  color: #2868ad;
 }
 .jobs-panel {
-  background: #15131e;
-  border: 1px solid #302a40;
+  background: #f6f9fc;
+  border: 1px solid #dce5ee;
   border-radius: 18px;
   padding: 25px;
 }
@@ -39,17 +39,17 @@
   flex-direction: column;
   gap: 9px;
   font-size: 13px;
-  color: #c3bbd5;
+  color: #172b45;
   margin-bottom: 16px;
 }
 .jobs textarea,
 .jobs select,
 .jobs input[type="number"] {
-  background: #0e0d15;
-  border: 1px solid #393147;
+  background: #f6f9fc;
+  border: 1px solid #dce5ee;
   border-radius: 10px;
   padding: 12px;
-  color: #f1edf8;
+  color: #172b45;
   font: inherit;
   min-width: 0;
 }
@@ -76,9 +76,9 @@
 }
 .jobs button {
   cursor: pointer;
-  border: 1px solid #393147;
-  background: #1d1929;
-  color: #d9d1e8;
+  border: 1px solid #dce5ee;
+  background: #e6f0fc;
+  color: #172b45;
   border-radius: 9px;
   padding: 10px 14px;
   font: inherit;
@@ -91,12 +91,12 @@
   cursor: not-allowed;
 }
 .jobs button:hover:not(:disabled) {
-  border-color: #a184e2;
+  border-color: #dce5ee;
 }
 .jobs button.jobs-primary {
-  background: #8b5cf6;
-  color: #fff;
-  border-color: #a78bfa;
+  background: #172b45;
+  color: #ffffff;
+  border-color: #dce5ee;
   font-weight: 600;
 }
 .jobs-modes {
@@ -106,7 +106,7 @@
 }
 .jobs-modes legend {
   font-size: 13px;
-  color: #c3bbd5;
+  color: #172b45;
   margin-bottom: 9px;
 }
 .jobs-modes button {
@@ -119,11 +119,11 @@
   border-radius: 0 10px 10px 0;
 }
 .jobs .selected {
-  background: #8b5cf623;
-  border-color: #8b5cf6;
+  background: #e6f0fc;
+  border-color: #dce5ee;
 }
 .jobs-scope {
-  border: 1px solid #7855ad;
+  border: 1px solid #dce5ee;
   border-radius: 12px;
   padding: 18px;
   margin: 16px 0;
@@ -140,7 +140,7 @@
 }
 .jobs small {
   display: block;
-  color: #9993ad;
+  color: #586b80;
   margin: 6px 0;
 }
 .jobs label.jobs-check {
@@ -158,7 +158,7 @@
 }
 .jobs details {
   margin-top: 20px;
-  color: #aaa0bd;
+  color: #586b80;
   font-size: 13px;
 }
 .jobs summary {
@@ -199,7 +199,7 @@
 }
 .jobs-status {
   font-size: 12px;
-  border: 1px solid #66518d;
+  border: 1px solid #dce5ee;
   border-radius: 20px;
   padding: 6px 10px;
   white-space: nowrap;
@@ -219,18 +219,18 @@
   display: flex;
   justify-content: space-between;
   gap: 16px;
-  border-left: 2px solid #8b5cf6;
+  border-left: 2px solid #dce5ee;
   padding: 10px 14px;
   font-size: 13px;
 }
 .jobs-feed time {
   font-size: 11px;
-  color: #8b829c;
+  color: #586b80;
   white-space: nowrap;
 }
 .jobs-review {
-  background: #201a2e;
-  border: 1px solid #8b5cf6;
+  background: #e6f0fc;
+  border: 1px solid #dce5ee;
   border-radius: 14px;
   padding: 20px;
   margin-top: 20px;
@@ -241,10 +241,10 @@
   max-height: 360px;
   overflow: auto;
   font: inherit;
-  color: #eee7fc;
+  color: #172b45;
 }
 .jobs-source {
-  border-top: 1px solid #443453;
+  border-top: 1px solid #dce5ee;
   margin-top: 14px;
   padding-top: 16px;
   font-size: 13px;
@@ -254,19 +254,19 @@
 }
 .jobs-error {
   border: 1px solid #a5516e;
-  color: #f8b6c9;
+  color: #172b45;
   padding: 14px;
   border-radius: 10px;
   font-size: 13px;
 }
 .jobs-legacy {
   padding: 20px;
-  border: 1px solid #302a40;
+  border: 1px solid #dce5ee;
   border-radius: 14px;
   margin-top: 30px;
 }
 .jobs :focus-visible {
-  outline: 2px solid #c4a4ff;
+  outline: 2px solid #dce5ee;
   outline-offset: 3px;
 }
 @media (max-width: 760px) {
@@ -304,13 +304,13 @@
 
 /* The permission review is part of choosing Autopilot, never a technical builder. */
 .job-permissions {
-  border: 1px solid #57426d;
-  background: linear-gradient(145deg, #211a30 0%, #17131f 70%);
+  border: 1px solid #dce5ee;
+  background: #f1f6fc;
   border-radius: 16px;
   overflow: hidden;
   margin: 22px 0 8px;
   padding: 24px;
-  box-shadow: 0 14px 45px #08060e30;
+  box-shadow: none;
 }
 .job-permissions-heading {
   display: flex;
@@ -324,16 +324,16 @@
   flex-shrink: 0;
   display: grid;
   place-items: center;
-  border: 1px solid #8d6ac94d;
+  border: 1px solid #dce5ee;
   border-radius: 13px;
-  background: #9d70ff17;
-  color: #c7a7ff;
+  background: #e6f0fc;
+  color: #2868ad;
 }
 .job-permissions-eyebrow {
   font-size: 9px;
   letter-spacing: 1.65px;
   font-weight: 700;
-  color: #b797e8;
+  color: #2868ad;
 }
 .jobs .job-permissions h2 {
   font-size: 19px;
@@ -342,7 +342,7 @@
 }
 .job-permissions-heading p {
   font-size: 12px;
-  color: #a99dbb;
+  color: #586b80;
   margin: 0;
 }
 .job-permissions-badge {
@@ -350,10 +350,10 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  border: 1px solid #66537f;
+  border: 1px solid #dce5ee;
   border-radius: 30px;
   padding: 6px 9px;
-  color: #b8a9cc;
+  color: #172b45;
   font-size: 10px;
   white-space: nowrap;
 }
@@ -363,8 +363,8 @@
   gap: 12px;
 }
 .job-permission-app {
-  background: #100d17b3;
-  border: 1px solid #383043;
+  background: #e6f0fc;
+  border: 1px solid #dce5ee;
   border-radius: 12px;
   padding: 16px;
 }
@@ -378,7 +378,7 @@
   height: 34px;
   border-radius: 10px;
   background: #f5efff;
-  color: #61479b;
+  color: #2868ad;
   display: grid;
   place-items: center;
   font-weight: 750;
@@ -387,14 +387,14 @@
 .job-permission-app-heading strong {
   font-size: 13px;
   display: block;
-  color: #e8dff5;
+  color: #172b45;
 }
 .job-permission-app-heading div > span {
   display: flex;
   align-items: center;
   gap: 5px;
   font-size: 10px;
-  color: #93899f;
+  color: #586b80;
   margin-top: 3px;
 }
 .job-permission-app-heading i {
@@ -411,33 +411,33 @@
 }
 .jobs button.job-permission-option {
   padding: 8px 10px;
-  background: #1a1522;
-  border: 1px solid #3d334b;
+  background: #e6f0fc;
+  border: 1px solid #dce5ee;
   border-radius: 7px;
   font-size: 11px;
-  color: #a399b4;
+  color: #586b80;
   gap: 7px;
   line-height: 1.4;
   text-align: left;
 }
 .jobs button.job-permission-option.enabled {
-  background: #a582ef12;
-  border-color: #7959a5;
-  color: #e1caff;
+  background: #e6f0fc;
+  border-color: #dce5ee;
+  color: #172b45;
 }
 .job-permission-tick {
   width: 14px;
   height: 14px;
   flex-shrink: 0;
-  border: 1px solid #635172;
+  border: 1px solid #dce5ee;
   border-radius: 4px;
   display: grid;
   place-items: center;
 }
 .enabled .job-permission-tick {
-  background: #ab7eeb;
-  border-color: #ab7eeb;
-  color: #170d26;
+  background: #e6f0fc;
+  border-color: #dce5ee;
+  color: #2868ad;
 }
 .job-permission-destinations {
   padding: 20px 0 17px;
@@ -445,7 +445,7 @@
 .jobs .job-permission-destinations label {
   font-size: 12px;
   font-weight: 600;
-  color: #d8cee6;
+  color: #172b45;
   display: flex;
   flex-direction: row;
   justify-content: space-between;
@@ -453,18 +453,18 @@
   gap: 8px;
 }
 .job-permission-destinations label span {
-  color: #92869f;
+  color: #586b80;
   font-size: 10px;
   font-weight: 400;
 }
 .jobs .job-permission-destinations input {
   box-sizing: border-box;
   width: 100%;
-  background: #0d0b13;
-  border: 1px solid #493858;
+  background: #e6f0fc;
+  border: 1px solid #dce5ee;
   border-radius: 9px;
   padding: 13px 14px;
-  color: #dfd2f0;
+  color: #172b45;
   font: inherit;
   font-size: 13px;
   outline-offset: 2px;
@@ -474,7 +474,7 @@
 }
 .job-permission-destinations p {
   margin: 8px 0 0;
-  color: #8f819e;
+  color: #586b80;
   font-size: 10px;
   line-height: 1.5;
 }
@@ -483,8 +483,8 @@
   justify-content: space-between;
   gap: 12px;
   padding: 13px 0;
-  border-top: 1px solid #3d304a;
-  color: #b9a7ce;
+  border-top: 1px solid #dce5ee;
+  color: #172b45;
   font-size: 11px;
 }
 .job-permission-boundary span {
@@ -493,12 +493,12 @@
   gap: 6px;
 }
 .job-permission-boundary span:first-child {
-  color: #b7d5c3;
+  color: #172b45;
 }
 .jobs details.job-permission-details {
   font-size: 10px;
   margin: 2px 0 0;
-  color: #8d7c9d;
+  color: #586b80;
 }
 .job-permission-details summary {
   width: fit-content;
@@ -506,7 +506,7 @@
 .job-permission-details ul {
   padding-left: 16px;
   overflow-wrap: anywhere;
-  color: #ac9dba;
+  color: #586b80;
 }
 .job-permission-details strong {
   display: block;
@@ -516,15 +516,15 @@
 }
 .job-permission-consent {
   font-size: 10px;
-  color: #9b8aa9;
+  color: #586b80;
   line-height: 1.65;
   margin: 17px -24px -24px;
   padding: 13px 24px;
-  background: #09070e30;
-  border-top: 1px solid #382b44;
+  background: #e6f0fc;
+  border-top: 1px solid #dce5ee;
 }
 .job-permission-consent strong {
-  color: #d7c3ed;
+  color: #172b45;
   font-weight: 500;
 }
 .job-permissions-loading {
@@ -532,7 +532,7 @@
   align-items: center;
   gap: 12px;
   padding: 22px 0;
-  color: #bd9de5;
+  color: #2868ad;
 }
 .job-permissions-loading strong {
   font-size: 12px;
@@ -540,42 +540,42 @@
 .job-permissions-loading p {
   font-size: 11px;
   margin: 5px 0;
-  color: #8e7f9f;
+  color: #586b80;
 }
 .job-permissions-empty {
   padding: 18px 0 22px;
   text-align: center;
-  color: #b69acd;
+  color: #2868ad;
 }
 .job-permissions-empty p {
   font-size: 13px;
   font-weight: 600;
-  color: #ddd1e9;
+  color: #172b45;
 }
 .job-permissions-empty span {
   font-size: 12px;
-  color: #a392b4;
+  color: #586b80;
   line-height: 1.6;
 }
 .job-event-automatic {
   display: flex;
   align-items: start;
   gap: 11px;
-  background: #9d70ff0a;
-  border: 1px solid #4a365f;
+  background: #e6f0fc;
+  border: 1px solid #dce5ee;
   border-radius: 11px;
   padding: 15px 16px;
-  color: #bda2df;
+  color: #2868ad;
   margin: 18px 0;
 }
 .job-event-automatic strong {
   font-size: 12px;
-  color: #ddceed;
+  color: #172b45;
 }
 .job-event-automatic p {
   margin: 5px 0 0;
   font-size: 11px;
-  color: #a18bb5;
+  color: #2868ad;
   line-height: 1.6;
 }
 @media (max-width: 600px) {
@@ -632,16 +632,16 @@
   overflow-wrap: anywhere;
 }
 .jobs-review-history {
-  border-top: 1px solid #302a40;
+  border-top: 1px solid #dce5ee;
   padding-top: 18px;
 }
 .jobs-review-history summary {
   justify-content: space-between;
 }
 .campaign-review {
-  border: 1px solid #443451;
+  border: 1px solid #dce5ee;
   border-radius: 16px;
-  background: #121019;
+  background: #f6f9fc;
   overflow: hidden;
   margin: 22px 0;
 }
@@ -650,7 +650,7 @@
   align-items: center;
   gap: 12px;
   padding: 22px;
-  background: linear-gradient(120deg, #a67af00b, transparent);
+  background: #f1f6fc;
 }
 .campaign-heading-icon {
   display: grid;
@@ -658,33 +658,33 @@
   width: 43px;
   height: 43px;
   flex-shrink: 0;
-  border: 1px solid #9d71e840;
+  border: 1px solid #dce5ee;
   border-radius: 12px;
-  color: #c2a4f6;
-  background: #9864e817;
+  color: #2868ad;
+  background: #e6f0fc;
 }
 .campaign-eyebrow {
   font-size: 9px;
   font-weight: 650;
   letter-spacing: 1.6px;
-  color: #a88aca;
+  color: #2868ad;
 }
 .jobs .campaign-heading h3 {
   font-size: 20px;
   letter-spacing: -0.4px;
   margin: 4px 0;
-  color: #f3ecfc;
+  color: #172b45;
 }
 .campaign-heading p {
   font-size: 11px;
-  color: #9b90ac;
+  color: #586b80;
   margin: 0;
   line-height: 1.5;
 }
 .campaign-state {
   margin-left: auto;
-  border: 1px solid #655239;
-  color: #d9bc80;
+  border: 1px solid #dce5ee;
+  color: #586b80;
   background: #a7741210;
   padding: 6px 10px;
   border-radius: 20px;
@@ -695,8 +695,8 @@
   white-space: nowrap;
 }
 .campaign-state.ready {
-  color: #a2d6b6;
-  border-color: #3b6550;
+  color: #172b45;
+  border-color: #dce5ee;
   background: #59846b12;
 }
 .campaign-stats {
@@ -706,19 +706,19 @@
   gap: 10px;
 }
 .campaign-stats > div {
-  background: #1c1725;
-  border: 1px solid #30283c;
+  background: #e6f0fc;
+  border: 1px solid #dce5ee;
   border-radius: 10px;
   padding: 14px;
   min-width: 0;
 }
 .campaign-stats span {
-  color: #b1a5c0;
+  color: #586b80;
   font-size: 11px;
 }
 .campaign-stats strong {
   display: block;
-  color: #eee5fa;
+  color: #172b45;
   font-size: 25px;
   letter-spacing: -0.7px;
   margin-top: 5px;
@@ -734,7 +734,7 @@
   align-items: center;
   gap: 8px;
   margin: 18px 22px 12px;
-  color: #baa8d0;
+  color: #172b45;
   font-size: 11px;
   min-width: 0;
 }
@@ -745,7 +745,7 @@
 }
 .campaign-source > svg {
   flex-shrink: 0;
-  color: #9fba9f;
+  color: #586b80;
 }
 .campaign-source-label {
   color: #776d87;
@@ -761,12 +761,12 @@
   justify-content: space-between;
   gap: 8px;
   font-size: 10px;
-  color: #aa9eb8;
+  color: #586b80;
 }
 .campaign-progress strong {
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  color: #c4b0dd;
+  color: #172b45;
 }
 .campaign-progress progress {
   appearance: none;
@@ -776,18 +776,18 @@
   border-radius: 8px;
   overflow: hidden;
   margin: 9px 0 0;
-  background: #292132;
+  background: #e6f0fc;
   accent-color: #ae83f1;
 }
 .campaign-progress progress::-webkit-progress-bar {
-  background: #292132;
+  background: #e6f0fc;
 }
 .campaign-progress progress::-webkit-progress-value {
-  background: #ae83f1;
+  background: #e6f0fc;
   border-radius: 8px;
 }
 .campaign-progress progress::-moz-progress-bar {
-  background: #ae83f1;
+  background: #e6f0fc;
   border-radius: 8px;
 }
 .campaign-progress p {
@@ -799,16 +799,16 @@
 .campaign-budget {
   margin: 0 22px 20px;
   background: #d7a54909;
-  border: 1px solid #765c324d;
+  border: 1px solid #dce5ee;
   border-radius: 11px;
   padding: 16px;
 }
 .campaign-budget > strong {
   font-size: 12px;
-  color: #e2c898;
+  color: #172b45;
 }
 .campaign-budget > p {
-  color: #b8aa95;
+  color: #586b80;
   font-size: 11px;
   line-height: 1.7;
   margin: 7px 0 12px;
@@ -821,7 +821,7 @@
   margin: 0 0 12px;
   font-size: 11px;
   line-height: 1.6;
-  color: #d6c9b6;
+  color: #172b45;
 }
 .campaign-consent input {
   margin-top: 3px;
@@ -832,7 +832,7 @@
 }
 .jobs .campaign-budget small {
   font-size: 10px;
-  color: #9d8b73;
+  color: #586b80;
   line-height: 1.6;
   margin-top: 10px;
 }
@@ -840,7 +840,7 @@
   display: inline-flex;
   gap: 8px;
   align-items: center;
-  color: #d8bc8f;
+  color: #586b80;
   font-size: 12px;
 }
 .campaign-toolbar {
@@ -848,8 +848,8 @@
   align-items: center;
   gap: 12px;
   padding: 16px 20px;
-  border-top: 1px solid #2b2434;
-  background: #17121f;
+  border-top: 1px solid #dce5ee;
+  background: #e6f0fc;
 }
 .jobs label.campaign-search {
   display: flex;
@@ -859,18 +859,18 @@
   margin: 0;
   flex: 1;
   min-width: 0;
-  background: #0f0c16;
-  border: 1px solid #3c2f4d;
+  background: #e6f0fc;
+  border: 1px solid #dce5ee;
   padding: 0 11px;
   border-radius: 8px;
-  color: #8f7da2;
+  color: #586b80;
 }
 .campaign-search input {
   width: 100%;
   min-width: 0;
   background: transparent;
   border: 0;
-  color: #e4d8f1;
+  color: #172b45;
   font: inherit;
   font-size: 11px;
   padding: 11px 0;
@@ -880,7 +880,7 @@
   color: #807187;
 }
 .campaign-search:focus-within {
-  border-color: #ac83e9;
+  border-color: #dce5ee;
 }
 .campaign-filters {
   display: flex;
@@ -892,21 +892,21 @@
   font-size: 10px;
   background: transparent;
   border-color: transparent;
-  color: #a593b5;
+  color: #586b80;
 }
 .jobs .campaign-filters button[aria-pressed="true"] {
-  background: #a77ce71a;
-  border-color: #70518f;
-  color: #e0c9ff;
+  background: #e6f0fc;
+  border-color: #dce5ee;
+  color: #172b45;
 }
 .campaign-workspace {
   display: grid;
   grid-template-columns: minmax(195px, 0.9fr) minmax(0, 1.4fr);
-  border-top: 1px solid #302637;
+  border-top: 1px solid #dce5ee;
 }
 .campaign-recipients {
   min-width: 0;
-  border-right: 1px solid #302637;
+  border-right: 1px solid #dce5ee;
   display: flex;
   flex-direction: column;
 }
@@ -916,10 +916,10 @@
   padding: 13px 16px;
   font-size: 9px;
   letter-spacing: 1px;
-  color: #877591;
+  color: #2868ad;
 }
 .campaign-list-heading span:last-child {
-  color: #b4a3c4;
+  color: #586b80;
   letter-spacing: 0;
 }
 .campaign-recipient-list {
@@ -940,23 +940,23 @@
   align-items: start;
 }
 .jobs .campaign-recipient-list > button:hover {
-  background: #20182c;
+  background: #e6f0fc;
 }
 .jobs .campaign-recipient-list > button.active {
-  background: #a373e71b;
-  border-left-color: #b187ed;
+  background: #e6f0fc;
+  border-left-color: #dce5ee;
 }
 .campaign-avatar {
   width: 29px;
   height: 29px;
-  border: 1px solid #6a47734d;
-  background: #34243c;
+  border: 1px solid #dce5ee;
+  background: #e6f0fc;
   border-radius: 8px;
   flex-shrink: 0;
   display: grid;
   place-items: center;
   font-size: 12px;
-  color: #caacdf;
+  color: #2868ad;
 }
 .campaign-recipient-text {
   min-width: 0;
@@ -966,7 +966,7 @@
 .campaign-recipient-text strong {
   font-size: 11px;
   line-height: 1.5;
-  color: #ded0ed;
+  color: #172b45;
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -979,12 +979,12 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 10px;
-  color: #aa97bb;
+  color: #586b80;
   margin: 2px 0 0;
 }
 .jobs .campaign-recipient-text small {
   font-size: 9px;
-  color: #897493;
+  color: #2868ad;
   margin: 5px 0 0;
   display: flex;
   gap: 5px;
@@ -994,20 +994,20 @@
 }
 .campaign-recipient-text em {
   font-style: normal;
-  color: #8db79e;
+  color: #586b80;
 }
 .campaign-recipient-text em.excluded {
-  color: #d7ad8a;
+  color: #586b80;
 }
 .campaign-pagination {
   margin-top: auto;
-  border-top: 1px solid #302637;
+  border-top: 1px solid #dce5ee;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   padding: 10px 14px;
-  color: #a08bae;
+  color: #2868ad;
   font-size: 10px;
 }
 .campaign-pagination > div {
@@ -1016,13 +1016,13 @@
 }
 .jobs .campaign-pagination button {
   padding: 6px;
-  border-color: #41304d;
-  background: #1a1323;
+  border-color: #dce5ee;
+  background: #e6f0fc;
 }
 .campaign-message {
   min-width: 0;
   padding: 18px;
-  background: #17131e;
+  background: #e6f0fc;
   display: flex;
   flex-direction: column;
 }
@@ -1038,7 +1038,7 @@
   gap: 6px;
   font-size: 8px;
   letter-spacing: 0.8px;
-  color: #a78eb9;
+  color: #2868ad;
 }
 .jobs .campaign-message-heading button {
   font-size: 10px;
@@ -1047,7 +1047,7 @@
 }
 .campaign-copy-status {
   font-size: 10px;
-  color: #acceb2;
+  color: #172b45;
   margin: 5px 0 0;
 }
 .campaign-copy-status:empty {
@@ -1064,18 +1064,18 @@
   margin: 8px 0;
 }
 .campaign-envelope dt {
-  color: #8d7b9e;
+  color: #586b80;
 }
 .campaign-envelope dd {
-  color: #d1bedf;
+  color: #172b45;
   margin: 0;
   overflow-wrap: anywhere;
 }
 .campaign-message h4 {
   margin: 4px 0 17px;
   padding-bottom: 15px;
-  border-bottom: 1px solid #382a41;
-  color: #eddefa;
+  border-bottom: 1px solid #dce5ee;
+  color: #172b45;
   font-size: 15px;
   line-height: 1.6;
   font-weight: 550;
@@ -1088,7 +1088,7 @@
   font-family: inherit;
   font-size: 12px;
   line-height: 1.85;
-  color: #c3b4d0;
+  color: #172b45;
   max-height: 400px;
   overflow-y: auto;
   scrollbar-color: #51415f transparent;
@@ -1099,7 +1099,7 @@
   align-items: start;
   margin-top: auto;
   padding-top: 20px;
-  color: #8e7b9d;
+  color: #2868ad;
   font-size: 9px;
   line-height: 1.5;
 }
@@ -1115,22 +1115,22 @@
   text-align: center;
   gap: 12px;
   padding: 22px;
-  color: #776485;
+  color: #2868ad;
 }
 .campaign-empty strong {
   font-size: 12px;
-  color: #b49bc7;
+  color: #2868ad;
 }
 .campaign-empty p {
   font-size: 11px;
   line-height: 1.6;
-  color: #8d799d;
+  color: #2868ad;
   margin: 0;
 }
 .campaign-exclusion {
-  border: 1px solid #744f3b;
+  border: 1px solid #dce5ee;
   border-radius: 8px;
-  color: #d6af91;
+  color: #586b80;
   background: #ac78370a;
   padding: 11px;
   margin-top: 15px;
@@ -1142,13 +1142,13 @@
   line-height: 1.7;
 }
 .jobs details.campaign-readiness {
-  border-top: 1px solid #302637;
+  border-top: 1px solid #dce5ee;
   padding: 15px 20px;
   margin: 0;
   font-size: 11px;
 }
 .campaign-readiness summary {
-  color: #bba4ce;
+  color: #172b45;
 }
 .campaign-readiness summary strong {
   font-weight: 500;
@@ -1156,20 +1156,20 @@
 .campaign-readiness summary > span {
   margin-left: auto;
   font-size: 10px;
-  color: #8d799e;
+  color: #2868ad;
 }
 .campaign-readiness p,
 .campaign-readiness li {
   line-height: 1.8;
   font-size: 11px;
-  color: #a38eaf;
+  color: #586b80;
 }
 .campaign-readiness ul {
   padding-left: 18px;
 }
 .campaign-review-footer {
-  border-top: 1px solid #3a2a45;
-  background: #21172c;
+  border-top: 1px solid #dce5ee;
+  background: #e6f0fc;
   padding: 17px 20px;
   display: flex;
   align-items: center;
@@ -1183,18 +1183,18 @@
 }
 .campaign-review-footer svg {
   flex-shrink: 0;
-  color: #c2a0e4;
+  color: #2868ad;
 }
 .campaign-review-footer strong {
   font-size: 11px;
-  color: #dec8ee;
+  color: #172b45;
   font-weight: 550;
 }
 .jobs .campaign-review-footer small {
   margin: 4px 0 0;
   font-size: 10px;
   line-height: 1.6;
-  color: #a18bab;
+  color: #2868ad;
 }
 .campaign-confirm-actions {
   display: flex;
@@ -1215,7 +1215,7 @@
   }
   .campaign-recipients {
     border-right: 0;
-    border-bottom: 1px solid #302637;
+    border-bottom: 1px solid #dce5ee;
   }
   .campaign-recipient-list {
     max-height: 220px;
@@ -1312,7 +1312,7 @@
 .jobs-objective p {
   line-height: 1.7;
   overflow-wrap: anywhere;
-  color: #b3a4c2;
+  color: #586b80;
 }
 @media (max-width: 450px) {
   .jobs-heading {
