@@ -60,18 +60,12 @@ export function AuthForm({
     <main className={styles.page}>
       <div className={styles.layout}>
         <section className={styles.formSection} aria-labelledby="auth-title">
-          <Link href="/" className={styles.brand} aria-label="Auvantra home">
-            <BrandLogo size={44} /> Auvantra
+          <Link href="/" className={styles.brand} aria-label="AgentOS home">
+            <BrandLogo size={44} /> AgentOS
           </Link>
           <header className={styles.heading}>
             <h1 id="auth-title">
-              {magicLink ? (
-                "Forgot your password?"
-              ) : (
-                <>
-                  Welcome to Auvantra <span aria-hidden="true">👋</span>
-                </>
-              )}
+              {magicLink ? "Forgot your password?" : <>Welcome to AgentOS</>}
             </h1>
             <p>
               {magicLink
@@ -240,7 +234,7 @@ export function AuthForm({
             Continue with Google
           </a>
           <p className={styles.switch}>
-            {signup ? "Already have a workspace?" : "New to Auvantra?"}{" "}
+            {signup ? "Already have a workspace?" : "New to AgentOS?"}{" "}
             <Link href={signup ? "/login" : "/signup"}>
               {signup ? "Sign in" : "Create account"}
               <ArrowRight size={16} aria-hidden="true" />
@@ -254,7 +248,7 @@ export function AuthForm({
         <aside className={styles.preview} aria-label="Meet your AI team">
           <div className={styles.previewHeader}>
             <div className={styles.alex}>
-              <Sparkles size={42} fill="currentColor" strokeWidth={1} />
+              <span className={styles.monogram}>a.</span>
             </div>
             <div>
               <h2>Meet Alex</h2>
@@ -264,17 +258,16 @@ export function AuthForm({
           <div className={styles.team}>
             {["Finance AI", "Research AI", "Ops AI"].map((name) => (
               <span key={name}>
-                <span className={styles.bot}>
-                  <Bot size={21} />
-                </span>
+                <span className={styles.bot}>{name.slice(0, 1)}</span>
                 <i />
                 {name}
               </span>
             ))}
-            <span className={styles.more}>+8 more</span>
           </div>
           <div className={styles.activity}>
-            <p className={styles.exampleLabel}>A glimpse of your workspace</p>
+            <p className={styles.exampleLabel}>
+              Example tasks your team can help with
+            </p>
             {[
               {
                 app: "M",
@@ -307,7 +300,9 @@ export function AuthForm({
                 </span>
                 <span className={styles.task}>{row.task}</span>
                 <span className={styles.owner}>
-                  <Bot size={18} />
+                  <span className={styles.initial}>
+                    {row.owner.slice(0, 1)}
+                  </span>
                   {row.owner}
                 </span>
                 <span className={row.done ? styles.complete : styles.waiting}>

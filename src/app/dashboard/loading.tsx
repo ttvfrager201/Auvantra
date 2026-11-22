@@ -1,28 +1,27 @@
+﻿import { BrandLogo } from "@/components/brand-logo";
 export default function Loading() {
   return (
     <div
-      className="week-two w-loading"
+      className="agentos ao-loading"
       role="status"
       aria-label="Loading workspace"
     >
-      <div className="w-loading-frame" aria-hidden="true">
-        <span className="w-skeleton" style={{ width: 100 }} />
-        <span className="w-skeleton w-skeleton-title" />
-        <span className="w-skeleton w-skeleton-subtitle" />
-        <div className="w-chat-grid">
-          {[0, 1].map((item) => (
-            <div className="panel" key={item}>
-              <span className="w-skeleton" style={{ width: 140, height: 15 }} />
-              <div className="w-response-skeleton">
-                <span />
-                <span />
-                <span />
-                <span />
-              </div>
-            </div>
+      <aside aria-hidden="true">
+        <BrandLogo size={38} />
+        {[1, 2, 3, 4, 5].map((i) => (
+          <span key={i} />
+        ))}
+      </aside>
+      <main aria-hidden="true">
+        <div className="ao-loading-title" />
+        <div className="ao-loading-note" />
+        <div className="ao-loading-composer" />
+        <div className="ao-loading-lines">
+          {[1, 2, 3, 4].map((i) => (
+            <span key={i} />
           ))}
         </div>
-      </div>
+      </main>
       <span className="sr-only">Loading your workspace…</span>
     </div>
   );

@@ -104,6 +104,8 @@ export function Jobs({
   const [inspectOpen, setInspectOpen] = useState(false);
   const [edited, setEdited] = useState<Record<string, unknown>>({});
   useEffect(() => {
+    const jobId = new URLSearchParams(window.location.search).get("job");
+    if (jobId) setSelected(jobId);
     let draft: string | null = null;
     try {
       draft = sessionStorage.getItem("auvantra:first-job-draft");

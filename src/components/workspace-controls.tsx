@@ -86,6 +86,7 @@ export function WorkspaceControls() {
   const [procedures, setProcedures] = useState<Procedure[]>([]);
   const [health, setHealth] = useState("");
   async function load() {
+    setError("");
     try {
       const response = await fetch("/api/billing", { cache: "no-store" });
       const result = await response.json();
@@ -204,7 +205,22 @@ export function WorkspaceControls() {
           </button>
         )}
       </div>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <div className="ao-error" role="alert">
+          {error}{" "}
+          <button className="button" type="button" onClick={() => void load()}>
+            Retry
+          </button>
+        </div>
+      )}
+      {!billing && !error && (
+        <div className="ao-billing-loading" role="status">
+          <span className="sr-only">Loading your plan and usage...</span>
+          <div />
+          <div />
+          <div />
+        </div>
+      )}
       {billing && (
         <>
           <div

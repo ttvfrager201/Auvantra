@@ -4,7 +4,9 @@ import {
   MAX_EMPLOYEE_TOOL_LIMIT,
 } from "@/lib/employee-limits";
 import { useJobNotifications } from "./use-job-notifications";
-import { BrandLogo } from "@/components/brand-logo";
+import { WorkspaceFrame } from "./workspace-frame";
+import { EmployeeDirectory } from "./employee-directory";
+import { Workflows } from "./workflows";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -36,10 +38,14 @@ import { Integrations } from "./integrations";
 export function Dashboard({
   initial,
   section,
+  employeeId,
 }: {
   initial: Pick<Snapshot, "agents" | "business" | "viewer" | "geminiEnabled">;
   section: string;
+  employeeId?: string;
 }) {
+  const [workView, setWorkView] = useState("jobs");
+  const [automationsVisited, setAutomationsVisited] = useState(false);
   const [agents, setAgents] = useState(initial.agents);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantAgentId, setAssistantAgentId] = useState("");
@@ -135,554 +141,307 @@ export function Dashboard({
     });
   }
   return (
-    <div className="app-shell week-two final-dashboard">
-      <aside className="sidebar">
-        <Link href="/dashboard" className="brand">
-          <span className="brand-mark">
-            <BrandLogo size={48} />
-          </span>
-          <span>
-            Auvantra<small>AI Employees</small>
-          </span>
-        </Link>
-        <nav aria-label="Main navigation">
-          <Link
-            href="/dashboard"
-            aria-current={section === "overview" ? "page" : undefined}
-            className={`nav-link ${section === "overview" ? "selected" : ""}`}
-          >
-            <House size={18} />
-            Dashboard
-          </Link>
-          <Link
-            href="/dashboard/chat"
-            className={`nav-link ${section === "chat" ? "selected" : ""}`}
-            aria-current={section === "chat" ? "page" : undefined}
-          >
-            <Bot size={18} />
-            Chat with Alex
-          </Link>
-          <Link
-            href="/dashboard/agents"
-            aria-current={section === "agents" ? "page" : undefined}
-            className={`nav-link ${section === "agents" ? "selected" : ""}`}
-          >
-            <Users size={18} />
-            AI Employees <span className="w-count">{agents.length}</span>
-          </Link>
-          <Link
-            href="/dashboard/integrations"
-            aria-current={section === "integrations" ? "page" : undefined}
-            className={`nav-link ${section === "integrations" ? "selected" : ""}`}
-          >
-            <Plug size={18} />
-            Integrations
-          </Link>
-          <Link
-            href="/dashboard/workflows"
-            className={`nav-link jobs-nav-link ${section === "workflows" ? "selected" : ""}`}
-            aria-current={section === "workflows" ? "page" : undefined}
-          >
-            <Layers3 size={18} />
-            Jobs & Workflows
-            {completionBadge}
-          </Link>
-          {owner && (
-            <Link
-              href="/dashboard/billing"
-              className={`nav-link ${section === "billing" ? "selected" : ""}`}
-              aria-current={section === "billing" ? "page" : undefined}
-            >
-              <CreditCard size={18} />
-              Billing &amp; usage
-            </Link>
-          )}
-          {owner && (
-            <Link
-              href="/dashboard/settings"
-              aria-current={section === "settings" ? "page" : undefined}
-              className={`nav-link ${section === "settings" ? "selected" : ""}`}
-            >
-              <Settings size={18} />
-              Settings
-            </Link>
-          )}
-        </nav>
-        <div className="sidebar-bottom">
-          <div className="profile">
-            <span className="user-avatar">{initial.viewer.name[0]}</span>
-            <span>
-              <strong>{initial.viewer.name}</strong>
-              <small>{owner ? "Workspace owner" : "Workspace member"}</small>
-            </span>
-            <button
-              className="icon-button"
-              aria-label="Sign out"
-              disabled={pending}
-              onClick={() =>
-                perform(async () => {
-                  await request("auth/logout", {});
-                  window.location.href = "/login";
-                }, "logout")
-              }
-            >
-              {operation === "logout" ? (
-                <Loader2 size={17} className="w-spin" />
-              ) : (
-                <LogOut size={17} />
-              )}
-            </button>
-          </div>
-        </div>
-      </aside>
-      <div className="main-shell">
-        <header className={`topbar ${section === "chat" ? "chat-topbar" : ""}`}>
-          <div className="w-breadcrumb">
-            <strong>
-              {section === "workflows"
-                ? "Jobs & activity"
-                : section === "billing"
-                  ? "Billing & usage"
-                  : section === "settings"
-                    ? "Settings"
-                    : section === "integrations"
-                      ? "Integrations"
-                      : section === "agents"
-                        ? "AI Team"
-                        : section === "chat"
-                          ? "Chat with Alex"
-                          : "Dashboard"}
-            </strong>
-          </div>
-          <nav className="w-mobile-nav" aria-label="Workspace pages">
-            <Link
-              href="/dashboard/chat"
-              aria-current={section === "chat" ? "page" : undefined}
-            >
-              Chat with Alex
-            </Link>
-            <Link
-              href="/dashboard/workflows"
-              aria-current={section === "workflows" ? "page" : undefined}
-            >
-              Jobs
-              {completionBadge}
-            </Link>
-            <Link
-              href="/dashboard"
-              aria-current={section === "overview" ? "page" : undefined}
-            >
-              Dashboard
-            </Link>
-            <Link
-              href="/dashboard/agents"
-              aria-current={section === "agents" ? "page" : undefined}
-            >
-              AI Employees
-            </Link>
-            <Link
-              href="/dashboard/integrations"
-              aria-current={section === "integrations" ? "page" : undefined}
-            >
-              Integrations
-            </Link>
-            {owner && (
-              <Link
-                href="/dashboard/billing"
-                aria-current={section === "billing" ? "page" : undefined}
-              >
-                Billing &amp; usage
-              </Link>
-            )}
-            {owner && (
-              <Link
-                href="/dashboard/settings"
-                aria-current={section === "settings" ? "page" : undefined}
-              >
-                Settings
-              </Link>
-            )}
-          </nav>
-          <button
-            className="icon-button w-mobile-logout"
-            aria-label="Sign out"
-            disabled={pending}
-            onClick={() =>
-              perform(async () => {
-                await request("auth/logout", {});
-                window.location.href = "/login";
-              }, "logout")
-            }
-          >
-            <LogOut size={16} />
-          </button>
-        </header>
-        <div
-          className={`w-workspace-body ${assistantOpen && section === "agents" ? "has-assistant" : ""}`}
+    <WorkspaceFrame
+      viewer={initial.viewer}
+      business={initial.business.name}
+      section={section}
+      busy={pending}
+      badge={completionBadge}
+      onLogout={() =>
+        void perform(async () => {
+          await request("auth/logout", {});
+          window.location.href = "/login";
+        }, "logout")
+      }
+    >
+      <div
+        className={`w-workspace-body ${assistantOpen && section === "agents" ? "has-assistant" : ""}`}
+      >
+        <main
+          id="workspace-main"
+          key={section}
+          className={`main-content ${section === "chat" ? "ac-main-content" : ""}`}
         >
-          <main
-            key={section}
-            className={`main-content ${section === "chat" ? "ac-main-content" : ""}`}
+          {section === "agents" && !employeeId && (
+            <div className="page-heading">
+              <div>
+                <h1>{section === "agents" ? "Your AI team" : "Alex"}</h1>
+                <p>
+                  {section === "agents"
+                    ? "A small team. Clear roles. Work that moves forward."
+                    : "Try an inquiry and inspect the structured response."}
+                </p>
+              </div>
+              {owner && (
+                <button
+                  className="button primary"
+                  disabled={pending}
+                  onClick={() => {
+                    setEditing(null);
+                    setShowForm(true);
+                  }}
+                >
+                  <Plus size={17} />
+                  Add employee
+                </button>
+              )}
+            </div>
+          )}
+          {error && (
+            <div className="info-strip" role="alert">
+              {error}
+            </div>
+          )}
+          <section
+            className="panel w-editor"
+            hidden={!showForm}
+            inert={!showForm}
           >
-            {section === "agents" && (
-              <div className="page-heading">
-                <div>
-                  <h1>{section === "agents" ? "Your AI team" : "Alex"}</h1>
-                  <p>
-                    {section === "agents"
-                      ? "A small team. Clear roles. Work that moves forward."
-                      : "Try an inquiry and inspect the structured response."}
-                  </p>
-                </div>
-                {owner && (
+            <div className="w-panel-heading">
+              <span className="w-icon">
+                <Bot size={18} />
+              </span>
+              <div>
+                <h2>{editing ? "Edit agent" : "Add employee"}</h2>
+                <p>A clear purpose. A little direction. Ready to help.</p>
+              </div>
+            </div>
+            <form onSubmit={saveAgent} key={editing?.id || "new"}>
+              <fieldset disabled={pending} className="w-fieldset">
+                <label>
+                  Name
+                  <input
+                    name="name"
+                    required
+                    maxLength={60}
+                    defaultValue={editing?.name}
+                  />
+                </label>
+                <label>
+                  Role
+                  <select
+                    name="role"
+                    defaultValue={editing?.role || "Supervisor"}
+                  >
+                    <option>Supervisor</option>
+                    <option>Sales</option>
+                    <option>Booking</option>
+                    <option>Customer Support</option>
+                    <option>Marketing</option>
+                    <option>Research</option>
+                    <option>Operations</option>
+                    <option>Finance</option>
+                    <option>Custom</option>
+                  </select>
+                </label>
+                <label>
+                  Instructions
+                  <textarea
+                    name="instructions"
+                    rows={4}
+                    required
+                    minLength={10}
+                    maxLength={3000}
+                    defaultValue={editing?.instructions}
+                    placeholder="Describe what this agent should help with and how it should respond."
+                  />
+                </label>
+                <label>
+                  App calls per job
+                  <input
+                    name="toolLimit"
+                    type="number"
+                    min={1}
+                    max={MAX_EMPLOYEE_TOOL_LIMIT}
+                    required
+                    defaultValue={
+                      editing?.toolLimit ?? DEFAULT_EMPLOYEE_TOOL_LIMIT
+                    }
+                  />
+                  <small>
+                    Searches, reads, and changes share this bounded allowance.
+                    Saved results are reused when possible.
+                  </small>
+                </label>
+                <label>
+                  Status
+                  <select
+                    name="status"
+                    defaultValue={editing?.status || "active"}
+                  >
+                    <option value="active">Active</option>
+                    <option value="paused">Paused</option>
+                  </select>
+                </label>
+                <div className="form-footer">
                   <button
-                    className="button primary"
+                    type="button"
+                    className="button"
                     disabled={pending}
-                    onClick={() => {
+                    onClick={() => setShowForm(false)}
+                  >
+                    Cancel
+                  </button>
+                  <button className="button primary" disabled={pending}>
+                    {operation === "save" && (
+                      <Loader2 size={15} className="w-spin" />
+                    )}
+                    {operation === "save" ? "Saving…" : "Save agent"}
+                  </button>
+                </div>
+              </fieldset>
+            </form>
+          </section>
+          {section === "agents" ? (
+            <EmployeeDirectory
+              agents={agents}
+              employeeId={employeeId}
+              owner={owner}
+              pending={pending}
+              geminiEnabled={initial.geminiEnabled}
+              onEdit={(agent) => {
+                setEditing(agent);
+                setShowForm(true);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              onCreate={() => {
+                setEditing(null);
+                setShowForm(true);
+              }}
+              onRemove={(agent) => {
+                if (!window.confirm(`Remove ${agent.name} from your team?`))
+                  return;
+                void perform(async () => {
+                  await request(`agents/${agent.id}`, {}, "DELETE");
+                  const response = await fetch("/api/agents");
+                  if (!response.ok)
+                    throw new Error("Could not refresh employees.");
+                  setAgents(await response.json());
+                });
+              }}
+            />
+          ) : section === "workflows" ? (
+            <>
+              <div className="ao-work-tabs" role="group" aria-label="Work view">
+                <button
+                  aria-pressed={workView === "jobs"}
+                  onClick={() => setWorkView("jobs")}
+                >
+                  Jobs & approvals
+                </button>
+                <button
+                  aria-pressed={workView === "workflows"}
+                  onClick={() => {
+                    setAutomationsVisited(true);
+                    setWorkView("workflows");
+                  }}
+                >
+                  Automations
+                </button>
+              </div>
+              {automationsVisited && (
+                <div hidden={workView !== "workflows"}>
+                  <Workflows agents={agents} owner={owner} />
+                </div>
+              )}
+              <div hidden={workView !== "jobs"}>
+                <Jobs
+                  agents={agents}
+                  owner={owner}
+                  notifications={jobNotifications}
+                />
+              </div>
+            </>
+          ) : section === "billing" ? (
+            <WorkspaceControls />
+          ) : section === "settings" ? (
+            owner ? (
+              <>
+                <div className="ao-page-intro">
+                  <h1>Workspace settings</h1>
+                  <p>The context your employees use to do their best work.</p>
+                </div>
+                <BusinessSettings business={initial.business} />
+                <a className="button" href="/dashboard/billing">
+                  Billing &amp; usage
+                </a>
+              </>
+            ) : (
+              <p>Settings are available to workspace owners.</p>
+            )
+          ) : section === "integrations" ? (
+            <Integrations />
+          ) : section === "overview" ? (
+            <DashboardOverview
+              name={initial.viewer.name}
+              onboardingKey={`${initial.viewer.orgId}:${initial.viewer.id}`}
+              agents={agents}
+              owner={owner}
+              onChat={(draft) => {
+                sessionStorage.setItem("alex-dashboard-draft", draft);
+                window.location.href = "/dashboard/chat";
+              }}
+              onCreate={() => {
+                setEditing(null);
+                setShowForm(true);
+              }}
+            />
+          ) : (
+            <AgentChat
+              agents={agents}
+              geminiEnabled={initial.geminiEnabled}
+              onCreate={
+                owner
+                  ? () => {
                       setEditing(null);
                       setShowForm(true);
-                    }}
-                  >
-                    <Plus size={17} />
-                    Add employee
-                  </button>
-                )}
-              </div>
-            )}
-            {error && (
-              <div className="info-strip" role="alert">
-                {error}
-              </div>
-            )}
-            <section
-              className="panel w-editor"
-              hidden={!showForm}
-              inert={!showForm}
-            >
-              <div className="w-panel-heading">
-                <span className="w-icon">
-                  <Bot size={18} />
-                </span>
-                <div>
-                  <h2>{editing ? "Edit agent" : "Add employee"}</h2>
-                  <p>A clear purpose. A little direction. Ready to help.</p>
-                </div>
-              </div>
-              <form onSubmit={saveAgent} key={editing?.id || "new"}>
-                <fieldset disabled={pending} className="w-fieldset">
-                  <label>
-                    Name
-                    <input
-                      name="name"
-                      required
-                      maxLength={60}
-                      defaultValue={editing?.name}
-                    />
-                  </label>
-                  <label>
-                    Role
-                    <select
-                      name="role"
-                      defaultValue={editing?.role || "Supervisor"}
-                    >
-                      <option>Supervisor</option>
-                      <option>Sales</option>
-                      <option>Booking</option>
-                      <option>Customer Support</option>
-                      <option>Marketing</option>
-                      <option>Research</option>
-                      <option>Operations</option>
-                      <option>Finance</option>
-                      <option>Custom</option>
-                    </select>
-                  </label>
-                  <label>
-                    Instructions
-                    <textarea
-                      name="instructions"
-                      rows={4}
-                      required
-                      minLength={10}
-                      maxLength={3000}
-                      defaultValue={editing?.instructions}
-                      placeholder="Describe what this agent should help with and how it should respond."
-                    />
-                  </label>
-                  <label>
-                    App calls per job
-                    <input
-                      name="toolLimit"
-                      type="number"
-                      min={1}
-                      max={MAX_EMPLOYEE_TOOL_LIMIT}
-                      required
-                      defaultValue={
-                        editing?.toolLimit ?? DEFAULT_EMPLOYEE_TOOL_LIMIT
-                      }
-                    />
-                    <small>
-                      Searches, reads, and changes share this bounded allowance.
-                      Saved results are reused when possible.
-                    </small>
-                  </label>
-                  <label>
-                    Status
-                    <select
-                      name="status"
-                      defaultValue={editing?.status || "active"}
-                    >
-                      <option value="active">Active</option>
-                      <option value="paused">Paused</option>
-                    </select>
-                  </label>
-                  <div className="form-footer">
-                    <button
-                      type="button"
-                      className="button"
-                      disabled={pending}
-                      onClick={() => setShowForm(false)}
-                    >
-                      Cancel
-                    </button>
-                    <button className="button primary" disabled={pending}>
-                      {operation === "save" && (
-                        <Loader2 size={15} className="w-spin" />
-                      )}
-                      {operation === "save" ? "Saving…" : "Save agent"}
-                    </button>
-                  </div>
-                </fieldset>
-              </form>
-            </section>
-            {section === "agents" ? (
-              <section className="panel w-agents">
-                <div className="w-panel-heading">
-                  <span className="w-icon">
-                    <Users size={18} />
-                  </span>
-                  <div>
-                    <h2>
-                      Your employees{" "}
-                      <span className="w-count">{agents.length}</span>
-                    </h2>
-                    <p>
-                      Set the direction. Give each employee a clear purpose.
-                    </p>
-                  </div>
-                </div>
-                {agents.length ? (
-                  <div className="table-scroll">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>Agent</th>
-                          <th>Role</th>
-                          <th>Status</th>
-                          <th>Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {agents.map((agent, index) => (
-                          <tr
-                            key={agent.id}
-                            style={{
-                              animationDelay: `${Math.min(index, 7) * 35}ms`,
-                            }}
-                          >
-                            <td>
-                              <span className="w-agent-name">
-                                <span className="w-agent-avatar">
-                                  <Bot size={19} />
-                                </span>
-                                <span>
-                                  <strong>{agent.name}</strong>
-                                  <small className="employee-purpose">
-                                    {agent.role === "Supervisor"
-                                      ? "Coordinates your team"
-                                      : agent.role === "Sales"
-                                        ? "Moves conversations forward"
-                                        : "Keeps your calendar moving"}
-                                  </small>
-                                </span>
-                              </span>
-                            </td>
-                            <td>
-                              <details className="employee-profile">
-                                <summary>
-                                  {agent.role}
-                                  <ChevronRight size={13} />
-                                </summary>
-                                <p>
-                                  {agent.instructions ||
-                                    "No instructions yet. Ask your workspace owner to define this employee’s role."}
-                                </p>
-                              </details>
-                            </td>
-                            <td>
-                              <span className={`w-status ${agent.status}`}>
-                                <i />
-                                {agent.status}
-                              </span>
-                            </td>
-                            <td>
-                              {owner && (
-                                <>
-                                  <button
-                                    className="button"
-                                    disabled={pending}
-                                    onClick={() => {
-                                      setEditing(agent);
-                                      setShowForm(true);
-                                    }}
-                                  >
-                                    Edit
-                                  </button>{" "}
-                                  <button
-                                    className="button"
-                                    disabled={pending}
-                                    onClick={() => {
-                                      if (
-                                        !window.confirm(
-                                          `Remove ${agent.name} from your team?`,
-                                        )
-                                      )
-                                        return;
-                                      void perform(async () => {
-                                        await request(
-                                          `agents/${agent.id}`,
-                                          {},
-                                          "DELETE",
-                                        );
-                                        const response =
-                                          await fetch("/api/agents");
-                                        if (!response.ok)
-                                          throw new Error(
-                                            "Could not refresh employees.",
-                                          );
-                                        setAgents(await response.json());
-                                      });
-                                    }}
-                                  >
-                                    Remove
-                                  </button>
-                                </>
-                              )}{" "}
-                              <button
-                                className="button"
-                                onClick={() => {
-                                  setAssistantAgentId(agent.id);
-                                  setAssistantOpen(true);
-                                }}
-                              >
-                                Open chat <ArrowUpRight size={13} />
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : (
-                  <div className="empty">
-                    <Bot size={28} />
-                    <h2>Create your first agent</h2>
-                    <p>Add a name, role, and instructions to get started.</p>
-                  </div>
-                )}
-              </section>
-            ) : section === "workflows" ? (
-              <Jobs
-                agents={agents}
-                owner={owner}
-                notifications={jobNotifications}
-              />
-            ) : section === "billing" ? (
-              <WorkspaceControls />
-            ) : section === "settings" ? (
-              owner ? (
-                <>
-                  <BusinessSettings business={initial.business} />
-                  <a className="button" href="/dashboard/billing">
-                    Billing &amp; usage
-                  </a>
-                </>
-              ) : (
-                <p>Settings are available to workspace owners.</p>
-              )
-            ) : section === "integrations" ? (
-              <Integrations />
-            ) : section === "overview" ? (
-              <DashboardOverview
-                name={initial.viewer.name}
-                onboardingKey={`${initial.viewer.orgId}:${initial.viewer.id}`}
-                agents={agents}
-                owner={owner}
-                onChat={(draft) => {
-                  sessionStorage.setItem("alex-dashboard-draft", draft);
-                  window.location.href = "/dashboard/chat";
-                }}
-                onCreate={() => {
-                  setEditing(null);
-                  setShowForm(true);
-                }}
-              />
-            ) : (
-              <AgentChat
-                agents={agents}
-                geminiEnabled={initial.geminiEnabled}
-                onCreate={
-                  owner
-                    ? () => {
-                        setEditing(null);
-                        setShowForm(true);
-                      }
-                    : undefined
-                }
-              />
-            )}
-          </main>
-          {section === "agents" && (
-            <aside
-              ref={assistantPanel}
-              id="workspace-assistant"
-              className="agent-assistant"
-              hidden={!assistantOpen}
-              inert={!assistantOpen}
-              aria-label="Auvantra AI assistant"
-            >
-              <AgentChat
-                compact
-                agentId={assistantAgentId}
-                onAgentChange={setAssistantAgentId}
-                agents={agents}
-                geminiEnabled={initial.geminiEnabled}
-                onClose={closeAssistant}
-                onCreate={
-                  owner
-                    ? () => {
-                        setEditing(null);
-                        setShowForm(true);
-                      }
-                    : undefined
-                }
-              />
-            </aside>
+                    }
+                  : undefined
+              }
+            />
           )}
-        </div>
-        {section === "agents" && !assistantOpen && (
-          <button
-            ref={assistantLauncher}
-            aria-controls="workspace-assistant"
-            className="ac-launcher"
-            aria-label="Open assistant"
-            aria-expanded={false}
-            onClick={() => setAssistantOpen(true)}
+        </main>
+        {section === "agents" && (
+          <aside
+            ref={assistantPanel}
+            id="workspace-assistant"
+            className="agent-assistant"
+            hidden={!assistantOpen}
+            inert={!assistantOpen}
+            aria-label="Auvantra AI assistant"
           >
-            <Sparkles size={17} />
-            <span>Ask AI</span>
-          </button>
+            <AgentChat
+              compact
+              agentId={assistantAgentId}
+              onAgentChange={setAssistantAgentId}
+              agents={agents}
+              geminiEnabled={initial.geminiEnabled}
+              onClose={closeAssistant}
+              onCreate={
+                owner
+                  ? () => {
+                      setEditing(null);
+                      setShowForm(true);
+                    }
+                  : undefined
+              }
+            />
+          </aside>
         )}
       </div>
-    </div>
+      {section === "agents" && !assistantOpen && (
+        <button
+          ref={assistantLauncher}
+          aria-controls="workspace-assistant"
+          className="ac-launcher"
+          aria-label="Open assistant"
+          aria-expanded={false}
+          onClick={() => setAssistantOpen(true)}
+        >
+          <Sparkles size={17} />
+          <span>Ask AI</span>
+        </button>
+      )}
+    </WorkspaceFrame>
   );
 }

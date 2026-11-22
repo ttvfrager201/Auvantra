@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { BrandLogo } from "@/components/brand-logo";
 import { runtimeRole } from "@/lib/deployment";
 import { backendJson } from "@/lib/backend-workspace";
 import { requireBillingAdmin } from "@/lib/billing-admin";
@@ -25,7 +27,14 @@ export default async function BillingAdmin() {
     outliers: { organization_id: string; quantity: number }[];
   }[];
   return (
-    <main style={{ maxWidth: 1100, margin: "40px auto", padding: 24 }}>
+    <main className="agentos ao-admin">
+      <header>
+        <Link href="/dashboard">
+          <BrandLogo size={38} />
+          AgentOS
+        </Link>
+        <Link href="/dashboard/billing">Workspace billing</Link>
+      </header>
       <h1>Contribution &amp; costs</h1>
       <p>
         70% target contribution margin. Recorded costs may be incomplete or

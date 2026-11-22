@@ -576,7 +576,9 @@ export function AgentChat({
         </div>
       </header>
       <div className="ac-agent-row">
-        <Bot size={14} />
+        <span className="ao-mini-persona" aria-hidden="true">
+          A
+        </span>
         <label className="sr-only" htmlFor={`${inputId}-agent`}>
           Chat with agent
         </label>
@@ -772,7 +774,7 @@ export function AgentChat({
                   <details>
                     <summary>
                       <Code2 size={13} />
-                      Validated JSON
+                      Technical details
                       <ChevronRight size={12} />
                     </summary>
                     <pre>

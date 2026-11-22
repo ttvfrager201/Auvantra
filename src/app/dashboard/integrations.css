@@ -24,7 +24,7 @@
   margin: 0;
   padding: 24px;
   overflow: hidden;
-  background: #e6f0fc;
+  background: var(--ui-subtle, #e6f0fc);
 }
 .integrations-page {
   display: flex;
@@ -49,18 +49,18 @@
   font-size: 20px;
   font-weight: 650;
   letter-spacing: -0.4px;
-  color: #172b45;
+  color: var(--ui-ink, #172b45);
 }
 .integrations-heading p {
-  color: #586b80;
+  color: var(--ui-muted, #586b80);
   font-size: 12px;
   margin-top: 3px;
 }
 .integrations-marketplace {
   padding: 3px 9px;
-  background: #f6f9fc;
+  background: var(--ui-surface, #f6f9fc);
   border-radius: 20px;
-  color: #172b45;
+  color: var(--ui-ink, #172b45);
   font-size: 10px;
   font-weight: 600;
 }
@@ -78,22 +78,22 @@
   gap: 4px;
   padding: 13px 14px;
   border-radius: 12px;
-  background: #e6f0fc;
+  background: var(--ui-subtle, #e6f0fc);
 }
 .integrations-stats svg {
-  color: #2868ad;
+  color: var(--ui-accent, #2868ad);
   width: 15px;
   height: 15px;
   margin-bottom: 2px;
 }
 .integrations-stats strong {
-  color: #172b45;
+  color: var(--ui-ink, #172b45);
   font-size: 16px;
   font-weight: 650;
   line-height: 1.3;
 }
 .integrations-stats span {
-  color: #586b80;
+  color: var(--ui-muted, #586b80);
   font-size: 10px;
 }
 .integrations-views {
@@ -109,17 +109,17 @@
   border: 0;
   border-radius: 20px;
   background: transparent;
-  color: #586b80;
+  color: var(--ui-muted, #586b80);
   font-size: 12px;
   font-weight: 550;
 }
 .integrations-views button:hover {
-  background: #f6f9fc;
-  color: #172b45;
+  background: var(--ui-surface, #f6f9fc);
+  color: var(--ui-ink, #172b45);
 }
 .integrations-views button[aria-pressed="true"] {
-  color: #172b45;
-  background: #f6f9fc;
+  color: var(--ui-ink, #172b45);
+  background: var(--ui-surface, #f6f9fc);
 }
 .integrations-catalog {
   flex: 1;
@@ -132,7 +132,7 @@
   padding: 0 4px 12px 0;
 }
 .integrations-catalog:focus-visible {
-  outline: 2px solid #dce5ee;
+  outline: 2px solid var(--ui-line, #dce5ee);
   outline-offset: -2px;
   border-radius: 10px;
 }
@@ -146,7 +146,7 @@
 }
 .week-two .integrations-list-heading h2 {
   font-size: 14px;
-  color: #172b45;
+  color: var(--ui-ink, #172b45);
   font-weight: 600;
   letter-spacing: -0.2px;
 }
@@ -156,7 +156,7 @@
   gap: 5px;
   border: 0;
   background: transparent;
-  color: #586b80;
+  color: var(--ui-muted, #586b80);
   font-size: 10px;
   padding: 3px 0 3px 6px;
 }
@@ -173,7 +173,7 @@
   min-height: 64px;
   padding: 13px 12px;
   border-radius: 12px;
-  background: #e6f0fc;
+  background: var(--ui-subtle, #e6f0fc);
 }
 .integration-card-info {
   display: flex;
@@ -192,27 +192,27 @@
   height: 32px;
   flex-shrink: 0;
   border-radius: 8px;
-  background: #e6f0fc;
-  color: #2868ad;
+  background: var(--ui-subtle, #e6f0fc);
+  color: var(--ui-accent, #2868ad);
 }
 .integration-icon img {
   position: absolute;
   width: 21px;
   height: 21px;
   object-fit: contain;
-  background: #e6f0fc;
+  background: var(--ui-subtle, #e6f0fc);
 }
 .week-two .integration-card-info h3 {
   font-size: 13px;
   font-weight: 600;
   letter-spacing: -0.1px;
-  color: #172b45;
+  color: var(--ui-ink, #172b45);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .integration-card-info p {
-  color: #586b80;
+  color: var(--ui-muted, #586b80);
   font-size: 11px;
   margin-top: 3px;
   overflow: hidden;
@@ -231,25 +231,25 @@
   gap: 3px;
   padding: 2px 7px;
   border-radius: 20px;
-  color: #586b80;
-  background: #f6f9fc;
+  color: var(--ui-muted, #586b80);
+  background: var(--ui-surface, #f6f9fc);
   font-size: 10px;
   line-height: 1.5;
   white-space: nowrap;
 }
 .integration-row-actions button {
-  border: 1px solid #dce5ee;
+  border: 1px solid var(--ui-line, #dce5ee);
   background: transparent;
-  color: #172b45;
+  color: var(--ui-ink, #172b45);
   border-radius: 20px;
   padding: 3px 13px;
   font-size: 12px;
   font-weight: 550;
 }
 .integration-row-actions button:hover {
-  border-color: #dce5ee;
-  background: #e6f0fc;
-  color: #172b45;
+  border-color: var(--ui-line, #dce5ee);
+  background: var(--ui-subtle, #e6f0fc);
+  color: var(--ui-ink, #172b45);
 }
 .week-two .integrations-search {
   display: flex;
@@ -258,9 +258,9 @@
   gap: 9px;
   padding: 0 13px;
   margin: 0;
-  border: 1px solid #dce5ee;
+  border: 1px solid var(--ui-line, #dce5ee);
   border-radius: 22px;
-  color: #586b80;
+  color: var(--ui-muted, #586b80);
 }
 .week-two .integrations-search input {
   min-width: 0;
@@ -269,14 +269,14 @@
   border: 0;
   box-shadow: none;
   font-size: 12px;
-  color: #172b45;
+  color: var(--ui-ink, #172b45);
 }
 .week-two .integrations-search input:focus {
   outline: none;
   box-shadow: none;
 }
 .integrations-search:focus-within {
-  outline: 2px solid #dce5ee;
+  outline: 2px solid var(--ui-line, #dce5ee);
   outline-offset: 2px;
 }
 .integrations-categories {
@@ -291,21 +291,21 @@
   width: auto;
   min-width: 0;
   padding: 4px 10px;
-  border: 1px solid #dce5ee;
+  border: 1px solid var(--ui-line, #dce5ee);
   border-radius: 20px;
   background: transparent;
-  color: #172b45;
+  color: var(--ui-ink, #172b45);
   font-size: 11px;
   text-transform: capitalize;
 }
 .week-two .integrations-categories select {
   max-width: 175px;
-  background: #e6f0fc;
+  background: var(--ui-subtle, #e6f0fc);
 }
 .integrations-categories button[aria-pressed="true"] {
-  background: #ece8f1;
-  color: #2868ad;
-  border-color: #dce5ee;
+  background: var(--ui-subtle, #ece8f1);
+  color: var(--ui-accent, #2868ad);
+  border-color: var(--ui-line, #dce5ee);
 }
 .integrations-grid {
   display: grid;
@@ -315,9 +315,9 @@
 .integration-card {
   min-width: 0;
   padding: 13px;
-  border: 1px solid #dce5ee;
+  border: 1px solid var(--ui-line, #dce5ee);
   border-radius: 12px;
-  background: #e6f0fc;
+  background: var(--ui-subtle, #e6f0fc);
 }
 .integration-card > button {
   display: flex;
@@ -328,16 +328,16 @@
   min-height: 30px;
   padding: 5px 10px;
   margin-top: 12px;
-  border: 1px solid #dce5ee;
+  border: 1px solid var(--ui-line, #dce5ee);
   border-radius: 20px;
   background: transparent;
-  color: #172b45;
+  color: var(--ui-ink, #172b45);
   font-size: 12px;
   font-weight: 550;
 }
 .integration-card > button:hover:not(:disabled) {
-  border-color: #dce5ee;
-  background: #e6f0fc;
+  border-color: var(--ui-line, #dce5ee);
+  background: var(--ui-subtle, #e6f0fc);
 }
 .integrations-permissions-intro {
   display: flex;
@@ -345,29 +345,29 @@
   gap: 8px;
   padding: 12px;
   margin-bottom: 12px;
-  border: 1px solid #dce5ee;
+  border: 1px solid var(--ui-line, #dce5ee);
   border-radius: 10px;
-  background: #e6f0fc;
-  color: #586b80;
+  background: var(--ui-subtle, #e6f0fc);
+  color: var(--ui-muted, #586b80);
   font-size: 11px;
   line-height: 1.6;
 }
 .integrations-permissions-intro > svg {
   flex-shrink: 0;
   margin-top: 1px;
-  color: #2868ad;
+  color: var(--ui-accent, #2868ad);
 }
 .integrations-empty {
   padding: 44px 16px;
   text-align: center;
-  color: #586b80;
+  color: var(--ui-muted, #586b80);
 }
 .integrations-empty > svg {
   display: block;
   margin: 0 auto 12px;
 }
 .integrations-empty h2 {
-  color: #172b45;
+  color: var(--ui-ink, #172b45);
 }
 .integrations-empty p {
   max-width: 310px;
@@ -381,10 +381,10 @@
   width: 52px;
   height: 52px;
   margin: 0 auto 18px;
-  border: 1px solid #dce5ee;
+  border: 1px solid var(--ui-line, #dce5ee);
   border-radius: 14px;
-  background: #e6f0fc;
-  color: #2868ad;
+  background: var(--ui-subtle, #e6f0fc);
+  color: var(--ui-accent, #2868ad);
 }
 .integration-accounts-empty > button,
 .integrations-more {
@@ -392,10 +392,10 @@
   align-items: center;
   gap: 7px;
   padding: 8px 16px;
-  border: 1px solid #dce5ee;
+  border: 1px solid var(--ui-line, #dce5ee);
   border-radius: 20px;
-  background: #e6f0fc;
-  color: #172b45;
+  background: var(--ui-subtle, #e6f0fc);
+  color: var(--ui-ink, #172b45);
   font-size: 12px;
 }
 .integrations-more {
@@ -410,13 +410,13 @@
   padding: 10px 12px;
   margin-bottom: 12px;
   border-radius: 8px;
-  color: #172b45;
-  background: #f6f9fc;
+  color: var(--ui-ink, #172b45);
+  background: var(--ui-surface, #f6f9fc);
   font-size: 11px;
 }
 .integrations-confirming {
-  color: #172b45;
-  background: #e6f0fc;
+  color: var(--ui-ink, #172b45);
+  background: var(--ui-subtle, #e6f0fc);
 }
 .integrations-error {
   display: flex;
@@ -425,15 +425,15 @@
   gap: 12px;
   padding: 12px;
   margin-bottom: 12px;
-  border: 1px solid #754559;
+  border: 1px solid var(--ui-line, #754559);
   border-radius: 10px;
-  background: #f6f9fc;
-  color: #172b45;
+  background: var(--ui-surface, #f6f9fc);
+  color: var(--ui-ink, #172b45);
   font-size: 12px;
 }
 .integrations-error button {
   flex-shrink: 0;
-  border: 1px solid #95647a;
+  border: 1px solid var(--ui-line, #95647a);
   border-radius: 6px;
   background: transparent;
   padding: 5px 10px;
@@ -444,21 +444,21 @@
   gap: 10px;
   padding: 12px;
   margin-bottom: 12px;
-  border: 1px solid #dce5ee;
+  border: 1px solid var(--ui-line, #dce5ee);
   border-radius: 10px;
-  background: #f6f9fc;
-  color: #172b45;
+  background: var(--ui-surface, #f6f9fc);
+  color: var(--ui-ink, #172b45);
   font-size: 12px;
 }
 .integrations-success p {
-  color: #586b80;
+  color: var(--ui-muted, #586b80);
   font-size: 11px;
 }
 .integrations-success > button {
   margin-left: auto;
   border: 0;
   background: transparent;
-  color: #586b80;
+  color: var(--ui-muted, #586b80);
 }
 .integrations-page button {
   transition:
@@ -470,7 +470,7 @@
   position: fixed;
   inset: 0;
   z-index: 100;
-  background: #e6f0fc;
+  background: var(--ui-overlay, #e6f0fc);
   backdrop-filter: blur(4px);
 }
 .integration-manage-dialog {
@@ -484,10 +484,10 @@
   width: min(690px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   padding: 14px 12px 12px;
-  border: 1px solid #dce5ee;
+  border: 1px solid var(--ui-line, #dce5ee);
   border-radius: 16px;
-  background: #e6f0fc;
-  color: #172b45;
+  background: var(--ui-subtle, #e6f0fc);
+  color: var(--ui-ink, #172b45);
   box-shadow: none;
   font-family: var(--font-geist-sans), sans-serif;
   font-size: 13px;
@@ -500,7 +500,7 @@
   gap: 9px;
   flex-shrink: 0;
   padding-bottom: 16px;
-  border-bottom: 1px solid #dce5ee;
+  border-bottom: 1px solid var(--ui-line, #dce5ee);
 }
 .integration-dialog-heading h2 {
   font-family: inherit;
@@ -511,7 +511,7 @@
 .integration-dialog-heading p {
   margin-top: 3px;
   font-size: 11px;
-  color: #586b80;
+  color: var(--ui-muted, #586b80);
 }
 .integration-dialog-heading > .integration-status {
   margin-left: auto;
@@ -529,11 +529,11 @@
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: #172b45;
+  color: var(--ui-ink, #172b45);
 }
 .integration-dialog-close:hover {
-  background: #e6f0fc;
-  color: #172b45;
+  background: var(--ui-subtle, #e6f0fc);
+  color: var(--ui-ink, #172b45);
 }
 .integration-dialog-body {
   min-height: 0;
@@ -544,7 +544,7 @@
   padding: 6px 0 0;
 }
 .integration-field-caption {
-  color: #172b45;
+  color: var(--ui-ink, #172b45);
   font-size: 12px;
   margin: 13px 0 10px;
 }
@@ -554,7 +554,7 @@
   gap: 3px;
   min-width: 0;
   padding: 11px;
-  background: #e6f0fc;
+  background: var(--ui-subtle, #e6f0fc);
   border-radius: 9px;
 }
 .integration-account-detail strong {
@@ -563,11 +563,11 @@
   overflow-wrap: anywhere;
 }
 .integration-account-detail span {
-  color: #172b45;
+  color: var(--ui-ink, #172b45);
   font-size: 11px;
 }
 .integration-account-detail small {
-  color: #586b80;
+  color: var(--ui-muted, #586b80);
   font-size: 10px;
   overflow-wrap: anywhere;
 }
@@ -581,7 +581,7 @@
   padding: 11px;
   border: 0;
   border-radius: 9px;
-  background: #e6f0fc;
+  background: var(--ui-subtle, #e6f0fc);
 }
 .integration-agent-card legend {
   display: flex;
@@ -591,12 +591,12 @@
   width: 100%;
   margin: 0 0 5px;
   padding: 0;
-  color: #172b45;
+  color: var(--ui-ink, #172b45);
   font-size: 13px;
   font-weight: 600;
 }
 .integration-agent-card legend svg {
-  color: #2868ad;
+  color: var(--ui-accent, #2868ad);
 }
 .integration-agent-card label {
   display: flex;
@@ -606,7 +606,7 @@
   gap: 9px;
   min-height: 33px;
   margin: 0;
-  color: #172b45;
+  color: var(--ui-ink, #172b45);
   font-size: 13px;
   font-weight: 400;
   cursor: pointer;
@@ -620,24 +620,24 @@
   flex-shrink: 0;
   margin: 0;
   padding: 0;
-  border: 1px solid #dce5ee;
+  border: 1px solid var(--ui-line, #dce5ee);
   border-radius: 50%;
   background: transparent;
   cursor: pointer;
 }
 .integration-agent-card input[type="radio"]:checked {
-  background: #eeecef;
-  border-color: #dce5ee;
+  background: var(--ui-subtle, #eeecef);
+  border-color: var(--ui-line, #dce5ee);
 }
 .integration-agent-card input[type="radio"]:checked::before {
   content: "";
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #e6f0fc;
+  background: var(--ui-subtle, #e6f0fc);
 }
 .integration-agent-card input:focus-visible {
-  outline: 2px solid #dce5ee;
+  outline: 2px solid var(--ui-line, #dce5ee);
   outline-offset: 3px;
 }
 .integration-dialog-footer {
@@ -654,40 +654,40 @@
   gap: 6px;
   min-height: 34px;
   padding: 6px 14px;
-  border: 1px solid #dce5ee;
+  border: 1px solid var(--ui-line, #dce5ee);
   border-radius: 22px;
   background: transparent;
-  color: #172b45;
+  color: var(--ui-ink, #172b45);
   font-family: inherit;
   font-size: 12px;
   white-space: nowrap;
 }
 .integration-dialog-footer .integration-save {
   flex: 1;
-  background: #eeecef;
-  border-color: #dce5ee;
-  color: #2868ad;
+  background: var(--ui-accent, #eeecef);
+  border-color: var(--ui-line, #dce5ee);
+  color: var(--ui-accent, #2868ad);
   font-weight: 550;
 }
 .integration-dialog-footer .integration-save:hover:not(:disabled) {
-  background: #d9cbe8;
-  border-color: #dce5ee;
+  background: var(--ui-accent, #d9cbe8);
+  border-color: var(--ui-line, #dce5ee);
 }
 .integration-dialog-footer .integration-disconnect {
-  color: #586b80;
-  border-color: #dce5ee;
+  color: var(--ui-muted, #586b80);
+  border-color: var(--ui-line, #dce5ee);
 }
 .integration-dialog-footer .integration-disconnect:hover:not(:disabled) {
-  background: #f6f9fc;
-  border-color: #a34c60;
+  background: var(--ui-surface, #f6f9fc);
+  border-color: var(--ui-line, #a34c60);
 }
 .integration-dialog-error {
-  color: #172b45;
+  color: var(--ui-ink, #172b45);
   padding: 10px;
   margin-top: 10px;
-  border: 1px solid #dce5ee;
+  border: 1px solid var(--ui-line, #dce5ee);
   border-radius: 8px;
-  background: #f6f9fc;
+  background: var(--ui-surface, #f6f9fc);
   font-size: 12px;
 }
 .integration-disconnect-confirm {
@@ -699,13 +699,13 @@
   padding-top: 6px;
 }
 .integration-disconnect-confirm strong {
-  color: #172b45;
+  color: var(--ui-ink, #172b45);
   font-weight: 550;
   font-size: 12px;
 }
 .integration-disconnect-confirm p {
   margin-top: 3px;
-  color: #586b80;
+  color: var(--ui-muted, #586b80);
   font-size: 11px;
 }
 .integration-disconnect-confirm > div:last-child {
@@ -839,10 +839,10 @@
   min-width: 0;
   min-height: 40px;
   padding: 9px 11px;
-  border: 1px solid #dce5ee;
+  border: 1px solid var(--ui-line, #dce5ee);
   border-radius: 10px;
-  background: #e6f0fc;
-  color: #172b45;
+  background: var(--ui-subtle, #e6f0fc);
+  color: var(--ui-ink, #172b45);
   font-size: 12px;
 }
 .integrations-page-discover .integrations-grid {

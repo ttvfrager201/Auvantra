@@ -1,0 +1,2080 @@
+﻿/* AgentOS product system. Warm neutral space, the existing mark's restrained iris. */
+.agentos,
+html[data-agentos-theme="light"] {
+  --ui-canvas: #f7f6f2;
+  --ui-surface: #fffefa;
+  --ui-subtle: #eeede7;
+  --ui-ink: #2e2b36;
+  --ui-muted: #706c77;
+  --ui-line: #dedbd4;
+  --ui-accent: #65508e;
+  --ui-accent-soft: #eee8f5;
+  --ui-on-accent: #fff;
+  --ui-success: #3c725c;
+  --ui-warning: #90652d;
+  --ui-danger: #ad424b;
+  --ui-overlay: #211e2c66;
+  --ui-shadow: 0 12px 35px #2923330c;
+}
+.agentos[data-theme="dark"],
+html[data-agentos-theme="dark"] {
+  --ui-canvas: #1b1a20;
+  --ui-surface: #242329;
+  --ui-subtle: #2c2a32;
+  --ui-ink: #efede8;
+  --ui-muted: #b0abb7;
+  --ui-line: #3c3943;
+  --ui-accent: #c5b2e7;
+  --ui-accent-soft: #393044;
+  --ui-on-accent: #231b30;
+  --ui-success: #93c7ac;
+  --ui-warning: #dfbc82;
+  --ui-danger: #efa0a7;
+  --ui-overlay: #09080bb3;
+  --ui-shadow: 0 12px 35px #0002;
+  color-scheme: dark;
+}
+.agentos {
+  --ink: var(--ui-ink);
+  --muted: var(--ui-muted);
+  --line: var(--ui-line);
+  --green: var(--ui-accent);
+  --bg: var(--ui-canvas);
+  --surface: var(--ui-surface);
+  background: var(--ui-canvas);
+  color: var(--ui-ink);
+  font:
+    14px/1.5 var(--font-geist-sans),
+    sans-serif;
+  min-height: 100dvh;
+}
+.agentos :is(h1, h2, h3) {
+  font-family: inherit;
+  color: var(--ui-ink);
+  letter-spacing: -0.025em;
+}
+.agentos :is(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 4px;
+}
+.agentos :is(button, a) {
+  transition:
+    background-color 0.16s,
+    color 0.16s,
+    border-color 0.16s,
+    box-shadow 0.16s;
+}
+.agentos button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.agentos button:active:not(:disabled) {
+  translate: 0 1px;
+}
+.agentos .ao-sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 50;
+  width: 244px;
+  display: flex;
+  flex-direction: column;
+  padding: 27px 16px 16px;
+  background: var(--ui-canvas);
+  border-right: 1px solid var(--ui-line);
+  transition:
+    width 0.22s ease,
+    transform 0.22s ease;
+  overflow-y: auto;
+}
+.ao-brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 9px;
+}
+.ao-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -1px;
+  white-space: nowrap;
+}
+.ao-brand img {
+  border-radius: 11px;
+}
+.ao-workspace {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  padding: 16px 8px;
+  margin: 25px 0 18px;
+  border-top: 1px solid var(--ui-line);
+  border-bottom: 1px solid var(--ui-line);
+}
+.ao-workspace > span,
+.ao-avatar {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--ui-subtle);
+  font-size: 13px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.ao-workspace div,
+.ao-account div {
+  min-width: 0;
+}
+.ao-workspace strong,
+.ao-account strong {
+  display: block;
+  max-width: 155px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 550;
+}
+.ao-workspace small,
+.ao-account small {
+  display: block;
+  font-size: 11px;
+  color: var(--ui-muted);
+  margin-top: 3px;
+}
+.ao-sidebar nav a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  border-radius: 8px;
+  padding: 11px 13px;
+  color: var(--ui-muted);
+  margin: 3px 0;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.ao-sidebar nav a:hover {
+  background: var(--ui-subtle);
+  color: var(--ui-ink);
+}
+.ao-sidebar nav a.is-active {
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+  font-weight: 600;
+}
+.ao-sidebar nav a.is-active::before {
+  content: "";
+  position: absolute;
+  width: 3px;
+  height: 16px;
+  background: var(--ui-accent);
+  border-radius: 4px;
+  left: -7px;
+}
+.ao-nav-caption {
+  font-size: 11px;
+  color: var(--ui-muted);
+  margin: 27px 13px 9px;
+}
+.ao-sidebar-foot {
+  margin-top: auto;
+  padding-top: 34px;
+}
+.ao-sidebar-foot > button {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  align-items: center;
+  background: none;
+  border: 0;
+  padding: 11px 13px;
+  color: var(--ui-muted);
+  font-size: 12px;
+  border-radius: 8px;
+}
+.ao-sidebar-foot > button:hover {
+  background: var(--ui-subtle);
+}
+.ao-account {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-top: 1px solid var(--ui-line);
+  margin-top: 16px;
+  padding-top: 18px;
+}
+.ao-account div {
+  flex: 1;
+}
+.ao-account button,
+.ao-topbar button,
+.ao-mobile-close {
+  display: grid;
+  place-items: center;
+  background: none;
+  border: 0;
+  color: var(--ui-muted);
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: 8px;
+}
+.ao-content {
+  margin-left: 244px;
+  min-width: 0;
+  transition: margin-left 0.22s ease;
+}
+.ao-topbar {
+  height: 72px;
+  padding: 0 36px;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  border-bottom: 1px solid var(--ui-line);
+  background: var(--ui-canvas);
+}
+.ao-topbar > div {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+.ao-topbar strong {
+  color: var(--ui-ink);
+  font-weight: 500;
+}
+.ao-top-theme {
+  margin-left: auto;
+}
+.ao-topbar .ao-menu,
+.ao-mobile-close {
+  display: none;
+}
+.ao-skip {
+  position: fixed;
+  left: 16px;
+  top: -100px;
+  padding: 12px;
+  background: var(--ui-surface);
+  z-index: 100;
+}
+.ao-skip:focus {
+  top: 12px;
+}
+.agentos.is-collapsed .ao-sidebar {
+  width: 82px;
+  padding-inline: 12px;
+}
+.agentos.is-collapsed .ao-content {
+  margin-left: 82px;
+}
+.is-collapsed
+  :is(
+    .ao-brand > span,
+    .ao-workspace > div,
+    .ao-nav-caption,
+    .ao-sidebar nav a > span,
+    .ao-sidebar-foot > button > span,
+    .ao-account > div
+  ) {
+  display: none;
+}
+.is-collapsed .ao-brand-row {
+  padding: 0 9px;
+}
+.is-collapsed .ao-workspace {
+  justify-content: center;
+  padding-inline: 0;
+}
+.is-collapsed .ao-account {
+  flex-direction: column;
+}
+.is-collapsed .ao-sidebar nav a {
+  justify-content: center;
+  padding-inline: 10px;
+}
+.agentos .main-content {
+  max-width: 1560px;
+  margin: 0 auto;
+  width: 100%;
+  padding: 34px 38px 64px;
+}
+.agentos .w-workspace-body {
+  min-height: calc(100dvh - 72px);
+}
+.agentos .page-heading {
+  margin: 0 0 30px;
+  align-items: center;
+}
+.agentos .page-heading h1,
+.ao-page-intro h1 {
+  font-size: 32px;
+  line-height: 1.2;
+  font-weight: 550;
+  letter-spacing: -1.2px;
+}
+.agentos .page-heading p,
+.ao-page-intro p {
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--ui-muted);
+  margin-top: 10px;
+}
+.ao-page-intro {
+  margin-bottom: 32px;
+}
+.agentos .button {
+  border: 1px solid var(--ui-line);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  border-radius: 9px;
+  min-height: 40px;
+  padding: 10px 16px;
+  font-size: 13px;
+  font-weight: 550;
+  box-shadow: none;
+}
+.agentos .button.primary {
+  background: var(--ui-accent);
+  border-color: var(--ui-accent);
+  color: var(--ui-on-accent);
+}
+.agentos .button:hover {
+  transform: none;
+  filter: brightness(0.97);
+}
+.agentos :is(input, textarea, select) {
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  border-color: var(--ui-line);
+  border-radius: 8px;
+  font-size: 14px;
+}
+.agentos :is(input, textarea)::placeholder {
+  color: var(--ui-muted);
+}
+.agentos :is(.panel, .w-card, .jobs-panel, .wf-panel) {
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  border-radius: 14px;
+  box-shadow: none;
+}
+.agentos pre {
+  background: var(--ui-subtle);
+  color: var(--ui-ink);
+  border-radius: 8px;
+  padding: 16px;
+  max-width: 100%;
+  overflow: auto;
+  font-size: 12px;
+}
+.agentos details > summary {
+  cursor: pointer;
+  color: var(--ui-muted);
+  min-height: 32px;
+}
+.agentos [hidden] {
+  display: none !important;
+}
+/* The daily desk: real work first, with a smaller, contextual side rail. */
+.agentos .fd-dashboard {
+  max-width: none;
+  color: var(--ui-ink);
+}
+.agentos .fd-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 36px;
+}
+.agentos .fd-primary,
+.agentos .fd-secondary {
+  min-width: 0;
+}
+.agentos .fd-welcome {
+  margin: 0 0 28px;
+  align-items: flex-start;
+}
+.agentos .fd-welcome h1 {
+  font-size: 32px;
+  font-weight: 550;
+  line-height: 1.2;
+  letter-spacing: -1.2px;
+  margin: 0;
+}
+.agentos .fd-welcome > div > p:first-child {
+  display: none;
+}
+.agentos .fd-welcome .ao-welcome-note {
+  font-size: 14px;
+  color: var(--ui-muted);
+  margin-top: 12px;
+}
+.agentos .fd-team-link {
+  display: none;
+}
+.agentos .fd-composer {
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  border-radius: 16px;
+  padding: 24px;
+  margin: 0 0 14px;
+  color: var(--ui-ink);
+}
+.agentos .fd-desk-heading {
+  margin-bottom: 18px;
+}
+.agentos .fd-alex-monogram {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+  border-radius: 12px;
+  font: 600 23px var(--font-geist-sans);
+  letter-spacing: -2px;
+}
+.agentos .fd-desk-heading p {
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+.agentos .fd-composer input {
+  font-size: 18px;
+  color: var(--ui-ink);
+  background: transparent;
+}
+.agentos .fd-composer input::placeholder {
+  color: var(--ui-muted);
+}
+.agentos .fd-composer footer {
+  border-color: var(--ui-line);
+  color: var(--ui-muted);
+}
+.agentos .fd-composer button {
+  background: var(--ui-accent);
+  color: var(--ui-on-accent);
+  border-radius: 9px;
+}
+.agentos .fd-actions {
+  gap: 8px;
+  margin-bottom: 32px;
+}
+.agentos .fd-actions > :is(a, button) {
+  background: none;
+  border: 0;
+  color: var(--ui-muted);
+  padding: 12px 5px;
+  min-height: 48px;
+}
+.agentos .fd-actions > :is(a, button):hover {
+  background: var(--ui-subtle);
+}
+.agentos .fd-actions strong {
+  font-size: 12px;
+}
+.agentos .fd-actions svg {
+  color: var(--ui-muted);
+  width: 17px;
+}
+.ao-attention {
+  margin: 30px 0;
+  border-top: 1px solid var(--ui-line);
+  padding-top: 24px;
+}
+.ao-attention header,
+.ao-team-roster header,
+.ao-scheduled header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  gap: 12px;
+}
+.ao-attention h2,
+.ao-team-roster h2,
+.ao-scheduled h2 {
+  font-size: 16px;
+  font-weight: 600;
+}
+.ao-attention header > span,
+.ao-team-roster header > a {
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+.ao-attention > a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 15px 0;
+  border-bottom: 1px solid var(--ui-line);
+}
+.ao-attention > a > div {
+  min-width: 0;
+  flex: 1;
+}
+.ao-attention strong {
+  font-size: 14px;
+}
+.ao-attention small {
+  display: block;
+  color: var(--ui-muted);
+  font-size: 12px;
+  margin-top: 4px;
+}
+.ao-attention > a > span:last-child {
+  color: var(--ui-accent);
+  font-size: 12px;
+}
+.ao-attention-icon {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  background: var(--ui-subtle);
+  border-radius: 50%;
+  color: var(--ui-warning);
+}
+.ao-attention > p {
+  color: var(--ui-muted);
+  font-size: 14px;
+  padding: 10px 0;
+}
+.ao-team-roster {
+  margin-bottom: 30px;
+}
+.ao-team-roster > a {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 13px 0;
+}
+.ao-team-roster > a > div {
+  flex: 1;
+}
+.ao-team-roster strong {
+  font-size: 13px;
+  font-weight: 550;
+}
+.ao-team-roster small {
+  font-size: 12px;
+  color: var(--ui-muted);
+  display: block;
+}
+.ao-mini-persona {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 600;
+}
+.ao-scheduled {
+  border-top: 1px solid var(--ui-line);
+  padding: 24px 0;
+  margin-bottom: 22px;
+}
+.ao-scheduled > a {
+  display: block;
+  padding: 12px 0;
+}
+.ao-scheduled strong {
+  font-size: 13px;
+}
+.ao-scheduled small {
+  display: block;
+  color: var(--ui-muted);
+  font-size: 12px;
+  margin-top: 6px;
+}
+.ao-scheduled p,
+.ao-team-roster > p {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--ui-muted);
+}
+.agentos .fd-panel {
+  background: var(--ui-surface);
+  border-color: var(--ui-line);
+  border-radius: 14px;
+}
+.agentos .fd-panel h2 {
+  font-size: 15px;
+  color: var(--ui-ink);
+}
+.agentos .fd-panel header > a {
+  color: var(--ui-accent);
+}
+.agentos .fd-system {
+  border: 0;
+  background: var(--ui-subtle);
+  border-radius: 10px;
+  padding: 16px;
+  margin-bottom: 24px;
+}
+.agentos .fd-system > svg {
+  display: none;
+}
+.agentos .fd-system h2 {
+  font-size: 13px;
+}
+.agentos .fd-system p {
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+.agentos .fd-apps,
+.agentos .fd-activity {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  margin-bottom: 24px;
+}
+.agentos .fd-apps header,
+.agentos .fd-activity header {
+  padding: 0 0 14px;
+}
+.agentos .fd-app-grid {
+  padding: 0;
+  gap: 10px;
+}
+.agentos .fd-app-grid a {
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+}
+.agentos .fd-event {
+  border-color: var(--ui-line);
+  padding: 16px 0;
+}
+.agentos .fd-event p {
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+.agentos .fd-event > span {
+  background: var(--ui-subtle);
+  color: var(--ui-success);
+}
+.agentos .fd-event time {
+  color: var(--ui-muted);
+  font-size: 11px;
+}
+.agentos .fd-jobs th {
+  background: var(--ui-subtle);
+  color: var(--ui-muted);
+  font-size: 12px;
+  text-transform: none;
+}
+.agentos .fd-jobs td {
+  color: var(--ui-ink);
+  border-color: var(--ui-line);
+  font-size: 13px;
+}
+.agentos .fd-empty {
+  padding: 36px 24px;
+}
+.agentos .fd-empty > svg {
+  display: none;
+}
+.agentos .fd-empty p {
+  color: var(--ui-muted);
+  font-size: 14px;
+}
+.agentos .fd-tabs {
+  background: var(--ui-subtle);
+  border-radius: 8px;
+}
+.agentos .fd-tabs button {
+  color: var(--ui-muted);
+}
+.agentos .fd-tabs button.selected {
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+}
+/* Employees are people with briefs, rather than rows in a database. */
+.ao-directory-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 28px;
+}
+.ao-directory-toolbar label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  border-radius: 9px;
+  padding: 0 13px;
+  max-width: 360px;
+  flex: 1;
+  color: var(--ui-muted);
+}
+.ao-directory-toolbar input {
+  border: 0;
+  height: 42px;
+  min-width: 0;
+  width: 100%;
+  outline-offset: 0;
+}
+.ao-directory-toolbar select {
+  padding: 11px 14px;
+  border: 1px solid var(--ui-line);
+}
+.ao-directory-toolbar > span {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--ui-muted);
+}
+.ao-people {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+}
+.ao-person {
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  border-radius: 16px;
+  padding: 24px;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+.ao-person:hover {
+  border-color: var(--ui-accent);
+  box-shadow: var(--ui-shadow);
+}
+.ao-person header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+.ao-person header .icon-button {
+  margin-left: auto;
+}
+.ao-persona {
+  width: 54px;
+  height: 58px;
+  border-radius: 17px 17px 17px 6px;
+  display: grid;
+  place-items: center;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+  font-size: 20px;
+  letter-spacing: -1px;
+  font-weight: 550;
+  flex-shrink: 0;
+}
+.ao-persona[data-tone="Sales"],
+.ao-persona[data-tone="Finance"] {
+  background: var(--ui-subtle);
+  color: var(--ui-success);
+}
+.ao-persona[data-tone="Research"],
+.ao-persona[data-tone="Marketing"] {
+  background: var(--ui-subtle);
+  color: var(--ui-warning);
+}
+.ao-person-status {
+  font-size: 11px;
+  color: var(--ui-muted);
+  text-transform: capitalize;
+}
+.ao-person-status[data-active="true"] {
+  color: var(--ui-success);
+}
+.ao-person h2 {
+  font-size: 23px;
+  font-weight: 550;
+  margin-bottom: 2px;
+}
+.ao-role {
+  color: var(--ui-accent);
+  font-size: 13px;
+}
+.ao-brief {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--ui-muted);
+  font-size: 14px;
+  line-height: 1.7;
+  min-height: 72px;
+  margin: 18px 0 22px;
+}
+.ao-person-work,
+.ao-person-tools {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12px;
+  color: var(--ui-muted);
+  margin: 10px 0;
+}
+.ao-person-work span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ao-person footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--ui-line);
+  padding-top: 18px;
+  margin-top: 22px;
+  font-size: 12px;
+}
+.ao-person footer a {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ui-accent);
+}
+.ao-person footer a:last-child {
+  color: var(--ui-muted);
+}
+.ao-empty {
+  padding: 64px 24px;
+  text-align: center;
+}
+.ao-empty h2 {
+  font-size: 24px;
+  font-weight: 500;
+}
+.ao-empty p {
+  margin: 12px 0 24px;
+  color: var(--ui-muted);
+  font-size: 15px;
+}
+.ao-error {
+  background: var(--ui-subtle);
+  color: var(--ui-danger);
+  padding: 15px;
+  border-radius: 9px;
+  margin: 15px 0;
+}
+.ao-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ui-muted);
+  font-size: 13px;
+  margin-bottom: 25px;
+}
+.ao-profile-head {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 30px;
+}
+.ao-profile-head .ao-persona {
+  width: 72px;
+  height: 76px;
+  font-size: 28px;
+}
+.ao-profile-head h1 {
+  font-size: 36px;
+  font-weight: 550;
+}
+.ao-profile-head p {
+  color: var(--ui-muted);
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+.ao-profile-head button {
+  margin-left: auto;
+}
+.ao-profile-tabs,
+.ao-work-tabs {
+  display: flex;
+  gap: 25px;
+  border-bottom: 1px solid var(--ui-line);
+  margin-bottom: 26px;
+  overflow: auto;
+}
+.ao-profile-tabs button,
+.ao-work-tabs button {
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 12px 0;
+  color: var(--ui-muted);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.ao-profile-tabs button[aria-pressed="true"],
+.ao-work-tabs button[aria-pressed="true"] {
+  border-bottom-color: var(--ui-accent);
+  color: var(--ui-accent);
+}
+.ao-profile-section {
+  max-width: 860px;
+}
+.ao-profile-section h2 {
+  font-size: 21px;
+  margin-bottom: 15px;
+}
+.ao-profile-section > p {
+  color: var(--ui-muted);
+  font-size: 15px;
+  line-height: 1.8;
+  margin-bottom: 24px;
+}
+.ao-instructions {
+  white-space: pre-wrap;
+}
+.ao-profile-section dl {
+  display: flex;
+  gap: 40px;
+  padding: 25px 0;
+  border-block: 1px solid var(--ui-line);
+  margin-bottom: 25px;
+}
+.ao-profile-section dt {
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+.ao-profile-section dd {
+  margin: 7px 0 0;
+}
+.ao-assignment {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border-bottom: 1px solid var(--ui-line);
+  padding: 20px 0;
+}
+.ao-assignment strong {
+  font-size: 14px;
+}
+.ao-assignment small {
+  display: block;
+  color: var(--ui-muted);
+  font-size: 12px;
+  margin-top: 6px;
+}
+.ao-assignment > span {
+  color: var(--ui-accent);
+  font-size: 12px;
+}
+.ao-profile .agent-chat {
+  height: calc(100dvh - 330px);
+  min-height: 500px;
+}
+/* Conversations have a quiet reading column and a composer that stays within reach. */
+.agentos .ac-main-content {
+  padding: 0;
+  max-width: none;
+  height: calc(100dvh - 72px);
+}
+.agentos .agent-chat {
+  border: 0;
+  border-radius: 0;
+  background: var(--ui-canvas);
+}
+.agentos .ac-header {
+  margin: 0;
+  padding: 18px 30px;
+  border-color: var(--ui-line);
+  background: var(--ui-surface);
+}
+.agentos .ac-agent-row {
+  background: var(--ui-surface);
+  border-color: var(--ui-line);
+  padding: 10px 30px;
+  color: var(--ui-muted);
+}
+.agentos .ac-body {
+  padding: 30px clamp(20px, 5vw, 80px);
+}
+.agentos .ac-messages {
+  max-width: 850px;
+  width: 100%;
+  margin: auto;
+}
+.agentos .ac-welcome {
+  max-width: 720px;
+  margin: auto;
+  padding: 60px 20px 25px;
+}
+.agentos .ac-welcome h1,
+.agentos .ac-welcome h2 {
+  font-size: 34px;
+  line-height: 1.2;
+  font-weight: 500;
+}
+.agentos .ac-welcome p {
+  font-size: 15px;
+  line-height: 1.8;
+  color: var(--ui-muted);
+}
+.agentos .ac-welcome-icon {
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+  border: 0;
+  border-radius: 18px;
+  box-shadow: none;
+}
+.agentos .ac-suggestion {
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  color: var(--ui-ink);
+  font-size: 13px;
+  text-align: left;
+}
+.agentos .ac-suggestion:hover {
+  background: var(--ui-accent-soft);
+}
+.agentos .ac-message {
+  font-size: 15px;
+  line-height: 1.8;
+}
+.agentos .ac-message-user {
+  background: var(--ui-subtle);
+  border: 0;
+  border-radius: 18px 18px 4px 18px;
+  max-width: 85%;
+  margin-left: auto;
+  padding: 18px 22px;
+}
+.agentos .ac-message-assistant {
+  background: none;
+  border: 0;
+  padding: 20px 0;
+}
+.agentos .ac-message-label {
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+.agentos .ac-composer {
+  width: calc(100% - 48px);
+  max-width: 860px;
+  align-self: center;
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  border-radius: 18px;
+  box-shadow: var(--ui-shadow);
+  margin: 10px auto 0;
+  padding: 15px 18px;
+}
+.agentos .ac-composer textarea {
+  background: transparent;
+  border: 0;
+  color: var(--ui-ink);
+  font-size: 15px;
+  line-height: 1.7;
+}
+.agentos .ac-send {
+  background: var(--ui-accent);
+  color: var(--ui-on-accent);
+  border: 0;
+  border-radius: 10px;
+  width: 36px;
+  height: 36px;
+}
+.agentos .ac-footer {
+  font-size: 11px;
+  color: var(--ui-muted);
+  background: var(--ui-canvas);
+  padding: 12px;
+}
+.agentos .chat-usage {
+  background: none;
+}
+.agentos .ac-tool-results > *,
+.agentos .ac-app-card {
+  border-color: var(--ui-line);
+  background: var(--ui-surface);
+  border-radius: 10px;
+}
+.agentos .ac-thinking {
+  color: var(--ui-muted);
+  font-size: 13px;
+}
+.agentos .agent-assistant {
+  background: var(--ui-surface);
+  border-color: var(--ui-line);
+}
+/* Operations: a workbench, linear stages, and readable history. */
+.agentos .jobs,
+.agentos .wf-page {
+  max-width: none;
+}
+.agentos .jobs-heading,
+.agentos .wf-header {
+  padding: 0 0 25px;
+}
+.agentos .jobs-heading h1,
+.agentos .wf-header h1 {
+  font-size: 30px;
+  font-weight: 550;
+  letter-spacing: -1px;
+}
+.agentos .jobs-heading p,
+.agentos .wf-header p {
+  font-size: 14px;
+  color: var(--ui-muted);
+  line-height: 1.7;
+}
+.agentos .jobs-icon {
+  display: none;
+}
+.agentos .jobs-composer {
+  padding: 26px;
+  margin-bottom: 28px;
+}
+.agentos .jobs-composer > textarea {
+  font-size: 17px;
+  min-height: 110px;
+}
+.agentos .jobs-workspace {
+  gap: 26px;
+  grid-template-columns: 280px minmax(0, 1fr);
+}
+.agentos .jobs-list {
+  background: none;
+  border: 0;
+  border-right: 1px solid var(--ui-line);
+  border-radius: 0;
+  padding: 0 22px 0 0;
+}
+.agentos .jobs-list > button {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  padding: 17px 14px;
+  margin-bottom: 5px;
+}
+.agentos .jobs-list > button.selected {
+  background: var(--ui-surface);
+  border-color: var(--ui-line);
+}
+.agentos .jobs-activity {
+  padding: 26px;
+}
+.agentos .jobs-feed {
+  padding-left: 20px;
+}
+.agentos .jobs-feed > li {
+  border-left: 1px solid var(--ui-line);
+  padding: 0 0 24px 20px;
+  background: none;
+  border-radius: 0;
+  font-size: 14px;
+  line-height: 1.75;
+}
+.agentos .jobs-review {
+  background: var(--ui-accent-soft);
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
+  padding: 22px;
+}
+.agentos .jobs-primary,
+.agentos .wf-primary {
+  background: var(--ui-accent);
+  color: var(--ui-on-accent);
+  border: 1px solid var(--ui-accent);
+  border-radius: 9px;
+  min-height: 40px;
+  font-size: 13px;
+}
+.agentos .jobs-muted,
+.agentos .wf-muted {
+  font-size: 13px;
+  color: var(--ui-muted);
+  line-height: 1.7;
+}
+.agentos .wf-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 30px;
+  background: none;
+  border: 0;
+  margin: 12px 0 28px;
+}
+.agentos .wf-stats > div {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  min-height: 0;
+}
+.agentos .wf-stats strong {
+  font-size: 22px;
+}
+.agentos .wf-workflow-list {
+  gap: 12px;
+}
+.agentos .wf-workflow {
+  background: var(--ui-surface);
+  border-color: var(--ui-line);
+  border-radius: 12px;
+  padding: 20px;
+}
+.agentos .wf-workflow.is-selected {
+  border-color: var(--ui-accent);
+  background: var(--ui-accent-soft);
+}
+.agentos .wf-panel {
+  padding: 26px;
+}
+.agentos .wf-step {
+  position: relative;
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  border-left: 3px solid var(--ui-accent);
+  border-radius: 8px;
+  padding: 22px;
+  margin: 20px 0;
+}
+.agentos .wf-step + .wf-step:before {
+  content: "";
+  position: absolute;
+  left: 22px;
+  top: -21px;
+  height: 20px;
+  border-left: 1px dashed var(--ui-accent);
+}
+.ao-step-order {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+.ao-step-order button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--ui-line);
+  border-radius: 6px;
+  background: var(--ui-subtle);
+}
+.agentos .wf-activity-item {
+  background: none;
+  border: 0;
+  border-left: 1px solid var(--ui-line);
+  border-radius: 0;
+  padding: 18px 0 18px 22px;
+}
+.agentos .wf-approval-callout {
+  background: var(--ui-accent-soft);
+  border-color: var(--ui-accent);
+  border-radius: 12px;
+  padding: 22px;
+}
+.agentos :is(.wf-approval-details, .jobs-review-history, .wf-history) {
+  border-top: 1px solid var(--ui-line);
+  padding-top: 18px;
+  margin-top: 20px;
+}
+.agentos .wf-manual > summary {
+  font-size: 14px;
+  padding: 14px;
+  background: var(--ui-subtle);
+  border-radius: 8px;
+}
+.agentos .wf-fields {
+  gap: 20px;
+}
+.agentos .wf-fields label {
+  font-size: 13px;
+}
+.agentos .wf-fields :is(input, select, textarea) {
+  padding: 11px 12px;
+}
+/* Apps: preserve service identities and make connection state easy to scan. */
+.agentos .integrations-heading {
+  padding: 0 0 24px;
+}
+.agentos .integrations-heading h1 {
+  font-size: 32px;
+  font-weight: 550;
+}
+.agentos .integrations-heading p {
+  color: var(--ui-muted);
+  font-size: 15px;
+}
+.agentos .integrations-marketplace {
+  display: none;
+}
+.agentos .integrations-stats {
+  display: flex;
+  gap: 28px;
+  flex-wrap: wrap;
+  margin-bottom: 28px;
+}
+.agentos .integrations-stats > div {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  min-height: 0;
+}
+.agentos .integrations-stats strong {
+  font-size: 20px;
+}
+.agentos .integrations-stats span {
+  font-size: 12px;
+}
+.agentos .integrations-views {
+  border-bottom: 1px solid var(--ui-line);
+  gap: 24px;
+}
+.agentos .integrations-views button {
+  border-radius: 0;
+  background: none;
+  font-size: 14px;
+}
+.agentos .integrations-search {
+  background: var(--ui-surface);
+  border-color: var(--ui-line);
+  border-radius: 9px;
+}
+.agentos .integration-card {
+  background: var(--ui-surface);
+  border-color: var(--ui-line);
+  border-radius: 13px;
+  padding: 22px;
+  box-shadow: none;
+}
+.agentos .integration-icon {
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  border-radius: 11px;
+  width: 44px;
+  height: 44px;
+}
+.integration-dialog {
+  background: var(--ui-surface, #fffefa);
+  color: var(--ui-ink, #2e2b36);
+  border-color: var(--ui-line, #dedbd4);
+  border-radius: 20px;
+  box-shadow: var(--ui-shadow);
+}
+.integration-dialog :is(input, select) {
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  border-color: var(--ui-line);
+}
+.integration-dialog-overlay {
+  background: var(--ui-overlay);
+  backdrop-filter: blur(3px);
+}
+/* Settings and billing use a calm form layout and compact usage meters. */
+.agentos .business-settings {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  padding: 30px;
+  gap: 40px;
+  border: 0;
+  background: transparent;
+}
+.agentos .business-settings .panel-heading {
+  padding: 0;
+  align-items: flex-start;
+}
+.agentos .business-settings h2 {
+  font-size: 19px;
+  font-weight: 550;
+}
+.agentos .business-settings .panel-heading p {
+  font-size: 14px;
+  line-height: 1.8;
+}
+.agentos .business-settings-form {
+  padding: 0;
+  max-width: 720px;
+  gap: 25px;
+}
+.agentos .business-settings-form label {
+  font-size: 13px;
+}
+.agentos .business-settings-form :is(input, textarea) {
+  padding: 13px 14px;
+  line-height: 1.65;
+  border: 1px solid var(--ui-line);
+}
+.agentos .business-settings-actions {
+  border-top: 1px solid var(--ui-line);
+  padding-top: 22px;
+}
+.agentos .billing-panel {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.agentos .billing-heading {
+  padding: 0 0 30px;
+}
+.agentos .billing-heading h2 {
+  font-size: 32px;
+  font-weight: 550;
+}
+.agentos .billing-summary {
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  border-radius: 14px;
+  padding: 26px;
+}
+.agentos .billing-summary h3 {
+  font-size: 24px;
+}
+.agentos .billing-current-usage {
+  background: none;
+  padding: 24px 0;
+  gap: 22px;
+}
+.agentos .billing-meter {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 12px 0;
+}
+.agentos .billing-plans {
+  gap: 18px;
+}
+.agentos .billing-plan {
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  border-radius: 14px;
+  padding: 24px;
+}
+.agentos .billing-price {
+  font-size: 32px;
+  font-weight: 500;
+}
+.agentos .billing-plan ul {
+  font-size: 13px;
+  line-height: 1.9;
+}
+.agentos .billing-plan h3 {
+  font-size: 19px;
+}
+.agentos :is(.w-editor, .modal) {
+  box-shadow: var(--ui-shadow);
+}
+.agentos .w-editor {
+  padding: 24px;
+  margin-bottom: 30px;
+}
+.agentos .w-fieldset {
+  gap: 20px;
+}
+.agentos .w-fieldset label {
+  font-size: 13px;
+}
+.agentos .w-fieldset :is(input, textarea, select) {
+  padding: 12px;
+}
+.agentos .w-editor .w-icon {
+  display: none;
+}
+@keyframes ao-enter {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.agentos .main-content {
+  animation: ao-enter 0.24s ease both;
+}
+.integration-dialog[data-state="open"],
+.agentos .w-editor:not([hidden]) {
+  animation: ao-enter 0.18s ease both;
+}
+.agentos .w-spin,
+.agentos .spin,
+.agentos .wf-spin {
+  animation: spin 1s linear infinite;
+}
+.agentos .w-skeleton {
+  background: var(--ui-subtle);
+}
+@media (min-width: 1600px) {
+  .agentos .main-content {
+    padding-inline: 52px;
+  }
+  .agentos .fd-columns {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 48px;
+  }
+}
+@media (max-width: 1200px) {
+  .ao-people {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .agentos .fd-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .agentos .fd-secondary {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+  .agentos .jobs-workspace {
+    grid-template-columns: 230px minmax(0, 1fr);
+  }
+  .agentos .business-settings {
+    grid-template-columns: 1fr;
+    gap: 24px;
+    padding: 0;
+  }
+}
+@media (max-width: 900px) {
+  .agentos .main-content {
+    padding: 26px 24px 48px;
+  }
+  .agentos .jobs-workspace {
+    grid-template-columns: 1fr;
+  }
+  .agentos .jobs-list {
+    border-right: 0;
+    border-bottom: 1px solid var(--ui-line);
+    padding: 0 0 20px;
+    max-height: 260px;
+    overflow: auto;
+  }
+  .agentos .wf-fields {
+    grid-template-columns: 1fr;
+  }
+  .ao-person {
+    padding: 20px;
+  }
+}
+@media (max-width: 700px) {
+  .agentos .ao-sidebar,
+  .agentos.is-collapsed .ao-sidebar {
+    width: 270px;
+    transform: translateX(-100%);
+    padding: 24px 16px;
+  }
+  .agentos.menu-open .ao-sidebar {
+    transform: translateX(0);
+  }
+  .agentos .ao-content,
+  .agentos.is-collapsed .ao-content {
+    margin-left: 0;
+  }
+  .agentos.is-collapsed
+    :is(
+      .ao-brand > span,
+      .ao-workspace > div,
+      .ao-nav-caption,
+      .ao-sidebar nav a > span,
+      .ao-sidebar-foot > button > span,
+      .ao-account > div
+    ) {
+    display: block;
+  }
+  .agentos.is-collapsed .ao-account {
+    flex-direction: row;
+  }
+  .agentos.is-collapsed .ao-sidebar nav a {
+    justify-content: flex-start;
+  }
+  .agentos .ao-collapse {
+    display: none;
+  }
+  .ao-topbar .ao-menu,
+  .ao-mobile-close {
+    display: grid;
+  }
+  .ao-topbar {
+    padding: 0 18px;
+    height: 60px;
+  }
+  .ao-topbar > div > span,
+  .ao-topbar > div > svg {
+    display: none;
+  }
+  .ao-scrim {
+    position: fixed;
+    inset: 0;
+    border: 0;
+    background: var(--ui-overlay);
+    z-index: 49;
+  }
+  .agentos .main-content {
+    padding: 25px 18px 40px;
+  }
+  .agentos .w-workspace-body {
+    min-height: calc(100dvh - 60px);
+  }
+  .agentos .page-heading {
+    gap: 16px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .agentos .page-heading h1,
+  .agentos .fd-welcome h1 {
+    font-size: 27px;
+  }
+  .agentos .fd-welcome .ao-welcome-note {
+    font-size: 14px;
+  }
+  .agentos .fd-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .agentos .fd-secondary {
+    grid-template-columns: 1fr;
+  }
+  .agentos .fd-composer {
+    padding: 20px;
+  }
+  .agentos .fd-composer input {
+    font-size: 16px;
+  }
+  .agentos .fd-composer button {
+    font-size: 12px;
+  }
+  .agentos .fd-table-scroll {
+    overflow-x: auto;
+  }
+  .agentos .fd-jobs table {
+    min-width: 540px;
+  }
+  .ao-people {
+    grid-template-columns: 1fr;
+  }
+  .ao-directory-toolbar {
+    flex-wrap: wrap;
+  }
+  .ao-directory-toolbar label {
+    max-width: none;
+    flex-basis: 100%;
+  }
+  .ao-directory-toolbar > span {
+    font-size: 12px;
+  }
+  .ao-profile-head {
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+  .ao-profile-head h1 {
+    font-size: 28px;
+  }
+  .ao-profile-head button {
+    margin-left: 0;
+  }
+  .ao-profile-tabs {
+    gap: 22px;
+  }
+  .ao-profile-tabs button {
+    font-size: 13px;
+  }
+  .ao-assignment {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .agentos .ac-main-content {
+    height: calc(100dvh - 60px);
+    padding: 0;
+  }
+  .agentos .ac-header {
+    padding: 14px 18px;
+  }
+  .agentos .ac-agent-row {
+    padding: 8px 18px;
+  }
+  .agentos .ac-body {
+    padding: 20px 18px;
+  }
+  .agentos .ac-welcome {
+    padding: 35px 0 15px;
+  }
+  .agentos .ac-welcome h1,
+  .agentos .ac-welcome h2 {
+    font-size: 28px;
+  }
+  .agentos .ac-composer {
+    width: calc(100% - 24px);
+    padding: 12px;
+  }
+  .agentos .ac-composer textarea {
+    font-size: 16px;
+  }
+  .agentos .ac-message-user {
+    max-width: 94%;
+  }
+  .agentos .jobs-composer,
+  .agentos .jobs-activity,
+  .agentos .wf-panel {
+    padding: 18px;
+  }
+  .agentos .jobs-controls,
+  .agentos .wf-fields {
+    grid-template-columns: 1fr;
+  }
+  .agentos .jobs-modes {
+    flex-wrap: wrap;
+  }
+  .agentos .jobs-feed {
+    padding-left: 0;
+  }
+  .agentos .wf-step {
+    padding: 16px;
+  }
+  .agentos .wf-section-head {
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .agentos .billing-plans {
+    grid-template-columns: 1fr;
+  }
+  .agentos .business-settings-row {
+    grid-template-columns: 1fr;
+  }
+  .agentos .billing-heading {
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  .integration-dialog {
+    width: calc(100vw - 24px);
+    max-height: calc(100dvh - 24px);
+    overflow: auto;
+  }
+  .agentos :is(input, textarea, select) {
+    font-size: 16px;
+  }
+  .agentos .w-editor {
+    padding: 18px;
+  }
+  .agentos .w-fieldset {
+    grid-template-columns: 1fr;
+  }
+  .agentos .ao-profile .agent-chat {
+    min-height: 550px;
+  }
+  .agentos .integrations-stats {
+    gap: 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agentos *,
+  .agentos *:before,
+  .agentos *:after,
+  .integration-dialog {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+.ao-route-state {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  align-items: center;
+  justify-content: center;
+  padding: 30px;
+  text-align: center;
+}
+.ao-route-state h1 {
+  font-size: 34px;
+  font-weight: 500;
+}
+.ao-route-state p {
+  max-width: 450px;
+  color: var(--ui-muted);
+  font-size: 16px;
+  line-height: 1.8;
+}
+.ao-route-state > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.ao-loading {
+  display: grid;
+  grid-template-columns: 244px 1fr;
+  min-height: 100dvh;
+}
+.ao-loading aside {
+  padding: 28px;
+  border-right: 1px solid var(--ui-line);
+}
+.ao-loading aside > span {
+  display: block;
+  height: 28px;
+  margin-top: 24px;
+  border-radius: 7px;
+  background: var(--ui-subtle);
+}
+.ao-loading main {
+  padding: 70px 40px;
+}
+.ao-loading-title {
+  height: 32px;
+  width: 55%;
+  background: var(--ui-subtle);
+  border-radius: 8px;
+}
+.ao-loading-note {
+  height: 15px;
+  width: 35%;
+  margin-top: 20px;
+  background: var(--ui-subtle);
+  border-radius: 6px;
+}
+.ao-loading-composer {
+  height: 170px;
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  border-radius: 15px;
+  margin-top: 40px;
+}
+.ao-loading-lines span {
+  display: block;
+  height: 55px;
+  margin: 20px 0;
+  border-bottom: 1px solid var(--ui-line);
+  background: var(--ui-subtle);
+  border-radius: 6px;
+}
+@keyframes ao-breathe {
+  50% {
+    opacity: 0.5;
+  }
+}
+.ao-loading
+  :is(
+    aside > span,
+    .ao-loading-title,
+    .ao-loading-note,
+    .ao-loading-lines span
+  ) {
+  animation: ao-breathe 1.8s ease-in-out infinite;
+}
+@media (max-width: 700px) {
+  .ao-loading {
+    grid-template-columns: 1fr;
+  }
+  .ao-loading aside {
+    display: none;
+  }
+  .ao-loading main {
+    padding: 50px 24px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ao-loading * {
+    animation: none !important;
+  }
+}
+@media (max-width: 700px) {
+  .agentos:not(.menu-open) .ao-sidebar {
+    visibility: hidden;
+  }
+  .agentos.menu-open .ao-sidebar {
+    visibility: visible;
+  }
+}
+.ao-admin {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 36px;
+  min-height: 100dvh;
+}
+.ao-admin > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 44px;
+}
+.ao-admin > header a:first-child {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 23px;
+  font-weight: 600;
+}
+.ao-admin > header a:last-child {
+  font-size: 13px;
+  color: var(--ui-accent);
+}
+.ao-admin h1 {
+  font-size: 32px;
+  margin-bottom: 14px;
+}
+.ao-admin > p {
+  font-size: 15px;
+  color: var(--ui-muted);
+}
+.ao-admin table {
+  display: block;
+  overflow-x: auto;
+  margin: 30px 0;
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
+}
+.ao-admin th {
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+.ao-admin td {
+  font-size: 13px;
+  min-width: 100px;
+}
+.ao-admin > section {
+  padding: 24px 0;
+  border-top: 1px solid var(--ui-line);
+}
+.ao-admin > section h2 {
+  font-size: 20px;
+}
+.ao-admin > section p {
+  font-size: 14px;
+  color: var(--ui-muted);
+  margin: 12px 0;
+}
+.agentos.auth-form-wrap {
+  background: var(--ui-canvas);
+}
+.agentos.auth-form-wrap .auth-form {
+  background: var(--ui-surface);
+  border-color: var(--ui-line);
+  box-shadow: none;
+}
+.agentos.auth-form-wrap h2 {
+  color: var(--ui-ink);
+}
+.agentos.auth-form-wrap input {
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+}
+.agentos.auth-form-wrap .button.primary {
+  background: var(--ui-accent);
+  color: var(--ui-on-accent);
+  border-color: var(--ui-accent);
+}
+@media (max-width: 700px) {
+  .ao-admin {
+    padding: 24px 18px;
+  }
+  .ao-admin > header {
+    flex-wrap: wrap;
+  }
+}
+.ao-profile-event {
+  display: flex;
+  gap: 16px;
+  border-left: 1px solid var(--ui-line);
+  padding: 12px 0 24px 20px;
+}
+.ao-profile-event > svg {
+  color: var(--ui-muted);
+  margin-top: 3px;
+}
+.ao-profile-event strong {
+  font-size: 14px;
+  text-transform: capitalize;
+}
+.ao-profile-event p {
+  font-size: 14px;
+  color: var(--ui-muted);
+  line-height: 1.75;
+  margin: 6px 0;
+}
+.ao-profile-event time {
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+.ao-billing-loading {
+  display: grid;
+  gap: 20px;
+}
+.ao-billing-loading > div {
+  height: 110px;
+  border-radius: 12px;
+  background: var(--ui-subtle);
+  animation: ao-breathe 1.8s ease-in-out infinite;
+}
+.agentos .job-scope-review {
+  border-left: 3px solid var(--ui-accent);
+  background: var(--ui-surface);
+  padding: 24px;
+}
+.agentos .job-scope-review h3 {
+  font-size: 18px;
+}
+.agentos .job-scope-review p {
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--ui-muted);
+}
+.agentos .jobs-review :is(input, textarea) {
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  border-color: var(--ui-line);
+}
+.agentos .jobs-review h3 {
+  color: var(--ui-ink);
+  font-size: 18px;
+}
+.chat-app-dialog,
+.ac-dialog {
+  background: var(--ui-surface, #fffefa);
+  color: var(--ui-ink, #2e2b36);
+  border-color: var(--ui-line, #dedbd4);
+  border-radius: 18px;
+  box-shadow: var(--ui-shadow);
+}
+.chat-app-overlay,
+.ac-dialog-overlay {
+  background: var(--ui-overlay, #211e2c66);
+  backdrop-filter: blur(3px);
+}
+.chat-app-dialog :is(input, select, textarea),
+.ac-dialog :is(input, select, textarea) {
+  background: var(--ui-surface);
+  border-color: var(--ui-line);
+  color: var(--ui-ink);
+}
+.chat-app-dialog :is(a, button, input):focus-visible,
+.ac-dialog :is(a, button, input):focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 3px;
+}
+@media (max-width: 700px) {
+  .chat-app-dialog,
+  .ac-dialog {
+    max-width: calc(100vw - 24px);
+    max-height: calc(100dvh - 24px);
+    overflow: auto;
+  }
+  .ao-profile-tabs {
+    gap: 18px;
+  }
+  .ao-profile-tabs button {
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ao-billing-loading > div {
+    animation: none;
+  }
+}

@@ -5,7 +5,7 @@ export function OnboardingForm({ business }: { business: string }) {
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   return (
-    <main className="auth-form-wrap" style={{ minHeight: "100dvh" }}>
+    <main className="agentos auth-form-wrap" style={{ minHeight: "100dvh" }}>
       <div className="auth-form onboarding-form">
         <a href="/" className="onboarding-brand">
           <BrandLogo size={36} />

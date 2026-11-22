@@ -1,7 +1,7 @@
-﻿/* Sky, open space, and a clear view of the work. Shared by all public pages. */
+﻿/* AgentOS public identity: warm paper, charcoal typography, restrained iris. */
 .page {
-  --ink: #172b45;
-  --muted: #586b80;
+  --ink: #2e2b36;
+  --muted: #706c77;
   min-height: 100dvh;
   background: #fff;
   color: var(--ink);
@@ -17,7 +17,7 @@
 }
 .page a:focus-visible,
 .page summary:focus-visible {
-  outline: 3px solid #2868ad;
+  outline: 3px solid #65508e;
   outline-offset: 5px;
 }
 .header {
@@ -46,7 +46,7 @@
 }
 .header nav a:hover,
 .footer a:hover {
-  color: #2868ad;
+  color: #65508e;
 }
 .navCta,
 .primary {
@@ -55,7 +55,7 @@
   justify-content: center;
   min-height: 48px;
   padding: 13px 24px;
-  background: #172b45;
+  background: #2e2b36;
   color: white !important;
   border-radius: 100px;
   font-weight: 550;
@@ -64,7 +64,7 @@
 }
 .navCta:hover,
 .primary:hover {
-  background: #2e4e73;
+  background: #554378;
 }
 .header .navCta {
   min-height: 40px;
@@ -76,14 +76,14 @@
   justify-content: center;
   min-height: 48px;
   padding: 12px 22px;
-  border: 1px solid #cbd9e8;
+  border: 1px solid #dedbd4;
   border-radius: 100px;
   font-size: 15px;
   background: #ffffff80;
-  color: #172b45;
+  color: #2e2b36;
 }
 .secondary:hover {
-  background: #eaf2fc;
+  background: #eee8f5;
 }
 .hero {
   margin: 0 20px;
@@ -119,7 +119,7 @@
   font-size: 20px;
   line-height: 1.6;
   margin: 24px auto;
-  color: #365573;
+  color: #706c77;
 }
 .actions {
   display: flex;
@@ -131,7 +131,7 @@
 .heroNote {
   display: block;
   font-size: 13px;
-  color: #365573;
+  color: #706c77;
   margin: 18px 0 42px;
 }
 .demoStage {
@@ -161,8 +161,8 @@
   flex-direction: column;
   gap: 12px;
   padding: 26px 16px;
-  background: #f5f8fc;
-  border-right: 1px solid #e1e9f2;
+  background: #f3f1eb;
+  border-right: 1px solid #e6e3dc;
   font-size: 13px;
 }
 .previewSidebar strong {
@@ -178,12 +178,12 @@
   border-radius: 9px;
 }
 .previewSelected {
-  background: #e0edfc;
-  color: #245b94;
+  background: #eee8f5;
+  color: #65508e;
 }
 .previewSidebar small {
   margin: auto 10px 0;
-  color: #65768b;
+  color: #706c77;
   font-size: 12px;
 }
 .previewTop {
@@ -191,8 +191,8 @@
   justify-content: space-between;
   gap: 10px;
   padding: 20px 24px;
-  border-bottom: 1px solid #e9eef4;
-  color: #65768b;
+  border-bottom: 1px solid #e6e3dc;
+  color: #706c77;
   font-size: 12px;
 }
 .demoConversation {
@@ -202,7 +202,7 @@
   margin-left: auto;
   max-width: 270px;
   border-radius: 16px 16px 4px 16px;
-  background: #eaf2fc;
+  background: #eee8f5;
   padding: 14px 18px;
   font-size: 14px;
 }
@@ -214,7 +214,7 @@
   line-height: 1.6;
 }
 .alexReply p {
-  color: #586b80;
+  color: #706c77;
   margin-top: 6px;
   max-width: 520px;
 }
@@ -222,7 +222,7 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  border: 1px solid #e0e8f0;
+  border: 1px solid #dedbd4;
   border-radius: 12px;
   padding: 15px;
   margin-top: 10px;
@@ -237,7 +237,7 @@
 }
 .task div span {
   font-size: 12px;
-  color: #586b80;
+  color: #706c77;
   margin-top: 4px;
 }
 .done,
@@ -261,15 +261,15 @@
   justify-content: space-between;
   margin-top: 24px;
   padding: 18px;
-  border: 1px solid #dce5ee;
+  border: 1px solid #dedbd4;
   border-radius: 15px;
-  color: #68798c;
+  color: #706c77;
   font-size: 14px;
 }
 .appStrip {
   text-align: center;
   padding: 50px 24px 70px;
-  color: #586b80;
+  color: #706c77;
 }
 .appStrip > div {
   display: flex;
@@ -279,7 +279,7 @@
   margin: 28px 0;
   font-size: 23px;
   font-weight: 600;
-  color: #415269;
+  color: #4e4a55;
   letter-spacing: -0.7px;
 }
 .appStrip > a {
@@ -310,7 +310,7 @@
 .sectionHeading p {
   font-size: 17px;
   line-height: 1.6;
-  color: #586b80;
+  color: #706c77;
 }
 .benefits {
   display: grid;
@@ -324,11 +324,11 @@
 .benefits p {
   font-size: 16px;
   line-height: 1.7;
-  color: #586b80;
+  color: #706c77;
 }
 .featureArt {
   min-height: 250px;
-  background: #eef5fd;
+  background: #eee8f5;
   border-radius: 22px;
   display: flex;
   flex-direction: column;
@@ -337,11 +337,11 @@
   gap: 23px;
   padding: 22px;
   text-align: center;
-  color: #365573;
+  color: #706c77;
   font-size: 14px;
 }
 .benefits article:nth-child(2) .featureArt {
-  background: #e8f1f1;
+  background: #e8ece6;
 }
 .benefits article:nth-child(3) .featureArt {
   background: #f3f1ec;
@@ -378,13 +378,13 @@
   margin: 22px 0;
 }
 .workflowSection p {
-  color: #586b80;
+  color: #706c77;
   line-height: 1.8;
   margin: 0 0 26px;
   max-width: 470px;
 }
 .workflowDemo {
-  background: #e9f3ff;
+  background: #eee8f5;
   border-radius: 28px;
   padding: 45px;
   display: flex;
@@ -397,7 +397,7 @@
   justify-content: center;
   gap: 10px;
   background: white;
-  border: 1px solid #dbe7f3;
+  border: 1px solid #dedbd4;
   width: 100%;
   padding: 23px 15px;
   border-radius: 13px;
@@ -405,11 +405,11 @@
 }
 .workflowDemo i {
   height: 28px;
-  border-left: 2px dashed #9bbce0;
+  border-left: 2px dashed #b3a5c8;
 }
 .workflowDemo small {
   font-size: 12px;
-  color: #586b80;
+  color: #706c77;
   margin-top: 28px;
 }
 .faq {
@@ -419,7 +419,7 @@
   padding-bottom: 100px;
 }
 .faq details {
-  border-bottom: 1px solid #dce5ee;
+  border-bottom: 1px solid #dedbd4;
   padding: 23px 0;
 }
 .faq summary {
@@ -429,7 +429,7 @@
 }
 .faq details p {
   margin-top: 15px;
-  color: #586b80;
+  color: #706c77;
   line-height: 1.75;
 }
 .closing {
@@ -445,7 +445,7 @@
   margin: 24px 0;
 }
 .closing p {
-  color: #365573;
+  color: #706c77;
   margin-bottom: 26px;
 }
 .footer {
@@ -457,13 +457,13 @@
   gap: 30px;
   align-items: center;
   justify-content: space-between;
-  color: #586b80;
+  color: #706c77;
   font-size: 13px;
 }
 .footer > a {
   font-size: 23px;
   font-weight: 650;
-  color: #172b45;
+  color: #2e2b36;
 }
 .footer nav {
   display: flex;
@@ -490,7 +490,7 @@
 .storyHeading p,
 .pricingHeading p {
   font-size: 18px;
-  color: #586b80;
+  color: #706c77;
   line-height: 1.7;
   margin: 22px auto 0;
 }
@@ -500,7 +500,7 @@
 }
 .storyBody section {
   padding: 28px 0;
-  border-top: 1px solid #dce5ee;
+  border-top: 1px solid #dedbd4;
 }
 .storyBody h2,
 .pricingDetails h2 {
@@ -511,14 +511,14 @@
 .pricingDetails p {
   font-size: 17px;
   line-height: 1.8;
-  color: #586b80;
+  color: #706c77;
 }
 .storyBody p + p {
   margin-top: 14px;
 }
 .storyBody a,
 .pricingDetails > a {
-  color: #2868ad;
+  color: #65508e;
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -528,14 +528,14 @@
   gap: 16px;
 }
 .pricingCard {
-  border: 1px solid #dce5ee;
+  border: 1px solid #dedbd4;
   border-radius: 20px;
   padding: 26px 22px;
-  background: #f8fafc;
+  background: #f8f7f3;
 }
 .pricingCard[data-popular="true"] {
-  background: #e9f3ff;
-  border-color: #81afe0;
+  background: #eee8f5;
+  border-color: #9983b7;
 }
 .pricingCard header {
   display: flex;
@@ -549,7 +549,7 @@
 }
 .pricingCard header > span {
   font-size: 11px;
-  background: #d3e6fc;
+  background: #e5dcef;
   border-radius: 20px;
   padding: 6px 9px;
 }
@@ -561,7 +561,7 @@
 .pricingPrice small {
   font-size: 14px;
   letter-spacing: 0;
-  color: #586b80;
+  color: #706c77;
 }
 .pricingCard .primary {
   width: 100%;
@@ -569,7 +569,7 @@
 .pricingCard ul {
   padding-left: 18px;
   margin-top: 25px;
-  color: #586b80;
+  color: #706c77;
   font-size: 14px;
   line-height: 1.7;
 }
@@ -589,7 +589,7 @@
   top: -100px;
   left: 20px;
   background: white;
-  color: #172b45;
+  color: #2e2b36;
   padding: 15px;
   z-index: 100;
 }
@@ -726,5 +726,217 @@
   .page * {
     transition: none !important;
     scroll-behavior: auto !important;
+  }
+}
+/* The public experience shares the product's quieter material palette. */
+.page {
+  background: #f7f6f2;
+  --ink: #2e2b36;
+  --muted: #706c77;
+}
+.header {
+  min-height: 94px;
+}
+.brand img {
+  border-radius: 12px;
+}
+.hero {
+  background: transparent;
+  border-radius: 0;
+  margin: 0;
+  padding: 78px 28px 0;
+}
+.copy {
+  max-width: 1000px;
+}
+.copy h1 {
+  font-size: clamp(44px, 5.5vw, 76px);
+  line-height: 1.08;
+  letter-spacing: -0.055em;
+  font-weight: 500;
+}
+.copy > p {
+  max-width: 600px;
+  font-size: 20px;
+  margin-block: 24px;
+}
+.alex {
+  width: 54px;
+  height: 54px;
+  background: #eee8f5;
+  box-shadow: none;
+  color: #65508e;
+  border-radius: 17px 17px 17px 5px;
+  margin-bottom: 27px;
+}
+.monogram {
+  font:
+    600 34px var(--font-geist-sans),
+    sans-serif;
+  letter-spacing: -3px;
+  color: #65508e;
+  display: inline-block;
+}
+.smallMonogram {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  background: #eee8f5;
+  color: #65508e;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 19px;
+  letter-spacing: -2px;
+}
+.primary,
+.navCta {
+  background: #65508e;
+  border-radius: 11px;
+  box-shadow: 0 3px 0 #4b396a;
+  transition:
+    background 0.18s,
+    transform 0.18s,
+    box-shadow 0.18s;
+}
+.primary:hover,
+.navCta:hover {
+  background: #554378;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 0 #4b396a;
+}
+.primary:active,
+.navCta:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #4b396a;
+}
+.secondary {
+  border-radius: 11px;
+  background: transparent;
+  border-color: #d7d3cb;
+}
+.heroNote {
+  margin-bottom: 54px;
+}
+.demoStage {
+  background: #e9e5ed;
+  padding: 20px 20px 0;
+  max-width: 1100px;
+  border: 1px solid #ded8e5;
+  border-radius: 24px 24px 0 0;
+}
+.preview {
+  box-shadow: 0 12px 50px #39313e12;
+  border: 1px solid #d8d4dc;
+  background: #fffefa;
+  min-height: 440px;
+}
+.previewSidebar {
+  background: #f7f6f2;
+}
+.previewTop {
+  background: #fffefa;
+}
+.demoComposer {
+  background: #fffefa;
+}
+.appStrip {
+  border-bottom: 1px solid #dedbd4;
+  max-width: 1160px;
+  margin: auto;
+  padding-block: 48px;
+}
+.benefitSection {
+  padding-block: 90px;
+}
+.featureArt {
+  border-radius: 16px;
+  min-height: 260px;
+  border: 1px solid #e2dde8;
+}
+.benefits h3 {
+  font-weight: 550;
+}
+.workflowDemo {
+  background: #eae7ef;
+  border-radius: 20px;
+}
+.workflowDemo > span {
+  background: #fffefa;
+}
+.closing {
+  max-width: 1200px;
+  margin: 25px auto 0;
+  background: #eae7ef;
+  border-radius: 22px;
+  padding: 64px 24px;
+}
+.closing h2 {
+  font-weight: 500;
+}
+.footer {
+  padding-block: 48px;
+}
+.pricingCard {
+  background: #fffefa;
+}
+.pricingCard[data-popular="true"] {
+  background: #eee8f5;
+  border-color: #ad99c8;
+}
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.copy {
+  animation: settle 0.55s ease both;
+}
+@media (max-width: 700px) {
+  .header {
+    padding: 18px 22px;
+  }
+  .header nav {
+    gap: 14px;
+  }
+  .hero {
+    padding: 40px 16px 0;
+  }
+  .copy h1 {
+    font-size: 42px;
+  }
+  .copy > p {
+    font-size: 17px;
+  }
+  .demoStage {
+    padding: 8px 8px 0;
+  }
+  .appStrip {
+    margin: 0 20px;
+  }
+  .benefitSection {
+    padding-block: 54px;
+  }
+  .closing {
+    margin: 20px 12px 0;
+    padding: 45px 20px;
+  }
+  .header nav > a:not(.navCta) {
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .copy {
+    animation: none;
+  }
+  .primary:hover,
+  .navCta:hover {
+    transform: none;
   }
 }

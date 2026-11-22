@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Plus,
+  ArrowUp,
+  ArrowDown,
   Play,
   Pause,
   GitBranch,
@@ -941,6 +943,36 @@ export function Workflows({
                   <strong>
                     {i + 1}. {s.name}
                   </strong>
+                  <div className="ao-step-order">
+                    <button
+                      type="button"
+                      aria-label={`Move step ${i + 1} up`}
+                      disabled={i === 0}
+                      onClick={() => {
+                        const steps = [...draft.steps];
+                        [steps[i - 1], steps[i]] = [steps[i], steps[i - 1]];
+                        setDraft({ ...draft, steps });
+                        setJsonErrors({});
+                        setEditorRevision((v) => v + 1);
+                      }}
+                    >
+                      <ArrowUp size={15} />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Move step ${i + 1} down`}
+                      disabled={i === draft.steps.length - 1}
+                      onClick={() => {
+                        const steps = [...draft.steps];
+                        [steps[i], steps[i + 1]] = [steps[i + 1], steps[i]];
+                        setDraft({ ...draft, steps });
+                        setJsonErrors({});
+                        setEditorRevision((v) => v + 1);
+                      }}
+                    >
+                      <ArrowDown size={15} />
+                    </button>
+                  </div>
                   <button
                     aria-label={`Remove step ${i + 1}`}
                     onClick={() => {

@@ -1,6 +1,6 @@
 ﻿import Link from "next/link";
 import {
-  Bot,
+  Users,
   Check,
   CalendarDays,
   Mail,
@@ -14,7 +14,7 @@ import { marketingMetadata, siteUrl, supportEmail } from "@/lib/seo";
 import styles from "./landing.module.css";
 export const metadata = marketingMetadata(
   "/",
-  "Auvuntra | Your AI team, ready to work",
+  "AgentOS | Your AI team, ready to work",
   "Meet Alex and your AI team. Connect your apps, delegate everyday work, and review the actions that matter in one workspace.",
 );
 const questions = [
@@ -45,7 +45,7 @@ export default function Home() {
             __html: JSON.stringify({
               "@context": "https://schema.org",
               "@type": "Organization",
-              name: "Auvuntra",
+              name: "AgentOS",
               url: siteUrl,
               email: supportEmail,
               logo: `${siteUrl}/android-chrome-512x512.png`,
@@ -58,11 +58,11 @@ export default function Home() {
         <section className={styles.hero}>
           <div className={styles.copy}>
             <div className={styles.alex} aria-hidden="true">
-              <Bot size={36} strokeWidth={1.5} />
+              <span className={styles.monogram}>a.</span>
             </div>
             <h1>
-              A little more help.
-              <br />A lot more done.
+              Your next chapter.
+              <br />A team to help write it.
             </h1>
             <p>
               Meet Alex, the AI teammate who brings your apps,
@@ -84,15 +84,15 @@ export default function Home() {
           <div className={styles.demoStage}>
             <aside
               className={styles.preview}
-              aria-label="Illustrative Auvuntra workspace"
+              aria-label="Illustrative AgentOS workspace"
             >
               <div className={styles.previewSidebar}>
-                <strong>Auvuntra</strong>
+                <strong>AgentOS</strong>
                 <span className={styles.previewSelected}>
                   <MessageSquare size={16} /> Ask Alex
                 </span>
                 <span>
-                  <Bot size={16} /> Your team
+                  <Users size={16} /> Your team
                 </span>
                 <span>
                   <Workflow size={16} /> Workflows
@@ -112,7 +112,7 @@ export default function Home() {
                     Help me get ready for the week.
                   </div>
                   <div className={styles.alexReply}>
-                    <Bot size={24} />
+                    <span className={styles.smallMonogram}>a.</span>
                     <div>
                       <strong>Let’s take a few things off your list.</strong>
                       <p>
@@ -187,7 +187,7 @@ export default function Home() {
             </article>
             <article>
               <div className={styles.featureArt}>
-                <Bot size={36} />
+                <span className={styles.monogram}>a.</span>
                 <div className={styles.team}>
                   <span>Sales</span>
                   <span>Support</span>
@@ -260,7 +260,7 @@ export default function Home() {
           </div>
         </section>
         <section className={styles.closing}>
-          <Bot size={44} />
+          <span className={styles.monogram}>a.</span>
           <h2>
             Your next chapter.
             <br />

@@ -5,6 +5,7 @@ import "./dashboard/motion.css";
 import "./premium.css";
 import "./workspace-design.css";
 import "./studio.css";
+import "./dashboard/agentos.css";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 export const metadata: Metadata = {

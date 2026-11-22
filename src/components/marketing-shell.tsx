@@ -10,7 +10,7 @@ export function MarketingHeader() {
       </a>
       <Link href="/" className={styles.brand}>
         <BrandLogo size={42} />
-        Auvuntra
+        AgentOS
       </Link>
       <nav aria-label="Main navigation">
         {publicPages.slice(1, 6).map(([href, label]) => (
@@ -29,7 +29,7 @@ export function MarketingHeader() {
 export function MarketingFooter() {
   return (
     <footer className={styles.footer}>
-      <Link href="/">Auvuntra</Link>
+      <Link href="/">AgentOS</Link>
       <nav aria-label="Footer navigation">
         {publicPages.slice(1).map(([href, label]) => (
           <Link key={href} href={href}>

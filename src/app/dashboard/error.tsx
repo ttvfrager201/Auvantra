@@ -1,3 +1,25 @@
-'use client';
-import {AlertCircle,ArrowRight,RotateCcw} from 'lucide-react';
-export default function ErrorView({reset}:{reset:()=>void}){return <div className="os-root os-route-error"><span><AlertCircle size={26}/></span><h1>Something interrupted the flow.</h1><p>We couldn’t display this workspace. Try again, or explore the sample interface while your workspace is unavailable.</p><div><button className="os-button os-button-primary" onClick={reset}><RotateCcw size={14}/>Try again</button><a className="os-button os-button-secondary" href="/design">Open UI preview<ArrowRight size={14}/></a></div></div>;}
+﻿"use client";
+import Link from "next/link";
+import { AlertCircle, RotateCcw } from "lucide-react";
+import { BrandLogo } from "@/components/brand-logo";
+export default function ErrorView({ reset }: { reset: () => void }) {
+  return (
+    <main className="agentos ao-route-state">
+      <BrandLogo size={48} />
+      <AlertCircle size={26} />
+      <h1>Let’s get you back to work.</h1>
+      <p>
+        Your workspace couldn’t load. Try again; your saved work is still in
+        your account.
+      </p>
+      <div>
+        <button className="button primary" onClick={reset}>
+          <RotateCcw size={16} /> Try again
+        </button>
+        <Link className="button" href="/dashboard">
+          Back to workspace
+        </Link>
+      </div>
+    </main>
+  );
+}

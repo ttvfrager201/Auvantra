@@ -852,3 +852,95 @@
     padding: 28px 20px;
   }
 }
+.page {
+  background: #f7f6f2;
+  color: #2e2b36;
+  --muted: #706c77;
+}
+.brand img {
+  border-radius: 12px;
+}
+.preview {
+  background: #eae7ef;
+  border-radius: 22px;
+}
+.heading h1,
+.previewHeader h2,
+.caption h2 {
+  color: #2e2b36;
+}
+.alex {
+  background: #fffefa;
+  color: #65508e;
+  box-shadow: none;
+}
+.monogram {
+  font-size: 44px;
+  font-weight: 550;
+  letter-spacing: -4px;
+}
+.initial {
+  font-size: 12px;
+  font-weight: 600;
+}
+.tabs {
+  background: #eeede7;
+  border-color: #dedbd4;
+  border-radius: 12px;
+}
+.tabs a {
+  border-radius: 8px;
+}
+.tabs a[aria-current="page"] {
+  color: #65508e;
+  border-color: #dedbd4;
+  background: #fffefa;
+}
+.form input {
+  background: #fffefa;
+  color: #2e2b36;
+  border-color: #dedbd4;
+}
+.form input::placeholder,
+.inputWrap > svg,
+.reveal {
+  color: #706c77;
+}
+.submit {
+  background: #65508e;
+  color: #fff;
+  border-color: #65508e;
+  border-radius: 10px;
+}
+.submit:hover {
+  background: #554378;
+}
+.google {
+  background: #fffefa;
+  border-color: #dedbd4;
+  border-radius: 10px;
+}
+.switch a,
+.previewFooter {
+  color: #65508e;
+}
+.activity {
+  background: #fffefa;
+  border-color: #dedbd4;
+}
+.team > span {
+  background: #fffefa;
+  color: #2e2b36;
+}
+.team i {
+  display: none;
+}
+.bot {
+  background: #eee8f5;
+  color: #65508e;
+  font-size: 14px;
+  font-weight: 600;
+}
+.page :is(a, button, input):focus-visible {
+  outline-color: #65508e;
+}

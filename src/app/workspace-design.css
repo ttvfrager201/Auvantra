@@ -1,12 +1,12 @@
 /* AgentOS visual system. Shared by the live workspace and account setup. */
 :root {
-  --aos-shell: #f6f9fc;
-  --aos-canvas: #f6f9fc;
-  --aos-raised: #f6f9fc;
-  --aos-text: #172b45;
-  --aos-muted: #586b80;
-  --aos-iris: #2868ad;
-  --aos-border: #dce5ee;
+  --aos-shell: var(--ui-canvas, #f6f9fc);
+  --aos-canvas: var(--ui-canvas, #f6f9fc);
+  --aos-raised: var(--ui-surface, #f6f9fc);
+  --aos-text: var(--ui-ink, #172b45);
+  --aos-muted: var(--ui-muted, #586b80);
+  --aos-iris: var(--ui-accent, #2868ad);
+  --aos-border: var(--ui-line, #dce5ee);
 }
 body {
   background: var(--aos-shell);
@@ -43,7 +43,7 @@ body {
   padding: 11px;
 }
 .week-two .workspace-letter {
-  background: #f6f9fc;
+  background: var(--ui-surface, #f6f9fc);
   border-radius: 6px;
 }
 .week-two .w-nav-caption {
@@ -58,25 +58,25 @@ body {
   font-size: 13px;
   border-radius: 7px;
   gap: 11px;
-  color: #586b80;
+  color: var(--ui-muted, #586b80);
 }
 .week-two .nav-link svg {
   width: 17px;
   height: 17px;
 }
 .week-two .nav-link.selected {
-  background: #ad9af312;
+  background: var(--ui-accent-soft, #ad9af312);
   border-color: transparent;
-  color: #172b45;
+  color: var(--ui-ink, #172b45);
   box-shadow: none;
 }
 .week-two .nav-link.selected::before {
   display: none;
 }
 .week-two .w-count {
-  background: #edf3f9;
+  background: var(--ui-subtle, #edf3f9);
   border: 0;
-  color: #172b45;
+  color: var(--ui-ink, #172b45);
 }
 .week-two .w-sidebar-note {
   background: transparent;
@@ -86,16 +86,16 @@ body {
 }
 .week-two .w-sidebar-note strong {
   font-size: 11px;
-  color: #172b45;
+  color: var(--ui-ink, #172b45);
   font-weight: 500;
 }
 .week-two .w-sidebar-note p {
-  color: #586b80;
+  color: var(--ui-muted, #586b80);
   font-size: 11px;
   line-height: 1.7;
 }
 .week-two .w-sidebar-note > svg {
-  color: #586b80;
+  color: var(--ui-muted, #586b80);
 }
 .week-two .profile {
   border-top: 1px solid var(--aos-border);
@@ -116,7 +116,7 @@ body {
 .week-two .w-provider {
   background: transparent;
   border: 0;
-  color: #586b80;
+  color: var(--ui-muted, #586b80);
   font-size: 11px;
 }
 .week-two .main-content {
@@ -148,7 +148,7 @@ body {
   font-size: 11px;
   color: var(--aos-muted);
   font-weight: 400;
-  border-left: 1px solid #dce5ee;
+  border-left: 1px solid var(--ui-line, #dce5ee);
   padding-left: 10px;
   margin-left: 2px;
 }
@@ -160,7 +160,7 @@ body {
 }
 .week-two .ac-agent-row select {
   font-size: 12px;
-  color: #586b80;
+  color: var(--ui-muted, #586b80);
 }
 .week-two .ac-body {
   scrollbar-color: #48434f transparent;
@@ -184,9 +184,9 @@ body {
   place-items: center;
   width: 64px;
   height: 64px;
-  color: #172b45;
-  background: #ad9af30c;
-  border: 1px solid #ad9af335;
+  color: var(--ui-ink, #172b45);
+  background: var(--ui-accent-soft, #ad9af30c);
+  border: 1px solid var(--ui-line, #ad9af335);
   border-radius: 22px;
   font-size: 49px;
   font-weight: 400;
@@ -199,7 +199,7 @@ body {
   content: "";
   position: absolute;
   inset: -9px 5px;
-  border: 1px solid #ad9af326;
+  border: 1px solid var(--ui-line, #ad9af326);
   border-radius: 50%;
   transform: rotate(43deg);
 }
@@ -240,9 +240,9 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  color: #172b45;
+  color: var(--ui-ink, #172b45);
   background: transparent;
-  border: 1px solid #dce5ee;
+  border: 1px solid var(--ui-line, #dce5ee);
   border-radius: 7px;
   padding: 10px 12px;
   font-size: 11px;
@@ -251,25 +251,25 @@ body {
     border-color 160ms;
 }
 .ac-starting-points button:hover {
-  background: #edf3f9;
-  border-color: #ad9af366;
+  background: var(--ui-subtle, #edf3f9);
+  border-color: var(--ui-line, #ad9af366);
   color: var(--aos-text);
 }
 .ac-starting-points button svg {
-  color: #586b80;
+  color: var(--ui-muted, #586b80);
 }
 .week-two form.ac-composer {
   width: calc(100% - 80px);
   max-width: 760px;
   margin: 0 auto;
   background: var(--aos-raised);
-  border: 1px solid #dce5ee;
+  border: 1px solid var(--ui-line, #dce5ee);
   border-radius: 14px;
   padding: 18px 18px 12px;
   box-shadow: none;
 }
 .week-two form.ac-composer:focus-within {
-  border-color: #ad9af380;
+  border-color: var(--ui-line, #ad9af380);
   box-shadow: none;
 }
 .week-two .ac-composer textarea {
@@ -278,20 +278,20 @@ body {
   min-height: 48px;
 }
 .week-two .ac-composer textarea::placeholder {
-  color: #586b80;
+  color: var(--ui-muted, #586b80);
 }
 .week-two .ac-send {
   background: var(--aos-iris);
-  color: #2868ad;
+  color: var(--ui-accent, #2868ad);
   border: 0;
   box-shadow: none;
   border-radius: 8px;
 }
 .week-two .ac-send:hover:not(:disabled) {
-  background: #c0b0ff;
+  background: var(--ui-accent, #c0b0ff);
 }
 .week-two .ac-footer {
-  color: #586b80;
+  color: var(--ui-muted, #586b80);
   font-size: 11px;
   padding: 14px 20px 24px;
 }
@@ -300,17 +300,17 @@ body {
   padding: 24px 30px 36px;
 }
 .week-two .ac-message > p {
-  color: #172b45;
+  color: var(--ui-ink, #172b45);
   font-size: 14px;
   line-height: 1.85;
 }
 .week-two .ac-message-user {
-  background: #f6f9fc;
-  border-color: #dce5ee;
+  background: var(--ui-accent-soft, #f6f9fc);
+  border-color: var(--ui-line, #dce5ee);
   border-radius: 14px 14px 4px 14px;
 }
 .week-two .ac-message-label {
-  color: #172b45;
+  color: var(--ui-ink, #172b45);
 }
 .week-two .page-heading h1 {
   font-size: 30px;
@@ -350,9 +350,9 @@ body {
   border-color: var(--aos-border);
 }
 .week-two .w-agent-avatar {
-  background: #f6f9fc;
-  color: #172b45;
-  border: 1px solid #ad9af326;
+  background: var(--ui-surface, #f6f9fc);
+  color: var(--ui-ink, #172b45);
+  border: 1px solid var(--ui-line, #ad9af326);
   border-radius: 50%;
   width: 40px;
   height: 40px;
@@ -376,7 +376,7 @@ body {
   gap: 8px;
   padding: 6px 0;
   font-size: 12px;
-  color: #172b45;
+  color: var(--ui-ink, #172b45);
   cursor: pointer;
 }
 .employee-profile[open] summary svg {
@@ -391,25 +391,25 @@ body {
   overflow-wrap: anywhere;
 }
 .week-two .button {
-  border-color: #dce5ee;
+  border-color: var(--ui-line, #dce5ee);
   border-radius: 7px;
-  background: #edf3f9;
+  background: var(--ui-subtle, #edf3f9);
   box-shadow: none;
   font-size: 12px;
 }
 .week-two .button.primary {
   background: var(--aos-iris);
   border-color: transparent;
-  color: #2868ad;
+  color: var(--ui-accent, #2868ad);
   font-weight: 550;
   box-shadow: none;
 }
 .week-two .button:hover:not(:disabled) {
-  border-color: #ad9af360;
+  border-color: var(--ui-line, #ad9af360);
 }
 .week-two .w-icon {
-  background: #ad9af311;
-  color: #172b45;
+  background: var(--ui-accent-soft, #ad9af311);
+  color: var(--ui-ink, #172b45);
   border-radius: 9px;
 }
 .week-two .main-content:has(.integrations-page) {
@@ -473,8 +473,8 @@ body {
   border-color: var(--aos-border);
 }
 .week-two .jobs-panel {
-  background: #f6f9fc;
-  border-color: #dce5ee;
+  background: var(--ui-surface, #f6f9fc);
+  border-color: var(--ui-line, #dce5ee);
   border-radius: 10px;
   box-shadow: none;
 }
@@ -488,7 +488,7 @@ body {
 .week-two .jobs-icon {
   border-radius: 12px;
   color: var(--aos-iris);
-  background: #ad9af312;
+  background: var(--ui-accent-soft, #ad9af312);
 }
 .week-two .jobs-list button {
   border-radius: 7px;
@@ -498,12 +498,12 @@ body {
   padding: 18px 14px;
 }
 .week-two .jobs-list button.selected {
-  background: #ad9af310;
-  border-color: #ad9af330;
+  background: var(--ui-accent-soft, #ad9af310);
+  border-color: var(--ui-line, #ad9af330);
 }
 .week-two .jobs-feed {
   padding-left: 18px;
-  border-left: 1px solid #ad9af333;
+  border-left: 1px solid var(--ui-line, #ad9af333);
 }
 .week-two .jobs-feed li {
   border-bottom-color: var(--aos-border);
@@ -511,18 +511,18 @@ body {
 }
 .week-two .jobs button.jobs-primary {
   background: var(--aos-iris);
-  color: #2868ad;
+  color: var(--ui-accent, #2868ad);
   border-color: transparent;
   box-shadow: none;
 }
 .week-two .jobs-review {
-  background: #ad9af309;
-  border-color: #ad9af34d;
+  background: var(--ui-accent-soft, #ad9af309);
+  border-color: var(--ui-line, #ad9af34d);
   border-radius: 10px;
 }
 .week-two .job-permissions {
-  background: #f6f9fc;
-  border-color: #ad9af342;
+  background: var(--ui-surface, #f6f9fc);
+  border-color: var(--ui-line, #ad9af342);
   border-radius: 12px;
 }
 .week-two .job-permissions-eyebrow {
@@ -542,7 +542,7 @@ body {
   display: none;
 }
 .week-two :is(button, a, summary, input, select, textarea):focus-visible {
-  outline: 2px solid #dce5ee;
+  outline: 2px solid var(--ui-line, #dce5ee);
   outline-offset: 4px;
 }
 .week-two textarea:focus-visible {
@@ -570,12 +570,12 @@ body {
 .auth-form-wrap input {
   background: var(--aos-raised);
   color: var(--aos-text);
-  border-color: #dce5ee;
+  border-color: var(--ui-line, #dce5ee);
   border-radius: 8px;
 }
 .auth-form-wrap .button.primary {
   background: var(--aos-iris);
-  color: #2868ad;
+  color: var(--ui-accent, #2868ad);
   border: 0;
   box-shadow: none;
   border-radius: 8px;
@@ -589,42 +589,42 @@ body {
   font-weight: 650;
   letter-spacing: -0.7px;
   margin-bottom: 36px;
-  color: #172b45;
+  color: var(--ui-ink, #172b45);
 }
 .onboarding-mark {
   display: grid;
   place-items: center;
   width: 36px;
   height: 36px;
-  border: 1px solid #dce5ee;
+  border: 1px solid var(--ui-line, #dce5ee);
   border-radius: 10px;
-  color: #2868ad;
-  background: #e6f0fc;
+  color: var(--ui-accent, #2868ad);
+  background: var(--ui-subtle, #e6f0fc);
   box-shadow: none;
 }
 .onboarding-steps {
   display: flex;
   gap: 24px;
   margin-bottom: 28px;
-  color: #586b80;
+  color: var(--ui-muted, #586b80);
   font-size: 13px;
   font-weight: 550;
 }
 .onboarding-steps span:first-child::before {
   content: "✓";
   margin-right: 7px;
-  color: #586b80;
+  color: var(--ui-muted, #586b80);
   font-weight: 700;
 }
 .onboarding-steps [aria-current] {
-  color: #2868ad;
-  border-bottom: 2px solid #dce5ee;
+  color: var(--ui-accent, #2868ad);
+  border-bottom: 2px solid var(--ui-line, #dce5ee);
   padding-bottom: 3px;
 }
 .onboarding-assurance {
   font-size: 12px;
   line-height: 1.7;
-  color: #586b80;
+  color: var(--ui-muted, #586b80);
   margin: 24px 0 16px;
 }
 @media (max-width: 1100px) and (min-width: 701px) {
@@ -665,8 +665,8 @@ body {
     font-size: 11px;
   }
   .week-two .w-mobile-nav a[aria-current] {
-    background: #ad9af314;
-    color: #172b45;
+    background: var(--ui-accent-soft, #ad9af314);
+    color: var(--ui-ink, #172b45);
   }
   .week-two .w-workspace-body {
     min-height: calc(100dvh - 108px);
@@ -743,24 +743,24 @@ body {
 }
 /* Job approval is a deliberate review surface with readable action receipts. */
 .week-two .job-scope-review {
-  border-color: #ad9af344;
-  background: #ad9af307;
+  border-color: var(--ui-line, #ad9af344);
+  background: var(--ui-accent-soft, #ad9af307);
   margin-block: 18px;
 }
 .week-two .job-scope-review > button:first-child {
-  color: #172b45;
-  border-color: #ad9af355;
-  background: #ad9af312;
+  color: var(--ui-ink, #172b45);
+  border-color: var(--ui-line, #ad9af355);
+  background: var(--ui-accent-soft, #ad9af312);
 }
 .week-two .job-scope-review p {
   font-size: 12px;
-  color: #172b45;
+  color: var(--ui-ink, #172b45);
   line-height: 1.8;
   margin: 12px 0;
   overflow-wrap: anywhere;
 }
 .week-two .job-scope-review h4 {
-  color: #172b45;
+  color: var(--ui-ink, #172b45);
   font-size: 17px;
   line-height: 1.5;
   font-weight: 500;
@@ -771,11 +771,11 @@ body {
 }
 .week-two .job-scope-review li {
   padding: 14px 0;
-  border-top: 1px solid #dce5ee;
+  border-top: 1px solid var(--ui-line, #dce5ee);
 }
 .week-two .job-scope-review pre {
-  background: #f6f9fc;
-  border: 1px solid #dce5ee;
+  background: var(--ui-surface, #f6f9fc);
+  border: 1px solid var(--ui-line, #dce5ee);
   padding: 16px;
   border-radius: 7px;
   font-size: 12px;

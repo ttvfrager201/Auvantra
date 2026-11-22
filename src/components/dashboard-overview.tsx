@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
+  MessageSquare,
   ArrowRight,
   Bot,
   CheckCircle2,
@@ -106,7 +107,6 @@ export function DashboardOverview({
       window.clearInterval(timer);
     };
   }, [owner]);
-  const completed = jobs.filter((j) => j.status === "completed").length;
   const active = jobs.filter(
     (j) => !["completed", "failed", "cancelled"].includes(j.status),
   );
@@ -119,10 +119,6 @@ export function DashboardOverview({
       : tab === "Failed"
         ? failed
         : active;
-  const success =
-    completed + failed.length
-      ? `${Math.round((completed / (completed + failed.length)) * 100)}%`
-      : "—";
   return (
     <div className="fd-dashboard">
       <div className="fd-columns">
@@ -130,12 +126,17 @@ export function DashboardOverview({
           <div className="fd-welcome">
             <div>
               <p>{name.split(" ")[0]}’s workspace</p>
-              <h1>Make room for<br />the work that matters.</h1>
+              <h1>Good to see you, {name.split(" ")[0]}.</h1>
+              <p className="ao-welcome-note">
+                Here is where the work stands. Make your next move.
+              </p>
             </div>
             <Link className="fd-team-link" href="/dashboard/agents">
               <span className="fd-team-initials" aria-hidden="true">
                 <span>A</span>
-                {agents.slice(0, 2).map((agent) => <span key={agent.id}>{agent.name.slice(0, 1)}</span>)}
+                {agents.slice(0, 2).map((agent) => (
+                  <span key={agent.id}>{agent.name.slice(0, 1)}</span>
+                ))}
               </span>
               Meet your team <ArrowRight size={15} />
             </Link>
@@ -154,12 +155,18 @@ export function DashboardOverview({
             className="fd-composer"
             onSubmit={(e) => {
               e.preventDefault();
-              if (!usageBlocksTask(usage.data, "chat")) onChat(draft);
+              if (draft.trim() && !usageBlocksTask(usage.data, "chat"))
+                onChat(draft.trim());
             }}
           >
             <header className="fd-desk-heading">
-              <span className="fd-alex-monogram" aria-hidden="true">a.</span>
-              <div><strong>Leave it with Alex</strong><p>Describe the outcome. Start here.</p></div>
+              <span className="fd-alex-monogram" aria-hidden="true">
+                a.
+              </span>
+              <div>
+                <strong>Leave it with Alex</strong>
+                <p>Describe the outcome. Start here.</p>
+              </div>
             </header>
             <div>
               <input
@@ -179,9 +186,10 @@ export function DashboardOverview({
               <button
                 type="submit"
                 aria-label="Send task to Alex"
-                disabled={usageBlocksTask(usage.data, "chat")}
+                disabled={!draft.trim() || usageBlocksTask(usage.data, "chat")}
               >
-                <span>Talk to Alex</span><ArrowRight size={18} />
+                <span>Talk to Alex</span>
+                <ArrowRight size={18} />
               </button>
             </footer>
           </form>
@@ -225,43 +233,53 @@ export function DashboardOverview({
               </Link>
             )}
           </div>
-          <div className="fd-stats">
-            {[
-              {
-                icon: CheckCircle2,
-                value: completed,
-                label: "Jobs completed",
-                green: true,
-              },
-              { icon: Layers3, value: active.length, label: "Active jobs" },
-              {
-                icon: Clock3,
-                value: agents.filter((a) => a.status === "active").length,
-                label: "Active employees",
-              },
-              {
-                icon: Target,
-                value: success,
-                label: "Success rate",
-                green: true,
-              },
-            ].map(({ icon: Icon, value, label, green }) => (
-              <div className="fd-stat" key={label}>
-                <span className={green ? "green" : ""}>
-                  <Icon />
-                </span>
-                <div>
-                  <strong>{loading ? "—" : value}</strong>
-                  <small>{label}</small>
-                </div>
-              </div>
-            ))}
-          </div>
+          <section className="ao-attention" aria-label="Needs your attention">
+            <header>
+              <h2>Your attention, please</h2>
+              <span>
+                {loading
+                  ? "Loading..."
+                  : `${jobs.filter((j) => ["waiting_approval", "blocked", "failed", "uncertain"].includes(j.status)).length} items`}
+              </span>
+            </header>
+            {jobs
+              .filter((j) =>
+                ["waiting_approval", "blocked", "failed", "uncertain"].includes(
+                  j.status,
+                ),
+              )
+              .slice(0, 3)
+              .map((j) => (
+                <Link key={j.id} href={`/dashboard/workflows?job=${j.id}`}>
+                  <span className="ao-attention-icon">
+                    <Clock3 size={18} />
+                  </span>
+                  <div>
+                    <strong>{jobTitle(j.objective)}</strong>
+                    <small>
+                      {j.status === "waiting_approval"
+                        ? "Your approval is needed before this work continues."
+                        : j.error || "This job needs a closer look."}
+                    </small>
+                  </div>
+                  <span>Review</span>
+                </Link>
+              ))}
+            {!loading &&
+              !jobs.some((j) =>
+                ["waiting_approval", "blocked", "failed", "uncertain"].includes(
+                  j.status,
+                ),
+              ) && (
+                <p>
+                  No decisions waiting on you. Your next task can start with
+                  Alex.
+                </p>
+              )}
+          </section>
           <section className="fd-panel fd-jobs">
             <header>
-              <h2>
-                Work queue
-              </h2>
+              <h2>Work queue</h2>
               <div className="fd-tabs">
                 {["Active", "Completed", "Failed"].map((t) => (
                   <button
@@ -298,14 +316,19 @@ export function DashboardOverview({
                   {visible.slice(0, 5).map((job) => (
                     <tr key={job.id}>
                       <td>
-                        <Link href="/dashboard/workflows">
+                        <Link href={`/dashboard/workflows?job=${job.id}`}>
                           <Zap size={23} />
                           {jobTitle(job.objective)}
                         </Link>
                       </td>
                       <td>
                         <span className="fd-employee">
-                          <Bot size={19} />
+                          <span className="ao-mini-persona">
+                            {(
+                              agents.find((a) => a.id === job.employee_id)
+                                ?.name || "A"
+                            ).slice(0, 1)}
+                          </span>
                           {agents.find((a) => a.id === job.employee_id)?.name ||
                             "Employee"}
                         </span>
@@ -335,7 +358,7 @@ export function DashboardOverview({
             </div>
             {!visible.length && (
               <div className="fd-empty">
-                <Bot size={30} />
+                <MessageSquare size={26} />
                 <strong>
                   {loading
                     ? "Loading your workspace…"
@@ -356,6 +379,55 @@ export function DashboardOverview({
           </section>
         </div>
         <aside className="fd-secondary">
+          <section className="ao-team-roster">
+            <header>
+              <h2>Your people</h2>
+              <Link href="/dashboard/agents">Everyone</Link>
+            </header>
+            {agents.slice(0, 5).map((a) => (
+              <Link href={`/dashboard/agents/${a.id}`} key={a.id}>
+                <span className="ao-mini-persona">
+                  {a.name.slice(0, 2).toUpperCase()}
+                </span>
+                <div>
+                  <strong>{a.name}</strong>
+                  <small>{a.role}</small>
+                </div>
+                <span
+                  className="ao-person-status"
+                  data-active={a.status === "active"}
+                >
+                  {a.status}
+                </span>
+              </Link>
+            ))}
+            {!agents.length && (
+              <p>Add an employee to start building your team.</p>
+            )}
+          </section>
+          <section className="ao-scheduled">
+            <header>
+              <h2>Coming up</h2>
+              <Clock3 size={17} />
+            </header>
+            {jobs
+              .filter((j) => j.next_at)
+              .sort((a, b) => (a.next_at || "").localeCompare(b.next_at || ""))
+              .slice(0, 3)
+              .map((j) => (
+                <Link href={`/dashboard/workflows?job=${j.id}`} key={j.id}>
+                  <strong>{jobTitle(j.objective)}</strong>
+                  <small>{new Date(j.next_at!).toLocaleString()}</small>
+                </Link>
+              ))}
+            {!jobs.some((j) => j.next_at) && (
+              <p>
+                {loading
+                  ? "Loading scheduled work..."
+                  : "No scheduled work. Set a schedule when you create your next job."}
+              </p>
+            )}
+          </section>
           <section className="fd-panel fd-system">
             <span
               className={`fd-system-dot ${worker === true ? "online" : ""}`}
