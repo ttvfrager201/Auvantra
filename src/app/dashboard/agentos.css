@@ -1771,6 +1771,247 @@ html[data-agentos-theme="dark"] {
     gap: 20px;
   }
 }
+
+/* A calmer, more deliberate workspace for conversations and jobs. */
+.agentos .jobs {
+  width: min(100%, 1320px);
+  margin: 0 auto;
+  padding: 34px clamp(20px, 4vw, 56px) 56px;
+  box-sizing: border-box;
+}
+.agentos .jobs-heading {
+  align-items: flex-end;
+  border-bottom: 1px solid var(--ui-line);
+  margin: 0 0 26px;
+  padding: 0 0 22px;
+}
+.agentos .jobs-heading > div { flex: 1; }
+.agentos .jobs-heading h1,
+.agentos .wf-header h1 {
+  font-size: clamp(26px, 3vw, 34px);
+  line-height: 1.15;
+  letter-spacing: -1.25px;
+  font-weight: 580;
+}
+.agentos .jobs-heading p { margin: 8px 0 0; }
+.agentos .jobs button.jobs-new-button,
+.agentos .jobs button.jobs-primary {
+  min-height: 42px;
+  padding: 0 17px;
+  border-radius: 8px;
+  background: var(--ui-accent);
+  border-color: var(--ui-accent);
+  color: var(--ui-on-accent);
+  font-weight: 600;
+}
+.agentos .jobs .jobs-composer {
+  padding: clamp(20px, 3vw, 34px);
+  margin: 0 0 30px;
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  border-radius: 13px;
+  box-shadow: var(--ui-shadow);
+}
+.agentos .jobs-composer > label:first-child {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 13px;
+}
+.agentos .jobs-composer > textarea {
+  min-height: 124px;
+  padding: 16px 18px;
+  border-radius: 9px;
+  background: var(--ui-canvas);
+  font-size: 15px;
+  line-height: 1.7;
+}
+.agentos .jobs :is(textarea, select, input[type="number"], input[type="time"]) {
+  border-color: var(--ui-line);
+  background-color: var(--ui-canvas);
+  border-radius: 8px;
+  color: var(--ui-ink);
+}
+.agentos .jobs-modes button { min-height: 40px; padding-inline: 14px; }
+.agentos .jobs .jobs-modes button.selected {
+  background: var(--ui-accent-soft);
+  color: var(--ui-ink);
+  border-color: var(--ui-accent);
+}
+.agentos .jobs-workspace {
+  grid-template-columns: minmax(235px, 0.32fr) minmax(0, 1fr);
+  gap: 28px;
+  margin-top: 0;
+  align-items: start;
+}
+.agentos .jobs-list {
+  position: sticky;
+  top: 24px;
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
+  background: var(--ui-surface);
+  padding: 18px 12px 12px;
+}
+.agentos .jobs-list-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 8px 12px;
+  border-bottom: 1px solid var(--ui-line);
+  margin-bottom: 8px;
+}
+.agentos .jobs-list-heading h2 { margin: 0; font-size: 13px; font-weight: 600; }
+.agentos .jobs button.jobs-mark-read {
+  border: 0;
+  background: transparent;
+  padding: 5px;
+  color: var(--ui-muted);
+  font-size: 11px;
+}
+.agentos .jobs-list > button {
+  gap: 5px;
+  padding: 12px 11px;
+  border-radius: 8px;
+  margin: 3px 0;
+  line-height: 1.45;
+}
+.agentos .jobs-list > button:hover { background: var(--ui-canvas); }
+.agentos .jobs-list > button.selected {
+  border-color: transparent;
+  background: var(--ui-accent-soft);
+  color: var(--ui-ink);
+}
+.agentos .jobs-list-title { width: 100%; display: flex; align-items: flex-start; gap: 8px; }
+.agentos .jobs-title-text { flex: 1; min-width: 0; font-size: 13px; font-weight: 560; }
+.agentos .jobs-list > button small { font-size: 11px; margin: 1px 0 0; }
+.agentos .jobs-activity {
+  min-width: 0;
+  padding: clamp(20px, 3vw, 34px);
+  background: var(--ui-surface);
+  border-radius: 12px;
+  box-shadow: var(--ui-shadow);
+}
+.agentos .jobs-activity-heading { align-items: center; }
+.agentos .jobs-activity-heading h2 { font-size: 15px; font-weight: 600; margin: 0; }
+.agentos .jobs-status { border: 0; background: var(--ui-accent-soft); color: var(--ui-ink); padding: 6px 10px; }
+.agentos .jobs-objective-title {
+  margin: 24px 0 6px;
+  font-size: clamp(19px, 2.2vw, 25px);
+  letter-spacing: -.55px;
+  line-height: 1.35;
+  font-weight: 560;
+  overflow-wrap: anywhere;
+}
+.agentos .jobs-objective { margin-top: 8px; }
+.agentos .jobs-actions { gap: 8px; margin: 20px 0 24px; }
+.agentos .jobs-actions button { min-height: 38px; padding: 8px 12px; background: var(--ui-canvas); border-radius: 8px; }
+.agentos .jobs-actions button.jobs-primary { background: var(--ui-accent); }
+.agentos .jobs-feed { margin: 25px 0 0; padding: 0; }
+.agentos .jobs-feed:empty { display: none; }
+.agentos .jobs-feed > li {
+  position: relative;
+  border: 0;
+  border-left: 1px solid var(--ui-line);
+  padding: 2px 0 22px 20px;
+  margin-left: 5px;
+  gap: 18px;
+}
+.agentos .jobs-feed > li::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ui-accent);
+}
+.agentos .jobs-feed time { font-size: 11px; }
+.agentos .jobs-review { background: var(--ui-canvas); border-radius: 10px; }
+
+/* Keep Alex's conversation centered, legible, and easy to continue. */
+.agentos .ac-header {
+  min-height: 64px;
+  padding: 12px clamp(18px, 4vw, 56px);
+  border-bottom: 1px solid var(--ui-line);
+}
+.agentos .ac-header h2 { font-size: 15px; gap: 9px; }
+.agentos .ac-supervisor-label {
+  color: var(--ui-muted);
+  font-size: 11px;
+  font-weight: 450;
+  padding-left: 9px;
+  border-left: 1px solid var(--ui-line);
+}
+.agentos .ac-header-actions .ac-apps-button,
+.agentos .ac-header-actions .icon-button { border-radius: 8px; }
+.agentos .ac-agent-row {
+  padding: 12px clamp(18px, 4vw, 56px);
+  gap: 10px;
+  border-bottom: 1px solid var(--ui-line);
+  background: var(--ui-surface);
+}
+.agentos .ac-agent-row .ao-mini-persona {
+  width: 27px;
+  height: 27px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+}
+.agentos .ac-agent-row select { font-size: 12px; color: var(--ui-ink); }
+.agentos .ac-body { padding: 24px clamp(18px, 4vw, 56px); }
+.agentos .ac-welcome { max-width: 760px; padding: 35px 20px 55px; }
+.agentos .ac-welcome-icon { width: 42px; height: 42px; margin-bottom: 19px; }
+.agentos .ac-welcome h3 { font-size: clamp(27px, 3.5vw, 38px); letter-spacing: -1.4px; font-weight: 540; }
+.agentos .ac-welcome > p { max-width: 470px; font-size: 14px; line-height: 1.7; }
+.agentos .ac-starting-points { margin-top: 26px; gap: 9px; }
+.agentos .ac-starting-points button {
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  color: var(--ui-ink);
+  padding: 12px 14px;
+  transition: border-color .16s ease, background-color .16s ease, transform .16s ease;
+}
+.agentos .ac-starting-points button:hover { background: var(--ui-accent-soft); border-color: var(--ui-accent); transform: translateY(-1px); }
+.agentos .ac-messages { max-width: 790px; padding: 16px 0 28px; gap: 27px; }
+.agentos .ac-message-label { font-size: 12px; }
+.agentos .ac-message-user { max-width: min(78%, 620px); padding: 14px 17px; background: var(--ui-accent-soft); border: 1px solid var(--ui-line); border-radius: 12px 12px 3px 12px; }
+.agentos .ac-message-assistant { padding: 2px 0; }
+.agentos .ac-message-assistant > p { font-size: 15px; line-height: 1.8; }
+.agentos .ac-composer { margin-bottom: 0; border-radius: 12px; }
+.agentos .ac-composer:focus-within { border-color: var(--ui-accent); box-shadow: 0 0 0 3px var(--ui-accent-soft); }
+.agentos .ac-footer { padding-bottom: 14px; }
+
+@media (max-width: 900px) {
+  .agentos .jobs { padding: 26px 24px 40px; }
+  .agentos .jobs-list { position: static; }
+}
+@media (max-width: 600px) {
+  .agentos .jobs { padding: 22px 16px 32px; }
+  .agentos .jobs-heading { align-items: flex-start; gap: 12px; }
+  .agentos .jobs-heading h1 { font-size: 26px; }
+  .agentos .jobs-heading .jobs-new-button { flex-shrink: 0; }
+  .agentos .jobs-composer > textarea { min-height: 105px; }
+  .agentos .jobs-workspace { gap: 16px; }
+  .agentos .jobs-list { max-height: 230px; overflow: auto; }
+  .agentos .jobs-activity { padding: 19px 16px; }
+  .agentos .jobs-activity-heading { align-items: flex-start; }
+  .agentos .jobs-feed > li { flex-direction: column; gap: 3px; }
+  .agentos .ac-main-content { height: calc(100dvh - 64px); }
+  .agentos .ac-header { padding: 10px 14px; }
+  .agentos .ac-agent-row { padding: 10px 14px; }
+  .agentos .ac-body { padding: 16px 14px; }
+  .agentos .ac-welcome { padding: 22px 6px 35px; }
+  .agentos .ac-starting-points { width: 100%; grid-template-columns: 1fr; }
+  .agentos .ac-message-user { max-width: 92%; }
+  .agentos .ac-composer { width: calc(100% - 8px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agentos .ac-starting-points button { transition: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   .agentos *,
   .agentos *:before,
