@@ -1,11 +1,12 @@
 /* Motion stays local to the workspace and never delays a network request. */
+:root,
 .week-two {
   --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --motion-quick: 180ms;
   --motion-panel: 360ms;
   interpolate-size: allow-keywords;
 }
-.week-two
+:is(.week-two, body, .os-root, .auth-form-wrap)
   :is(
     .button,
     .icon-button,
@@ -22,7 +23,7 @@
     transform var(--motion-quick) var(--motion-ease),
     opacity var(--motion-quick) ease;
 }
-.week-two
+:is(.week-two, body, .os-root, .auth-form-wrap)
   :is(.button, .icon-button, .ac-launcher, .ac-send, .ac-suggestion):active:not(
     :disabled
   ) {

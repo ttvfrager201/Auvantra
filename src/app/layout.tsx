@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { siteUrl } from "@/lib/seo";
 import "./globals.css";
+import "./dashboard/motion.css";
 import "./premium.css";
 import "./workspace-design.css";
 import "./studio.css";

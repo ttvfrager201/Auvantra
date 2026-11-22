@@ -680,134 +680,85 @@
   opacity: 0.6;
   cursor: wait;
 }
-/* Account access follows the studio palette. */
-.page {
-  background: #edf3f5;
-  color: #182d3d;
+@keyframes floatPreview {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
 }
-.page:before,
-.page:after,
-.preview:before,
-.preview:after {
-  display: none;
+
+@keyframes pulseArc {
+  0%, 100% {
+    opacity: 0.8;
+  }
+  50% {
+    opacity: 1;
+    filter: drop-shadow(0 0 16px rgba(180, 106, 255, 0.4));
+  }
 }
+
+.page::before {
+  animation: pulseArc 6s ease-in-out infinite;
+}
+
 .preview {
-  background: #203e53;
-  border: 0;
-  border-radius: 8px 8px 30px 8px;
-  box-shadow: none;
+  animation: floatPreview 7s ease-in-out infinite;
+  backdrop-filter: blur(16px);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease;
 }
-.heading p {
-  color: #536b7a;
+
+.preview:hover {
+  box-shadow: inset 0 1px 0 #c579ff90, 0 20px 50px -10px rgba(168, 85, 247, 0.15);
 }
-.tabs {
-  background: #e0eaf0;
-  border-color: #c4d3dc;
-  border-radius: 6px;
+
+.form input {
+  transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.tabs a {
-  color: #365468;
+
+.form input:focus {
+  border-color: #b46aff;
+  box-shadow: 0 0 18px rgba(180, 106, 255, 0.25);
+  background: rgba(255, 255, 255, 0.07);
 }
-.tabs a[aria-current],
-.tabs .active {
-  background: #203e53;
-  border-color: #203e53;
-  color: #fff;
-  box-shadow: none;
-}
-.inputWrap {
-  background: #fff;
-  border-color: #b8cbd6;
-  border-radius: 6px;
-}
-.inputWrap input {
-  color: #182d3d;
-}
-.inputWrap svg {
-  color: #607a8a;
-}
-.inputWrap input::placeholder {
-  color: #647f8e;
-}
-.form label {
-  color: #365468;
-}
+
 .submit {
-  background: #203e53;
-  border-color: #203e53;
-  border-radius: 6px;
-  box-shadow: none;
+  transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  cursor: pointer;
 }
-.submit:hover {
-  background: #31566d;
+
+.submit:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: inset 0 1px 4px #ffffff30, 0 0 35px rgba(168, 85, 247, 0.45);
 }
-.forgot,
-.switch a {
-  color: #285773;
+
+.submit:active:not(:disabled) {
+  transform: scale(0.98);
 }
+
 .google {
-  background: #fff;
-  color: #203e53;
-  border-color: #b8cbd6;
-  border-radius: 6px;
+  transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.divider {
-  color: #536b7a;
+
+.google:hover {
+  transform: translateY(-2px);
+  border-color: rgba(180, 106, 255, 0.5);
+  box-shadow: 0 8px 24px -5px rgba(0, 0, 0, 0.5), 0 0 15px rgba(180, 106, 255, 0.15);
 }
-.divider:before,
-.divider:after {
-  background: #c4d3dc;
+
+.tabs a {
+  transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.switch {
-  color: #536b7a;
+
+.tabs a:hover:not([aria-current="page"]) {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.05);
 }
-.security {
-  color: #607a8a;
-}
-.alex {
-  background: #d6e6ee;
-  border: 0;
-  color: #203e53;
-  box-shadow: none;
-  border-radius: 50% 50% 50% 8px;
-}
-.activity {
-  background: #29495e;
-  border-color: #ffffff25;
-}
-.team > span {
-  background: #29495e;
-  border-color: #ffffff25;
-}
-.bot {
-  background: #35596d;
-  color: #d6e6ee;
-}
-.previewFooter {
-  color: #bdd2df;
-}
-.notice {
-  background: #e0eaf0;
-  color: #203e53;
-}
-.page :is(a, button, input):focus-visible {
-  outline: 3px solid #bf7247;
-  outline-offset: 3px;
-}
-.preview {
-  color: #edf3f5;
-}
-.previewHeader h2,
-.caption h2,
-.team > span,
-.task {
-  color: #edf3f5;
-}
-.previewHeader p,
-.caption p,
-.exampleLabel {
-  color: #bed2df;
-}
-.inputWrap {
-  border: 1px solid #b8cbd6;
+
+@media (prefers-reduced-motion: reduce) {
+  .page::before,
+  .preview {
+    animation: none !important;
+  }
 }

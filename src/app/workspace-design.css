@@ -584,40 +584,48 @@ body {
 .onboarding-brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  font-size: 21px;
+  gap: 12px;
+  font-size: 24px;
+  font-weight: 650;
   letter-spacing: -0.7px;
-  margin-bottom: 50px;
+  margin-bottom: 36px;
+  color: #f5f4fa;
 }
 .onboarding-mark {
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
-  border: 1px solid #ad9af355;
-  border-radius: 9px;
-  color: var(--aos-iris);
+  width: 36px;
+  height: 36px;
+  border: 1px solid rgba(180, 106, 255, 0.4);
+  border-radius: 10px;
+  color: #b46aff;
+  background: rgba(180, 106, 255, 0.1);
+  box-shadow: 0 0 16px rgba(180, 106, 255, 0.2);
 }
 .onboarding-steps {
   display: flex;
   gap: 24px;
-  margin-bottom: 30px;
-  color: #aaa3ba;
-  font-size: 11px;
+  margin-bottom: 28px;
+  color: #9f9bb4;
+  font-size: 13px;
+  font-weight: 550;
 }
 .onboarding-steps span:first-child::before {
   content: "✓";
   margin-right: 7px;
-  color: #9fc5b4;
+  color: #4ade80;
+  font-weight: 700;
 }
 .onboarding-steps [aria-current] {
-  color: #c5b2fc;
+  color: #c084fc;
+  border-bottom: 2px solid #b46aff;
+  padding-bottom: 3px;
 }
 .onboarding-assurance {
-  font-size: 11px;
-  line-height: 1.8;
-  color: var(--aos-muted);
-  margin: 24px 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: #9f9bb4;
+  margin: 24px 0 16px;
 }
 @media (max-width: 1100px) and (min-width: 701px) {
   .week-two .sidebar {

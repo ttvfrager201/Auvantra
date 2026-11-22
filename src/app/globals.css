@@ -1,15 +1,15 @@
 @import "tailwindcss";
 :root {
-  --bg: #f7f8fa;
-  --surface: #fff;
-  --ink: #1e2925;
-  --muted: #818883;
-  --line: #e8ece9;
-  --green: #335b48;
-  --dark: #152b22;
-  --soft: #eaf0e9;
-  --purple: #eae5f8;
-  --radius: 13px;
+  --bg: #090910;
+  --surface: #12101b;
+  --ink: #f5f4fa;
+  --muted: #b5b3cb;
+  --line: rgba(255, 255, 255, 0.08);
+  --green: #b46aff;
+  --dark: #090910;
+  --soft: rgba(180, 106, 255, 0.12);
+  --purple: rgba(180, 106, 255, 0.2);
+  --radius: 14px;
 }
 * {
   box-sizing: border-box;
@@ -18,7 +18,7 @@ body {
   margin: 0;
   color: var(--ink);
   background: var(--bg);
-  font-family: "DM Sans", sans-serif;
+  font-family: var(--font-geist-sans), sans-serif;
   font-size: 14px;
   -webkit-font-smoothing: antialiased;
 }
@@ -115,20 +115,25 @@ svg {
   transform: translateY(-1px);
 }
 .primary {
-  background: var(--green);
+  background: linear-gradient(135deg, #a855f7, #7c3aed);
   color: #fff;
-  box-shadow: 0 2px 3px #24463212;
+  border: 1px solid #c084fc;
+  box-shadow: 0 0 18px rgba(168, 85, 247, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
 }
 .primary:hover {
-  background: #274d3b;
+  background: linear-gradient(135deg, #b060ff, #8540f5);
+  box-shadow: 0 0 26px rgba(168, 85, 247, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.3);
 }
 .secondary {
-  background: #fff;
-  border-color: #dde4df;
-  color: #3e4c45;
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #f5f4fa;
+  border-radius: 10px;
 }
 .secondary:hover {
-  background: #f4f7f4;
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(180, 106, 255, 0.4);
 }
 .full {
   width: 100%;
@@ -208,9 +213,11 @@ svg {
   font-family: "DM Sans", sans-serif;
 }
 .panel {
-  background: var(--surface);
-  border: 1px solid var(--line);
+  background: linear-gradient(135deg, rgba(25, 22, 38, 0.85), rgba(15, 13, 24, 0.92));
+  border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: var(--radius);
+  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  color: #f5f4fa;
 }
 .panel-heading {
   display: flex;
@@ -1489,22 +1496,23 @@ label {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
-  color: #738269;
+  color: #b5b3cb;
   margin-bottom: 19px;
 }
 input,
 select,
 textarea {
-  border: 1px solid #e1e7db;
-  border-radius: 6px;
-  padding: 11px 12px;
-  color: #4d5e43;
-  background: #fff;
-  font-size: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  padding: 11px 14px;
+  color: #f5f4fa;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 13px;
   width: 100%;
   min-width: 0;
+  transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 textarea {
   resize: vertical;
@@ -1658,8 +1666,9 @@ label > small {
   position: fixed;
   inset: 0;
   z-index: 80;
-  background: #18271cc0;
-  backdrop-filter: blur(4px);
+  background: rgba(9, 9, 16, 0.85);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1671,12 +1680,13 @@ label > small {
   max-width: 100%;
   max-height: 90dvh;
   overflow: auto;
-  background: #fff;
-  border: 1px solid #e4eade;
-  border-radius: 15px;
-  padding: 26px;
-  box-shadow: 0 20px 100px #10251a50;
+  background: linear-gradient(145deg, rgba(28, 24, 44, 0.95), rgba(15, 13, 24, 0.98));
+  border: 1px solid rgba(180, 106, 255, 0.28);
+  border-radius: 18px;
+  padding: 28px;
+  box-shadow: 0 25px 70px -15px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(216, 180, 254, 0.25);
   outline: 0;
+  color: #f5f4fa;
 }
 .modal.wide {
   width: 690px;
