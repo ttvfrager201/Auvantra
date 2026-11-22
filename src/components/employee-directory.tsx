@@ -174,6 +174,9 @@ export function EmployeeDirectory({
           <AgentChat
             agents={agents}
             agentId={selected.id}
+            onAgentChange={(id) =>
+              window.location.assign(`/dashboard/agents/${id}`)
+            }
             geminiEnabled={geminiEnabled}
           />
         ) : tab === "instructions" ? (
@@ -381,7 +384,9 @@ export function EmployeeDirectory({
                 <Plug size={14} />
                 {loading
                   ? "Loading tools…"
-                  : `${tools(a).length} app permissions`}
+                  : catalog
+                    ? `${tools(a).length} connected tools`
+                    : "Tools unavailable"}
               </div>
               <footer>
                 <Link href={`/dashboard/agents/${a.id}`}>

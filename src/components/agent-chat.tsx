@@ -577,7 +577,7 @@ export function AgentChat({
       </header>
       <div className="ac-agent-row">
         <span className="ao-mini-persona" aria-hidden="true">
-          A
+          {selected?.name.slice(0, 1) || "A"}
         </span>
         <label className="sr-only" htmlFor={`${inputId}-agent`}>
           Chat with agent
