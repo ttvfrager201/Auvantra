@@ -408,7 +408,7 @@ export function Dashboard({
             className="agent-assistant"
             hidden={!assistantOpen}
             inert={!assistantOpen}
-            aria-label="Auvantra AI assistant"
+            aria-label="AUVANTRA AI assistant"
           >
             <AgentChat
               compact

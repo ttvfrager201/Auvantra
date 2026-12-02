@@ -138,11 +138,11 @@ export function PremiumApp({
         aria-label="Main navigation"
       >
         <div className="os-brand-row">
-          <Link href={base} className="os-brand" aria-label="Auvantra overview">
+          <Link href={base} className="os-brand" aria-label="AUVANTRA overview">
             <span className="os-logomark">
               <BrandLogo size={32} />
             </span>
-            <span>Auvantra</span>
+            <span>AUVANTRA</span>
             <span className="os-beta">BETA</span>
           </Link>
           <Button
@@ -432,7 +432,7 @@ export function PremiumApp({
               <ShieldCheck size={12} /> Human oversight. By design.
             </span>
             <span>
-              Auvantra <i /> All systems operational{" "}
+              AUVANTRA <i /> Design preview{" "}
               <span className="os-footer-demo">· Demo</span>
             </span>
           </footer>
@@ -511,7 +511,7 @@ export function PremiumApp({
                 <kbd>↵</kbd> open
               </span>
               <span>
-                <CommandIcon size={12} /> Auvantra command menu
+                <CommandIcon size={12} /> AUVANTRA command menu
               </span>
             </div>
           </Command>

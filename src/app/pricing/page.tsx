@@ -3,8 +3,8 @@ import { MarketingHeader, MarketingFooter } from "@/components/marketing-shell";
 import { marketingMetadata, siteUrl } from "@/lib/seo";
 export const metadata = marketingMetadata(
   "/pricing",
-  "Pricing & plans | Auvuntra",
-  "Compare Auvuntra Free, Starter, Pro, and Business plans. See monthly AI messages, workflow runs, work credits, and connected app limits.",
+  "Pricing & plans | AUVANTRA",
+  "Compare AUVANTRA Free, Starter, Pro, and Business plans. See monthly AI messages, workflow runs, work credits, and connected app limits.",
 );
 import { PLAN_LIMITS } from "@/lib/billing";
 import styles from "../landing.module.css";
@@ -36,7 +36,7 @@ export default function Pricing() {
                 >
                   <header>
                     <h2>{id[0].toUpperCase() + id.slice(1)}</h2>
-                    {id === "pro" && <span>Most popular</span>}
+                    {id === "pro" && <span>More capacity</span>}
                   </header>
                   <p className={styles.pricingPrice}>
                     ${p.priceCents / 100}

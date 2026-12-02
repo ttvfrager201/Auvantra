@@ -1,18 +1,16 @@
 "use client";
+import Image from "next/image";
 import { BrandLogo } from "@/components/brand-logo";
 import { useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
-  Bot,
   Check,
   CircleCheck,
-  Clock3,
   Eye,
   EyeOff,
   LockKeyhole,
   Mail,
-  Sparkles,
 } from "lucide-react";
 import styles from "./auth-form.module.css";
 export function AuthForm({
@@ -60,17 +58,23 @@ export function AuthForm({
     <main className={styles.page}>
       <div className={styles.layout}>
         <section className={styles.formSection} aria-labelledby="auth-title">
-          <Link href="/" className={styles.brand} aria-label="AgentOS home">
-            <BrandLogo size={44} /> AgentOS
+          <Link href="/" className={styles.brand} aria-label="AUVANTRA home">
+            <BrandLogo size={44} /> AUVANTRA
           </Link>
           <header className={styles.heading}>
             <h1 id="auth-title">
-              {magicLink ? "Forgot your password?" : <>Welcome to AgentOS</>}
+              {magicLink
+                ? "A fresh way back in."
+                : signup
+                  ? "Make room for better days."
+                  : "Welcome back."}
             </h1>
             <p>
               {magicLink
                 ? "We’ll email you a magic link to sign in without a password."
-                : "Your AI employees are ready to work."}
+                : signup
+                  ? "Create a workspace for your business and your AI team."
+                  : "Your workspace, your team, your next step."}
             </p>
           </header>
           <nav className={styles.tabs} aria-label="Account access">
@@ -234,7 +238,7 @@ export function AuthForm({
             Continue with Google
           </a>
           <p className={styles.switch}>
-            {signup ? "Already have a workspace?" : "New to AgentOS?"}{" "}
+            {signup ? "Already have a workspace?" : "New to AUVANTRA?"}{" "}
             <Link href={signup ? "/login" : "/signup"}>
               {signup ? "Sign in" : "Create account"}
               <ArrowRight size={16} aria-hidden="true" />
@@ -245,82 +249,32 @@ export function AuthForm({
             you and your AI team.
           </p>
         </section>
-        <aside className={styles.preview} aria-label="Meet your AI team">
-          <div className={styles.previewHeader}>
-            <div className={styles.alex}>
-              <span className={styles.monogram}>a.</span>
-            </div>
-            <div>
-              <h2>Meet Alex</h2>
-              <p>Your supervisor AI</p>
-            </div>
-          </div>
-          <div className={styles.team}>
-            {["Finance AI", "Research AI", "Ops AI"].map((name) => (
-              <span key={name}>
-                <span className={styles.bot}>{name.slice(0, 1)}</span>
-                <i />
-                {name}
-              </span>
-            ))}
-          </div>
-          <div className={styles.activity}>
-            <p className={styles.exampleLabel}>
-              Example tasks your team can help with
-            </p>
-            {[
-              {
-                app: "M",
-                appClass: styles.gmail,
-                task: "Check emails and draft replies",
-                owner: "Alex",
-                done: true,
-              },
-              {
-                app: "#",
-                appClass: styles.slack,
-                task: "Review expense requests",
-                owner: "Finance AI",
-                done: false,
-              },
-              {
-                app: "31",
-                appClass: styles.calendar,
-                task: "Schedule team offsite",
-                owner: "Ops AI",
-                done: true,
-              },
-            ].map((row) => (
-              <div className={styles.activityRow} key={row.task}>
-                <span
-                  className={`${styles.appIcon} ${row.appClass}`}
-                  aria-hidden="true"
-                >
-                  {row.app}
-                </span>
-                <span className={styles.task}>{row.task}</span>
-                <span className={styles.owner}>
-                  <span className={styles.initial}>
-                    {row.owner.slice(0, 1)}
-                  </span>
-                  {row.owner}
-                </span>
-                <span className={row.done ? styles.complete : styles.waiting}>
-                  {row.done ? <Check size={14} /> : <Clock3 size={14} />}
-                  {row.done ? "Completed" : "Needs approval"}
-                </span>
-              </div>
-            ))}
-          </div>
-          <div className={styles.caption}>
-            <h2>Delegate work to AI employees</h2>
+        <aside
+          className={styles.preview}
+          aria-label="A little more room for what matters"
+        >
+          <div className={styles.editorialCopy}>
+            <p>AUVANTRA</p>
+            <h2>
+              Good work.
+              <br />A fuller life.
+            </h2>
             <p>
-              Have Alex coordinate your AI team, automate everyday work, and
-              keep your projects moving forward.
+              Give everyday tasks a place to move forward. Keep your attention
+              for what needs you.
             </p>
+          </div>
+          <div className={styles.authPortrait}>
+            <Image
+              src="/images/auvantra-owner.webp"
+              alt="Business owner checking her phone"
+              fill
+              sizes="(max-width: 900px) 0px, 50vw"
+              className={styles.person}
+            />
           </div>
           <div className={styles.previewFooter}>
-            <Sparkles size={15} /> Your workforce, in sync.
+            <Check size={16} /> Your brief. Your tools. Your decision.
           </div>
         </aside>
       </div>

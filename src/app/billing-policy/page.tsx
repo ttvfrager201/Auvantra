@@ -2,8 +2,8 @@ import { MarketingPage } from "@/components/marketing-shell";
 import { marketingMetadata } from "@/lib/seo";
 export const metadata = marketingMetadata(
   "/billing-policy",
-  "Usage & work credits | Auvuntra",
-  "Understand Auvuntra work credits, message and workflow allowances, monthly resets, reservations, and how connected app actions count toward your plan.",
+  "Usage & work credits | AUVANTRA",
+  "Understand AUVANTRA work credits, message and workflow allowances, monthly resets, reservations, and how connected app actions count toward your plan.",
 );
 import { workCreditPolicy } from "@/lib/work-credit-policy";
 export const dynamic = "force-dynamic";
@@ -11,6 +11,7 @@ export default function BillingPolicy() {
   const policy = workCreditPolicy();
   return (
     <MarketingPage
+      variant="policy"
       title="Usage & work credits"
       intro="Understand how your team's work is measured, what each allowance covers, and when your budget resets."
     >

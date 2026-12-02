@@ -6,12 +6,13 @@ import "./premium.css";
 import "./workspace-design.css";
 import "./studio.css";
 import "./dashboard/agentos.css";
+import "./auvantra.css";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 export const metadata: Metadata = {
   title: {
-    default: "Auvuntra | Your workforce, in sync",
-    template: "%s | Auvuntra",
+    default: "AUVANTRA | More room for what matters",
+    template: "%s | AUVANTRA",
   },
   ...(siteUrl ? { metadataBase: new URL(siteUrl) } : {}),
   manifest: "/site.webmanifest",
@@ -26,7 +27,7 @@ export const metadata: Metadata = {
     ],
   },
   description:
-    "A workspace for supervising your AI workforce, reviewing actions, and turning inquiries into bookings.",
+    "A workspace for your AI team, connected tools, repeatable workflows, and the decisions that need you.",
 };
 export default function RootLayout({
   children,

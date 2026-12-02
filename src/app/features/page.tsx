@@ -3,14 +3,15 @@ import { MarketingPage } from "@/components/marketing-shell";
 import { marketingMetadata } from "@/lib/seo";
 export const metadata = marketingMetadata(
   "/features",
-  "AI employees, approvals & workflows | Auvuntra features",
-  "Explore Alex, specialist AI employees, connected applications, human approvals, and repeatable workflows in the Auvuntra workspace.",
+  "AI employees, approvals & workflows | AUVANTRA features",
+  "Explore Alex, specialist AI employees, connected applications, human approvals, and repeatable workflows in the AUVANTRA workspace.",
 );
 export default function Features() {
   return (
     <MarketingPage
+      variant="product"
       title="From a conversation to work you can follow."
-      intro="Coordinate an AI team without losing sight of the task. Auvuntra brings conversations, specialist roles, workflows, and approvals into one workspace."
+      intro="Coordinate an AI team without losing sight of the task. AUVANTRA brings conversations, specialist roles, workflows, and approvals into one workspace."
     >
       <section>
         <h2>Alex, your supervisor AI</h2>

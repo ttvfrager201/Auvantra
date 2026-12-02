@@ -3,14 +3,15 @@ import { MarketingPage } from "@/components/marketing-shell";
 import { marketingMetadata, supportEmail } from "@/lib/seo";
 export const metadata = marketingMetadata(
   "/contact",
-  "Contact & account help | Auvuntra",
-  "Find the right next step for Auvuntra account access, billing, connected applications, and product questions, with links to relevant guides and account tools.",
+  "Contact & account help | AUVANTRA",
+  "Find the right next step for AUVANTRA account access, billing, connected applications, and product questions, with links to relevant guides and account tools.",
 );
 export default function Contact() {
   const email = supportEmail;
   return (
     <MarketingPage
-      title="Find your next step with Auvuntra."
+      variant="contact"
+      title="Find your next step with AUVANTRA."
       intro="Whether you’re exploring the product or working through an account question, start with the information and account tools below."
     >
       {email && (

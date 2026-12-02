@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
@@ -60,6 +60,8 @@ export function WorkspaceFrame({
   }, [section]);
   useEffect(() => {
     if (!mobile) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     sidebar.current?.querySelector<HTMLButtonElement>("button")?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -82,7 +84,10 @@ export function WorkspaceFrame({
       }
     };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previousOverflow;
+    };
   }, [mobile]);
   useEffect(() => {
     document.documentElement.dataset.agentosTheme = dark ? "dark" : "light";
@@ -142,11 +147,11 @@ export function WorkspaceFrame({
         <div className="ao-brand-row">
           <Link
             href="/dashboard"
-            aria-label="AgentOS home"
+            aria-label="AUVANTRA home"
             className="ao-brand"
           >
             <BrandLogo size={38} />
-            <span>AgentOS</span>
+            <span>AUVANTRA</span>
           </Link>
           <button
             className="ao-mobile-close"

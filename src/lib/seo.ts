@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-export const brand = "Auvuntra";
+export const brand = "AUVANTRA";
 export const supportEmail =
   process.env.PUBLIC_CONTACT_EMAIL || "support@auvantra.com";
 // Set this independently of APP_URL: APP_URL is also used by preview/auth deployments.

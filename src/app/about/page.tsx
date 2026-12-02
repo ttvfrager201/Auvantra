@@ -3,14 +3,14 @@ import { MarketingPage } from "@/components/marketing-shell";
 import { marketingMetadata } from "@/lib/seo";
 export const metadata = marketingMetadata(
   "/about",
-  "About Auvuntra | A workspace for people and AI",
-  "Learn why Auvuntra brings AI employees, everyday tasks, and human oversight together, with Alex helping coordinate work in one shared workspace.",
+  "About AUVANTRA | A workspace for people and AI",
+  "Learn why AUVANTRA brings AI employees, everyday tasks, and human oversight together, with Alex helping coordinate work in one shared workspace.",
 );
 export default function About() {
   return (
     <MarketingPage
       title="Good work still needs a human point of view."
-      intro="Auvuntra is a workspace for working with AI employees. It brings the task, the tools, and the decision about what happens next into the same place."
+      intro="AUVANTRA is a workspace for working with AI employees. It brings the task, the tools, and the decision about what happens next into the same place."
     >
       <section>
         <h2>More room for the work that matters</h2>
@@ -22,7 +22,7 @@ export default function About() {
             should take action is the rest of the job.
           </p>
           <p>
-            Auvuntra brings those pieces together. Alex helps you coordinate
+            AUVANTRA brings those pieces together. Alex helps you coordinate
             work, specialist AI employees take on defined roles, and workflows
             give recurring tasks a structure you can inspect.
           </p>

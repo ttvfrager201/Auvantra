@@ -1,0 +1,530 @@
+﻿/* AUVANTRA: shared materials and interaction tokens. Keep legacy selectors so every existing operation retains its behavior. */
+:root,
+.agentos,
+html[data-agentos-theme="light"] {
+  --ui-canvas: #f7f6f2;
+  --ui-surface: #ffffff;
+  --ui-subtle: #eef0e9;
+  --ui-ink: #20241f;
+  --ui-muted: #596358;
+  --ui-line: #e3e5df;
+  --ui-accent: #233b30;
+  --ui-accent-soft: #e6ecdf;
+  --ui-on-accent: #ffffff;
+  --ui-success: #38634b;
+  --ui-warning: #805a20;
+  --ui-danger: #a2363e;
+  --ui-overlay: #14251c66;
+  --ui-shadow: 0 12px 36px #20241f0b;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius: 8px;
+  --motion-fast: 160ms;
+  --motion-enter: 240ms;
+}
+.agentos[data-theme="dark"],
+html[data-agentos-theme="dark"] {
+  --ui-canvas: #18221b;
+  --ui-surface: #202d24;
+  --ui-subtle: #2c3a2e;
+  --ui-ink: #f1f3ed;
+  --ui-muted: #bbc6b7;
+  --ui-line: #405044;
+  --ui-accent: #bdcdb3;
+  --ui-accent-soft: #344a39;
+  --ui-on-accent: #18251c;
+  --ui-success: #b4d4b9;
+  --ui-warning: #e3c598;
+  --ui-danger: #f1a7ab;
+  --ui-overlay: #08130bc4;
+  --ui-shadow: 0 12px 36px #0002;
+}
+body {
+  background: var(--ui-canvas);
+  color: var(--ui-ink);
+}
+.agentos {
+  font-size: 14px;
+}
+.agentos .ao-sidebar {
+  background: #233b30;
+  color: #eef2e9;
+  border: 0;
+  padding-top: 24px;
+}
+.agentos .ao-brand {
+  font-size: 17px;
+  letter-spacing: 0.04em;
+  gap: 10px;
+  color: #fff;
+}
+.agentos .ao-brand img {
+  border-radius: 0;
+}
+.agentos .ao-workspace {
+  border-color: #ffffff26;
+  margin: 25px 0 16px;
+  padding: 18px 8px;
+}
+.agentos .ao-workspace strong,
+.agentos .ao-account strong {
+  color: #f3f5ef;
+  font-size: 13px;
+}
+.agentos .ao-workspace small,
+.agentos .ao-account small {
+  color: #c2cebe;
+  font-size: 12px;
+}
+.agentos .ao-workspace > span,
+.agentos .ao-avatar {
+  background: #ffffff17;
+  color: #fff;
+}
+.agentos .ao-sidebar nav a {
+  color: #cbd7c7;
+  min-height: 46px;
+  border-radius: 6px;
+}
+.agentos .ao-sidebar nav a:hover {
+  background: #ffffff0f;
+  color: #fff;
+}
+.agentos .ao-sidebar nav a.is-active {
+  background: #e6ecdf;
+  color: #233b30;
+}
+.agentos .ao-sidebar nav a.is-active::before {
+  display: none;
+}
+.agentos .ao-sidebar :is(.ao-theme-button, .ao-collapse, .ao-nav-caption) {
+  color: #c2cebe;
+}
+.agentos .ao-sidebar :is(.ao-theme-button, .ao-collapse):hover {
+  background: #ffffff10;
+}
+.agentos .ao-account {
+  border-color: #ffffff26;
+}
+.agentos .ao-account button {
+  color: #e6ecdf;
+}
+.agentos .ao-sidebar :is(a, button):focus-visible {
+  outline-color: #c4d5b9;
+}
+.agentos .ao-topbar {
+  background: var(--ui-canvas);
+  border-bottom: 1px solid var(--ui-line);
+  height: 65px;
+}
+.agentos .ao-topbar > div > svg {
+  transform: rotate(-90deg);
+}
+.agentos .main-content {
+  max-width: 1600px;
+  padding-top: 34px;
+}
+.agentos .fd-welcome h1 {
+  font-size: clamp(28px, 3vw, 39px);
+  font-weight: 500;
+  letter-spacing: -0.045em;
+  line-height: 1.16;
+}
+.agentos .fd-welcome > div > p:first-child {
+  color: var(--ui-muted);
+  font-size: 13px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.agentos .ao-welcome-note {
+  color: var(--ui-muted);
+  font-size: 14px;
+  margin-top: 10px;
+}
+.agentos .fd-composer {
+  border-radius: 9px;
+  box-shadow: 0 5px 22px #20241f05;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-surface);
+}
+.agentos .fd-composer textarea {
+  font-size: 16px;
+}
+.agentos .fd-actions {
+  gap: 0;
+  padding: 4px 0 22px;
+  border-bottom: 1px solid var(--ui-line);
+}
+.agentos .fd-actions :is(button, a) {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 13px 15px;
+  box-shadow: none;
+}
+.agentos .fd-actions :is(button, a):hover {
+  background: var(--ui-subtle);
+}
+.agentos .fd-actions :is(button, a) > svg {
+  width: 20px;
+  color: var(--ui-accent);
+  background: transparent;
+}
+.agentos .fd-actions small {
+  font-size: 12px;
+}
+.agentos .ao-attention {
+  border: 0;
+  border-left: 3px solid var(--ui-accent);
+  border-radius: 0 7px 7px 0;
+  background: var(--ui-accent-soft);
+  padding: 21px 24px;
+  margin-block: 27px;
+}
+.agentos .ao-attention header h2 {
+  font-size: 17px;
+  font-weight: 550;
+}
+.agentos .ao-attention > p {
+  padding-bottom: 0;
+  color: var(--ui-muted);
+  font-size: 14px;
+}
+.agentos .fd-panel {
+  box-shadow: none;
+  border-radius: 9px;
+}
+.agentos .fd-panel > header h2 {
+  font-size: 17px;
+  font-weight: 550;
+}
+.agentos .fd-jobs {
+  border: 0;
+  background: transparent;
+}
+.agentos .fd-jobs > header {
+  padding-inline: 0;
+}
+.agentos .fd-jobs table {
+  background: var(--ui-surface);
+}
+.agentos .fd-table-scroll {
+  border-radius: 7px;
+}
+.agentos .fd-jobs th {
+  font-size: 12px;
+  text-transform: none;
+  letter-spacing: 0;
+  padding-block: 15px;
+}
+.agentos .fd-jobs td {
+  padding-block: 18px;
+}
+.agentos .fd-secondary .fd-panel {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  border-bottom: 1px solid var(--ui-line);
+}
+.agentos .fd-secondary .fd-panel > header {
+  padding-inline: 0;
+}
+.agentos .fd-activity-row {
+  animation: auvantra-event 0.22s ease both;
+}
+.agentos :is(.button, .icon-button) {
+  border-radius: 6px;
+}
+.agentos .button {
+  min-height: 42px;
+  font-weight: 500;
+}
+.agentos .button.primary {
+  background: var(--ui-accent);
+  color: var(--ui-on-accent);
+  box-shadow: none;
+  border-color: var(--ui-accent);
+}
+.agentos .button.primary:hover {
+  filter: brightness(1.1);
+}
+.agentos :is(input, textarea, select) {
+  border-radius: 6px;
+  accent-color: var(--ui-accent);
+}
+.agentos :is(input, textarea, select):focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+}
+.agentos :is(.ao-page-intro, .page-heading, .jobs-heading, .wf-heading) h1 {
+  font-size: 34px;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+}
+.agentos .ao-person {
+  border-radius: 8px;
+  box-shadow: none;
+}
+.agentos .ao-person-head {
+  padding-bottom: 20px;
+}
+.agentos .ao-person h2 {
+  font-weight: 550;
+}
+.agentos .ao-persona {
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+}
+.agentos .ao-profile-hero {
+  border-radius: 9px;
+  background: var(--ui-surface);
+}
+.agentos
+  :is(
+    .wf-card,
+    .jobs-sidebar,
+    .jobs-main,
+    .jobs-review,
+    .billing-summary,
+    .billing-plan
+  ) {
+  border-radius: 8px;
+  box-shadow: none;
+}
+.agentos .billing-plan {
+  padding: 25px;
+}
+.agentos .billing-price {
+  font-size: 38px;
+  letter-spacing: -0.05em;
+}
+.agentos .business-settings {
+  padding-top: 10px;
+}
+.agentos .business-settings-form label {
+  font-size: 14px;
+}
+.agentos .business-settings-form :is(input, textarea) {
+  background: var(--ui-surface);
+  font-size: 15px;
+}
+.agentos .ac-welcome h3 {
+  font-size: 37px;
+  font-weight: 500;
+}
+.agentos .ac-starting-points button {
+  border-radius: 6px;
+}
+.agentos .ac-message-user {
+  border-radius: 9px 9px 2px 9px;
+}
+.agentos .ac-composer {
+  border-radius: 9px;
+  box-shadow: 0 5px 25px #20241f06;
+}
+.agentos.auth-form-wrap {
+  background: #f7f6f2;
+  padding: 40px 24px;
+}
+.agentos.auth-form-wrap .auth-form {
+  max-width: 620px;
+  padding: 45px;
+  border-radius: 10px;
+  border: 1px solid #e3e5df;
+  box-shadow: 0 15px 50px #233b3008;
+  background: #fff;
+}
+.agentos.auth-form-wrap .onboarding-brand {
+  color: #233b30;
+  letter-spacing: 0.05em;
+  font-size: 18px;
+}
+.agentos.auth-form-wrap :is(h1, h2) {
+  font-size: 37px;
+  font-weight: 500;
+  line-height: 1.15;
+  margin-top: 32px;
+}
+.agentos.auth-form-wrap .onboarding-steps {
+  margin-top: 32px;
+  font-size: 13px;
+}
+.agentos.auth-form-wrap .onboarding-steps span {
+  border-radius: 4px;
+}
+.agentos.auth-form-wrap .onboarding-steps [aria-current="step"] {
+  background: #e6ecdf;
+  color: #233b30;
+}
+.agentos.auth-form-wrap p {
+  font-size: 15px;
+  line-height: 1.7;
+}
+.agentos.auth-form-wrap input {
+  background: #fff;
+  padding: 13px;
+}
+.ao-admin {
+  overflow-x: auto;
+}
+.ao-admin table {
+  font-size: 14px;
+}
+.os-root {
+  background: var(--ui-canvas);
+  color: var(--ui-ink);
+}
+.os-root h1 {
+  font-size: 34px;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+}
+.os-root .os-sidebar {
+  background: #233b30;
+  color: #e6ecdf;
+  --os-muted: #c2cebe;
+  --os-border: #ffffff28;
+}
+.os-root .os-brand {
+  font-size: 17px;
+  letter-spacing: 0.04em;
+}
+.os-root .os-nav-item {
+  color: #c2cebe;
+}
+.os-root .os-nav-item.is-active {
+  background: #e6ecdf;
+  color: #233b30;
+}
+.os-root .os-nav-item:hover {
+  background: #ffffff12;
+  color: #fff;
+}
+.os-root .os-nav-item.is-active:hover {
+  background: #d8e2ce;
+  color: #233b30;
+}
+.os-root .os-panel {
+  box-shadow: none;
+}
+.os-root .os-topbar {
+  background: var(--ui-canvas);
+}
+.os-root
+  :is(
+    .os-metric,
+    .os-agent-card,
+    .os-panel,
+    .os-workflow-card,
+    .os-integration-card
+  ) {
+  border-radius: 8px;
+}
+.os-root .os-workspace-switch {
+  background: #ffffff10;
+  color: #fff;
+}
+@keyframes auvantra-event {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-width: 700px) {
+  .agentos .main-content {
+    padding: 24px 18px;
+  }
+  .agentos .fd-welcome h1 {
+    font-size: 28px;
+  }
+  .agentos .fd-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .agentos .fd-actions :is(button, a) {
+    padding: 14px 6px;
+  }
+  .agentos .ao-attention {
+    padding: 18px;
+  }
+  .agentos.auth-form-wrap .auth-form {
+    padding: 27px 22px;
+  }
+  .agentos.auth-form-wrap :is(h1, h2) {
+    font-size: 30px;
+  }
+  .agentos .ac-welcome h3 {
+    font-size: 29px;
+  }
+  .agentos .ao-topbar > div {
+    min-width: 0;
+  }
+  .agentos .ao-topbar > div > span {
+    max-width: 100px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+.agentos .auvantra-business-summary {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  padding: 25px 0;
+  margin-bottom: 20px;
+  border-block: 1px solid var(--ui-line);
+}
+.agentos .auvantra-business-summary > div {
+  min-width: 80px;
+}
+.agentos .auvantra-business-summary span {
+  display: block;
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+.agentos .auvantra-business-summary strong {
+  display: block;
+  font-size: 29px;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  margin-top: 6px;
+}
+.agentos .auvantra-business-summary > p {
+  max-width: 300px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--ui-muted);
+  margin-left: auto;
+}
+.agentos .auvantra-event {
+  animation: auvantra-event 0.22s ease both;
+}
+@media (max-width: 900px) {
+  .agentos .auvantra-business-summary {
+    flex-wrap: wrap;
+    gap: 24px;
+  }
+  .agentos .auvantra-business-summary > p {
+    max-width: none;
+    margin: 0;
+    width: 100%;
+  }
+}

@@ -466,7 +466,7 @@ export function KnowledgePage() {
             <span className="os-eyebrow">DOCUMENT PREVIEW</span>
             <h3>Clarity, context, and a consistent experience.</h3>
             <p>
-              This is a sample document in the Auvantra interface preview. In a
+              This is a sample document in the AUVANTRA interface preview. In a
               connected workspace, your team’s approved business resources would
               appear here.
             </p>

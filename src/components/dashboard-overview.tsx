@@ -151,6 +151,86 @@ export function DashboardOverview({
             />
           )}
           <UsageVisibility state={usage} />
+          <section
+            className="auvantra-business-summary"
+            aria-label="Work at a glance"
+            aria-busy={loading}
+          >
+            {owner && (
+              <div>
+                <span>In progress</span>
+                <strong>{loading || error ? "..." : active.length}</strong>
+              </div>
+            )}
+            {owner && (
+              <div>
+                <span>Completed</span>
+                <strong>
+                  {loading || error
+                    ? "..."
+                    : jobs.filter((job) => job.status === "completed").length}
+                </strong>
+              </div>
+            )}
+            <div>
+              <span>Connected apps</span>
+              <strong>{loading || error ? "..." : apps.length}</strong>
+            </div>
+            <p>
+              {loading
+                ? "Checking your workspace..."
+                : error
+                  ? "Some workspace information is unavailable. Check the work queue for details."
+                  : active.length
+                    ? "Your team has work in motion. Review the queue for the latest status."
+                    : "A clear place to begin. Give Alex a task when you are ready."}
+            </p>
+          </section>
+          <section className="ao-attention" aria-label="Needs your attention">
+            <header>
+              <h2>Your attention, please</h2>
+              <span>
+                {loading
+                  ? "Loading..."
+                  : `${jobs.filter((j) => ["waiting_approval", "blocked", "failed", "uncertain"].includes(j.status)).length} items`}
+              </span>
+            </header>
+            {jobs
+              .filter((j) =>
+                ["waiting_approval", "blocked", "failed", "uncertain"].includes(
+                  j.status,
+                ),
+              )
+              .slice(0, 3)
+              .map((j) => (
+                <Link key={j.id} href={`/dashboard/workflows?job=${j.id}`}>
+                  <span className="ao-attention-icon">
+                    <Clock3 size={18} />
+                  </span>
+                  <div>
+                    <strong>{jobTitle(j.objective)}</strong>
+                    <small>
+                      {j.status === "waiting_approval"
+                        ? "Your approval is needed before this work continues."
+                        : j.error || "This job needs a closer look."}
+                    </small>
+                  </div>
+                  <span>Review</span>
+                </Link>
+              ))}
+            {!loading &&
+              !error &&
+              !jobs.some((j) =>
+                ["waiting_approval", "blocked", "failed", "uncertain"].includes(
+                  j.status,
+                ),
+              ) && (
+                <p>
+                  No decisions waiting on you. Your next task can start with
+                  Alex.
+                </p>
+              )}
+          </section>
           <form
             className="fd-composer"
             onSubmit={(e) => {
@@ -233,50 +313,6 @@ export function DashboardOverview({
               </Link>
             )}
           </div>
-          <section className="ao-attention" aria-label="Needs your attention">
-            <header>
-              <h2>Your attention, please</h2>
-              <span>
-                {loading
-                  ? "Loading..."
-                  : `${jobs.filter((j) => ["waiting_approval", "blocked", "failed", "uncertain"].includes(j.status)).length} items`}
-              </span>
-            </header>
-            {jobs
-              .filter((j) =>
-                ["waiting_approval", "blocked", "failed", "uncertain"].includes(
-                  j.status,
-                ),
-              )
-              .slice(0, 3)
-              .map((j) => (
-                <Link key={j.id} href={`/dashboard/workflows?job=${j.id}`}>
-                  <span className="ao-attention-icon">
-                    <Clock3 size={18} />
-                  </span>
-                  <div>
-                    <strong>{jobTitle(j.objective)}</strong>
-                    <small>
-                      {j.status === "waiting_approval"
-                        ? "Your approval is needed before this work continues."
-                        : j.error || "This job needs a closer look."}
-                    </small>
-                  </div>
-                  <span>Review</span>
-                </Link>
-              ))}
-            {!loading &&
-              !jobs.some((j) =>
-                ["waiting_approval", "blocked", "failed", "uncertain"].includes(
-                  j.status,
-                ),
-              ) && (
-                <p>
-                  No decisions waiting on you. Your next task can start with
-                  Alex.
-                </p>
-              )}
-          </section>
           <section className="fd-panel fd-jobs">
             <header>
               <h2>Work queue</h2>
@@ -497,7 +533,7 @@ export function DashboardOverview({
               .map((event) => (
                 <Link
                   href="/dashboard/workflows"
-                  className="fd-event"
+                  className="fd-event auvantra-event"
                   key={event.id}
                 >
                   <span className={/complete/i.test(event.kind) ? "green" : ""}>

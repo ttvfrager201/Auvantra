@@ -1,6 +1,6 @@
 {
-  "name": "Auvuntra",
-  "short_name": "Auvuntra",
+  "name": "AUVANTRA",
+  "short_name": "AUVANTRA",
   "icons": [
     {
       "src": "/android-chrome-192x192.png",
@@ -13,8 +13,8 @@
       "type": "image/png"
     }
   ],
-  "theme_color": "#090910",
-  "background_color": "#090910",
+  "theme_color": "#233b30",
+  "background_color": "#233b30",
   "display": "standalone",
   "start_url": "/"
 }

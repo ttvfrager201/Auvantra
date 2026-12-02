@@ -17,7 +17,7 @@ const initial={agents:[{id:'00000000-0000-4000-8000-000000000001',name:'Review e
 for(const role of ['owner','member'])for(const section of ['overview','chat','agents','workflows','integrations','settings','billing']){
  const html=renderToStaticMarkup(<Dashboard initial={{...initial,viewer:{...initial.viewer,role}}} section={section}/>);
  assert.ok(html.includes('workspace-navigation'),section+' navigation');
- assert.ok(html.includes('android-chrome-192x192.png'),section+' official logo');
+ assert.ok(html.includes('auvantra-mark.svg'),section+' official logo');
  assert.ok(html.includes('workspace-main'),section+' main target');
  assert.ok(html.includes('data-theme="light"'),section+' default theme');
  if(role==='member') assert.ok(!html.includes('href="/dashboard/settings"'),section+' owner-only navigation');
@@ -48,7 +48,7 @@ for(const [name,element] of [['workflow editor',<Workflows agents={initial.agent
         b.onLoad({ filter: /.*/, namespace: "render" }, (args) => ({
           contents: args.path.endsWith("link")
             ? `import React from 'react';export default function Link({children,...props}){return React.createElement('a',props,children)}`
-            : `import React from 'react';export default function Image(props){return React.createElement('img',props)}`,
+            : `import React from 'react';export default function Image({fill,preload,priority,...props}){return React.createElement('img',props)}`,
           loader: "js",
         }));
         b.onLoad({ filter: /\.css$/ }, (args) => {

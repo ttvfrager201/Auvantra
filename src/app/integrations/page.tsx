@@ -3,12 +3,13 @@ import { MarketingPage } from "@/components/marketing-shell";
 import { marketingMetadata } from "@/lib/seo";
 export const metadata = marketingMetadata(
   "/integrations",
-  "Connected apps & integrations | Auvuntra",
-  "Learn how to connect applications to Auvuntra, authorize access, assign tools to AI employees, and review actions across your connected accounts.",
+  "Connected apps & integrations | AUVANTRA",
+  "Learn how to connect applications to AUVANTRA, authorize access, assign tools to AI employees, and review actions across your connected accounts.",
 );
 export default function Integrations() {
   return (
     <MarketingPage
+      variant="product"
       title="Your tools. A shared place to work."
       intro="Connect the applications your team uses, then give your AI employees access to the tools they need for a specific job."
     >

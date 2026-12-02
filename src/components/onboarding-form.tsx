@@ -9,13 +9,13 @@ export function OnboardingForm({ business }: { business: string }) {
       <div className="auth-form onboarding-form">
         <a href="/" className="onboarding-brand">
           <BrandLogo size={36} />
-          Auvantra
+          AUVANTRA
         </a>
         <div className="onboarding-steps" aria-label="Setup progress">
           <span>Account created</span>
           <span aria-current="step">Your workspace</span>
         </div>
-        <h2>Make room for your AI team.</h2>
+        <h1>Make room for your AI team.</h1>
         <p className="muted">
           Start with a workspace for your business. Then meet Alex, define your
           team, and connect the tools you work with.

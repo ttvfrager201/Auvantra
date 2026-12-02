@@ -3,12 +3,35 @@ import { BrandLogo } from "@/components/brand-logo";
 import { runtimeRole } from "@/lib/deployment";
 import { backendJson } from "@/lib/backend-workspace";
 import { requireBillingAdmin } from "@/lib/billing-admin";
+import { AppError } from "@/lib/security";
 import { workerDatabase } from "@/lib/workflows/services";
 import { PLAN_LIMITS } from "@/lib/billing";
 import { financialSummary, type CostObservation } from "@/lib/billing-finances";
 export const dynamic = "force-dynamic";
 export default async function BillingAdmin() {
-  await requireBillingAdmin();
+  try {
+    await requireBillingAdmin();
+  } catch (error) {
+    if (!(error instanceof AppError) || error.status !== 403) throw error;
+    return (
+      <main className="agentos ao-route-state">
+        <BrandLogo size={48} />
+        <h1>Administrator access required.</h1>
+        <p>
+          This financial report is available only to authorized administrators.
+          Your workspace billing is available from Billing &amp; usage.
+        </p>
+        <div>
+          <Link className="button primary" href="/dashboard/billing">
+            Workspace billing
+          </Link>
+          <Link className="button" href="/login">
+            Sign in
+          </Link>
+        </div>
+      </main>
+    );
+  }
   const { data, error } =
     runtimeRole() === "frontend"
       ? {
@@ -31,7 +54,7 @@ export default async function BillingAdmin() {
       <header>
         <Link href="/dashboard">
           <BrandLogo size={38} />
-          AgentOS
+          AUVANTRA
         </Link>
         <Link href="/dashboard/billing">Workspace billing</Link>
       </header>
