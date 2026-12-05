@@ -2,16 +2,16 @@
 export default function Loading() {
   return (
     <div
-      className="agentos ao-loading"
+      className="agentos au-loading"
       role="status"
       aria-label="Loading workspace"
     >
-      <aside aria-hidden="true">
+      <header aria-hidden="true">
         <BrandLogo size={38} />
         {[1, 2, 3, 4, 5].map((i) => (
           <span key={i} />
         ))}
-      </aside>
+      </header>
       <main aria-hidden="true">
         <div className="ao-loading-title" />
         <div className="ao-loading-note" />

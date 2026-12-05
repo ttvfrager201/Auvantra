@@ -14,9 +14,9 @@ import {AuthForm} from './src/components/auth-form';
 import Loading from './src/app/dashboard/loading';
 import ErrorView from './src/app/dashboard/error';
 const initial={agents:[{id:'00000000-0000-4000-8000-000000000001',name:'Review employee',role:'Research',instructions:'Read approved sources and summarize the findings.',status:'active',toolLimit:10}],business:{name:'UI verification',services:'Research',hours:'Weekdays',pricing:'Contact us',duration:30,timezone:'UTC'},viewer:{id:'review',orgId:'review',name:'Reviewer',email:'review@example.invalid',role:'owner'},geminiEnabled:false};
-for(const role of ['owner','member'])for(const section of ['overview','chat','agents','workflows','integrations','settings','billing']){
+for(const role of ['owner','member'])for(const section of ['overview','chat','agents','workflows','automations','integrations','settings','billing']){
  const html=renderToStaticMarkup(<Dashboard initial={{...initial,viewer:{...initial.viewer,role}}} section={section}/>);
- assert.ok(html.includes('workspace-navigation'),section+' navigation');
+ assert.ok(html.includes('Workspace navigation'),section+' navigation');
  assert.ok(html.includes('auvantra-mark.svg'),section+' official logo');
  assert.ok(html.includes('workspace-main'),section+' main target');
  assert.ok(html.includes('data-theme="light"'),section+' default theme');

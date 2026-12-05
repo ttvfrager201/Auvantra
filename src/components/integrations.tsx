@@ -320,31 +320,6 @@ export function Integrations() {
           <a href="/dashboard/billing">upgrade for more connections</a>.
         </p>
       )}
-      {view !== "discover" && (
-        <div
-          className="integrations-stats"
-          aria-label="Integration summary"
-          aria-busy={loading}
-        >
-          <div>
-            <Unplug size={15} />
-            <strong>
-              {data ? data.accounts.length.toLocaleString() : "—"}
-            </strong>
-            <span>Connected accounts</span>
-          </div>
-          <div>
-            <Blocks size={15} />
-            <strong>{data ? data.total.toLocaleString() : "—"}</strong>
-            <span>Available apps</span>
-          </div>
-          <div>
-            <Bot size={15} />
-            <strong>{data ? data.agents.length.toLocaleString() : "—"}</strong>
-            <span>AI employees</span>
-          </div>
-        </div>
-      )}
       <nav className="integrations-views" aria-label="Integration views">
         {(
           [

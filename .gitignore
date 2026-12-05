@@ -11,3 +11,5 @@ test-results/
 .next-production-check/
 .next-split-*/
 .artifacts/
+# Generated isolated UI verification bundles and screenshots
+/artifacts/ui-redesign/

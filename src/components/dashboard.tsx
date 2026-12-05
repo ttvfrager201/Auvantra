@@ -4,6 +4,7 @@ import {
   MAX_EMPLOYEE_TOOL_LIMIT,
 } from "@/lib/employee-limits";
 import { useJobNotifications } from "./use-job-notifications";
+import * as Dialog from "@radix-ui/react-dialog";
 import { WorkspaceFrame } from "./workspace-frame";
 import { EmployeeDirectory } from "./employee-directory";
 import { Workflows } from "./workflows";
@@ -44,13 +45,16 @@ export function Dashboard({
   section: string;
   employeeId?: string;
 }) {
-  const [workView, setWorkView] = useState("jobs");
-  const [automationsVisited, setAutomationsVisited] = useState(false);
   const [agents, setAgents] = useState(initial.agents);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantAgentId, setAssistantAgentId] = useState("");
   const [editing, setEditing] = useState<Agent | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const [employeeStep, setEmployeeStep] = useState(0);
+  const [removing, setRemoving] = useState<Agent | null>(null);
+  useEffect(() => {
+    if (showForm) setEmployeeStep(0);
+  }, [showForm]);
   const [operation, setOperation] = useState<"save" | "logout" | null>(null);
   const pending = operation !== null;
   const [error, setError] = useState("");
@@ -154,6 +158,44 @@ export function Dashboard({
         }, "logout")
       }
     >
+      <Dialog.Root
+        open={!!removing}
+        onOpenChange={(open) => {
+          if (!open) setRemoving(null);
+        }}
+      >
+        <Dialog.Portal>
+          <Dialog.Overlay className="ac-dialog-overlay" />
+          <Dialog.Content className="ac-dialog au-confirm-dialog">
+            <Dialog.Title>Remove {removing?.name}?</Dialog.Title>
+            <Dialog.Description>
+              This removes the employee from your team. Review their active
+              assignments before continuing.
+            </Dialog.Description>
+            <div className="form-footer">
+              <Dialog.Close className="button">Keep employee</Dialog.Close>
+              <button
+                className="button"
+                disabled={pending || employeeStep !== 0}
+                onClick={() =>
+                  void perform(async () => {
+                    if (!removing) return;
+                    await request(`agents/${removing.id}`, {}, "DELETE");
+                    const response = await fetch("/api/agents");
+                    if (!response.ok)
+                      throw new Error("Could not refresh employees.");
+                    setAgents(await response.json());
+                    setRemoving(null);
+                  })
+                }
+              >
+                Remove employee
+              </button>
+            </div>
+            {error && <p role="alert">{error}</p>}
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
       <div
         className={`w-workspace-body ${assistantOpen && section === "agents" ? "has-assistant" : ""}`}
       >
@@ -192,106 +234,180 @@ export function Dashboard({
               {error}
             </div>
           )}
-          <section
-            className="panel w-editor"
-            hidden={!showForm}
-            inert={!showForm}
-          >
-            <div className="w-panel-heading">
-              <span className="w-icon">
-                <Bot size={18} />
-              </span>
-              <div>
-                <h2>{editing ? "Edit agent" : "Add employee"}</h2>
-                <p>A clear purpose. A little direction. Ready to help.</p>
-              </div>
-            </div>
-            <form onSubmit={saveAgent} key={editing?.id || "new"}>
-              <fieldset disabled={pending} className="w-fieldset">
-                <label>
-                  Name
-                  <input
-                    name="name"
-                    required
-                    maxLength={60}
-                    defaultValue={editing?.name}
-                  />
-                </label>
-                <label>
-                  Role
-                  <select
-                    name="role"
-                    defaultValue={editing?.role || "Supervisor"}
-                  >
-                    <option>Supervisor</option>
-                    <option>Sales</option>
-                    <option>Booking</option>
-                    <option>Customer Support</option>
-                    <option>Marketing</option>
-                    <option>Research</option>
-                    <option>Operations</option>
-                    <option>Finance</option>
-                    <option>Custom</option>
-                  </select>
-                </label>
-                <label>
-                  Instructions
-                  <textarea
-                    name="instructions"
-                    rows={4}
-                    required
-                    minLength={10}
-                    maxLength={3000}
-                    defaultValue={editing?.instructions}
-                    placeholder="Describe what this agent should help with and how it should respond."
-                  />
-                </label>
-                <label>
-                  App calls per job
-                  <input
-                    name="toolLimit"
-                    type="number"
-                    min={1}
-                    max={MAX_EMPLOYEE_TOOL_LIMIT}
-                    required
-                    defaultValue={
-                      editing?.toolLimit ?? DEFAULT_EMPLOYEE_TOOL_LIMIT
-                    }
-                  />
-                  <small>
-                    Searches, reads, and changes share this bounded allowance.
-                    Saved results are reused when possible.
-                  </small>
-                </label>
-                <label>
-                  Status
-                  <select
-                    name="status"
-                    defaultValue={editing?.status || "active"}
-                  >
-                    <option value="active">Active</option>
-                    <option value="paused">Paused</option>
-                  </select>
-                </label>
-                <div className="form-footer">
-                  <button
-                    type="button"
-                    className="button"
-                    disabled={pending}
-                    onClick={() => setShowForm(false)}
-                  >
-                    Cancel
-                  </button>
-                  <button className="button primary" disabled={pending}>
-                    {operation === "save" && (
-                      <Loader2 size={15} className="w-spin" />
-                    )}
-                    {operation === "save" ? "Saving…" : "Save agent"}
-                  </button>
+          <Dialog.Root open={showForm} onOpenChange={setShowForm}>
+            <Dialog.Portal>
+              <Dialog.Overlay className="ac-dialog-overlay" />
+              <Dialog.Content
+                className="ac-dialog au-employee-dialog"
+                aria-describedby="employee-description"
+              >
+                <div className="w-panel-heading">
+                  <span className="w-icon">
+                    <Bot size={18} />
+                  </span>
+                  <div>
+                    <Dialog.Title>
+                      {editing ? "Edit employee" : "Meet your next teammate"}
+                    </Dialog.Title>
+                    <Dialog.Description id="employee-description">
+                      Give them a purpose, then decide how they work.
+                    </Dialog.Description>
+                  </div>
                 </div>
-              </fieldset>
-            </form>
-          </section>
+                <div className="au-steps" aria-label="Employee setup">
+                  {["Identity & brief", "Working preferences"].map(
+                    (label, i) => (
+                      <button
+                        key={label}
+                        type="button"
+                        aria-current={employeeStep === i ? "step" : undefined}
+                        disabled={i > employeeStep}
+                        onClick={() => setEmployeeStep(i)}
+                      >
+                        <span>{i + 1}</span>
+                        {label}
+                      </button>
+                    ),
+                  )}
+                </div>
+                <form
+                  onSubmit={(event) => {
+                    if (employeeStep === 0) {
+                      event.preventDefault();
+                      if (event.currentTarget.reportValidity())
+                        setEmployeeStep(1);
+                    } else {
+                      void saveAgent(event);
+                    }
+                  }}
+                  key={editing?.id || "new"}
+                >
+                  <fieldset disabled={pending} className="w-fieldset">
+                    <fieldset
+                      className="au-employee-fields"
+                      disabled={pending || employeeStep !== 0}
+                      hidden={employeeStep !== 0}
+                    >
+                      <label>
+                        Name
+                        <input
+                          name="name"
+                          required
+                          maxLength={60}
+                          defaultValue={editing?.name}
+                        />
+                      </label>
+                      <label>
+                        Role
+                        <select
+                          name="role"
+                          defaultValue={editing?.role || "Supervisor"}
+                        >
+                          <option>Supervisor</option>
+                          <option>Sales</option>
+                          <option>Booking</option>
+                          <option>Customer Support</option>
+                          <option>Marketing</option>
+                          <option>Research</option>
+                          <option>Operations</option>
+                          <option>Finance</option>
+                          <option>Custom</option>
+                        </select>
+                      </label>
+                      <label>
+                        Instructions
+                        <textarea
+                          name="instructions"
+                          rows={4}
+                          required
+                          minLength={10}
+                          maxLength={3000}
+                          defaultValue={editing?.instructions}
+                          placeholder="Describe what this agent should help with and how it should respond."
+                        />
+                      </label>
+                    </fieldset>
+                    <fieldset
+                      className="au-employee-fields"
+                      disabled={pending || employeeStep !== 1}
+                      hidden={employeeStep !== 1}
+                    >
+                      <p className="au-form-note">
+                        App access is managed in Connected apps after creating
+                        your employee. Existing approval rules always apply.
+                      </p>
+                      <label>
+                        App calls per job
+                        <input
+                          name="toolLimit"
+                          type="number"
+                          min={1}
+                          max={MAX_EMPLOYEE_TOOL_LIMIT}
+                          required
+                          defaultValue={
+                            editing?.toolLimit ?? DEFAULT_EMPLOYEE_TOOL_LIMIT
+                          }
+                        />
+                        <small>
+                          Searches, reads, and changes share this bounded
+                          allowance. Saved results are reused when possible.
+                        </small>
+                      </label>
+                      <label>
+                        Status
+                        <select
+                          name="status"
+                          defaultValue={editing?.status || "active"}
+                        >
+                          <option value="active">Active</option>
+                          <option value="paused">Paused</option>
+                        </select>
+                      </label>
+                    </fieldset>
+                    <div className="form-footer">
+                      <button
+                        type="button"
+                        className="button"
+                        disabled={pending}
+                        onClick={() => setShowForm(false)}
+                      >
+                        Cancel
+                      </button>
+                      {employeeStep === 0 ? (
+                        <button
+                          key="continue"
+                          type="button"
+                          className="button primary"
+                          onClick={(event) => {
+                            if (event.currentTarget.form?.reportValidity())
+                              setEmployeeStep(1);
+                          }}
+                        >
+                          Continue <ChevronRight size={16} />
+                        </button>
+                      ) : (
+                        <button
+                          key="save"
+                          type="submit"
+                          className="button primary"
+                          disabled={pending || employeeStep !== 1}
+                        >
+                          {operation === "save" && (
+                            <Loader2 size={15} className="w-spin" />
+                          )}
+                          {operation === "save"
+                            ? "Saving..."
+                            : editing
+                              ? "Save changes"
+                              : "Create employee"}
+                        </button>
+                      )}
+                    </div>
+                  </fieldset>
+                </form>
+              </Dialog.Content>
+            </Dialog.Portal>
+          </Dialog.Root>
           {section === "agents" ? (
             <EmployeeDirectory
               agents={agents}
@@ -308,43 +424,13 @@ export function Dashboard({
                 setEditing(null);
                 setShowForm(true);
               }}
-              onRemove={(agent) => {
-                if (!window.confirm(`Remove ${agent.name} from your team?`))
-                  return;
-                void perform(async () => {
-                  await request(`agents/${agent.id}`, {}, "DELETE");
-                  const response = await fetch("/api/agents");
-                  if (!response.ok)
-                    throw new Error("Could not refresh employees.");
-                  setAgents(await response.json());
-                });
-              }}
+              onRemove={setRemoving}
             />
+          ) : section === "automations" ? (
+            <Workflows agents={agents} owner={owner} />
           ) : section === "workflows" ? (
             <>
-              <div className="ao-work-tabs" role="group" aria-label="Work view">
-                <button
-                  aria-pressed={workView === "jobs"}
-                  onClick={() => setWorkView("jobs")}
-                >
-                  Jobs & approvals
-                </button>
-                <button
-                  aria-pressed={workView === "workflows"}
-                  onClick={() => {
-                    setAutomationsVisited(true);
-                    setWorkView("workflows");
-                  }}
-                >
-                  Automations
-                </button>
-              </div>
-              {automationsVisited && (
-                <div hidden={workView !== "workflows"}>
-                  <Workflows agents={agents} owner={owner} />
-                </div>
-              )}
-              <div hidden={workView !== "jobs"}>
+              <div>
                 <Jobs
                   agents={agents}
                   owner={owner}
@@ -374,7 +460,6 @@ export function Dashboard({
           ) : section === "overview" ? (
             <DashboardOverview
               name={initial.viewer.name}
-              onboardingKey={`${initial.viewer.orgId}:${initial.viewer.id}`}
               agents={agents}
               owner={owner}
               onChat={(draft) => {

@@ -130,7 +130,7 @@ export function EmployeeDirectory({
             {selected.name.slice(0, 2).toUpperCase()}
           </span>
           <div>
-            <h1>{selected.name}</h1>
+            <h2>{selected.name}</h2>
             <p>
               {selected.role}{" "}
               <span className="ao-person-status">{selected.status}</span>

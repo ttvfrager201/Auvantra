@@ -328,8 +328,11 @@ export function Workflows({
       <section className="wf-overview">
         <header className="wf-header">
           <div>
-            <h1>Workflows</h1>
-            <p>Your AI workforce, running on autopilot.</p>
+            <h1>Automations</h1>
+            <p>
+              Give recurring work a reliable routine. You choose the
+              permissions.
+            </p>
           </div>
           {owner && (
             <button
@@ -348,31 +351,6 @@ export function Workflows({
             {error}
           </div>
         )}
-        <div className="wf-stats">
-          <div>
-            <GitBranch size={17} />
-            <strong>
-              {loaded
-                ? data.workflows.filter((w) => w.status === "active").length
-                : "—"}
-            </strong>
-            <span>Active workflows</span>
-          </div>
-          <div>
-            <CheckCheck size={18} />
-            <strong>
-              {loaded
-                ? data.runs.filter((r) => r.status === "completed").length
-                : "—"}
-            </strong>
-            <span>Completed runs</span>
-          </div>
-          <div>
-            <CircleAlert size={17} />
-            <strong>{loaded ? attention.size : "—"}</strong>
-            <span>Need attention</span>
-          </div>
-        </div>
         <div className="wf-filters" role="group" aria-label="Filter workflows">
           {["All", "Active", "Paused", "Needs approval"].map((item) => (
             <button
@@ -1784,29 +1762,31 @@ export function Workflows({
           </div>
         </details>
       )}
-      <details className="wf-panel wf-notifications">
-        <summary>
-          <Bell size={15} /> Notifications{" "}
-          <span>
-            {data.notifications.filter((n) => !n.read_at).length} unread
-          </span>
-        </summary>
-        <button
-          disabled={busy || !owner}
-          onClick={() => void act({ action: "readNotifications" })}
-        >
-          Mark all read
-        </button>
-        {!data.notifications.length && (
-          <p className="wf-muted">Workflow updates will appear here.</p>
-        )}
-        {data.notifications.slice(0, 30).map((n) => (
-          <p key={n.id}>
-            <strong>{statusLabel(n.kind)}</strong> · {n.message}{" "}
-            <small>{when(n.created_at)}</small>
-          </p>
-        ))}
-      </details>
+      {!!data.notifications.length && (
+        <details className="wf-panel wf-notifications">
+          <summary>
+            <Bell size={15} /> Notifications{" "}
+            <span>
+              {data.notifications.filter((n) => !n.read_at).length} unread
+            </span>
+          </summary>
+          <button
+            disabled={busy || !owner}
+            onClick={() => void act({ action: "readNotifications" })}
+          >
+            Mark all read
+          </button>
+          {!data.notifications.length && (
+            <p className="wf-muted">Workflow updates will appear here.</p>
+          )}
+          {data.notifications.slice(0, 30).map((n) => (
+            <p key={n.id}>
+              <strong>{statusLabel(n.kind)}</strong> · {n.message}{" "}
+              <small>{when(n.created_at)}</small>
+            </p>
+          ))}
+        </details>
+      )}
     </section>
   );
 }

@@ -98,7 +98,7 @@ export function AgentChat({
   onAgentChange?: (id: string) => void;
 }) {
   const usage = useWorkspaceUsage();
-  const [usageOpen, setUsageOpen] = useState(true);
+  const [usageOpen, setUsageOpen] = useState(false);
   const usagePanelId = useId();
   const [selectedId, setSelectedId] = useState(
     agents.find((agent) => agent.status === "active")?.id ||
@@ -527,6 +527,11 @@ export function AgentChat({
       aria-label={compact ? "Workspace assistant" : "Agent conversation"}
     >
       <header className="ac-header">
+        {!compact && (
+          <span className="ac-hero-avatar" aria-hidden="true">
+            {selected?.name.slice(0, 1) || "A"}
+          </span>
+        )}
         <h2>
           {compact ? (
             <Sparkles size={16} />
@@ -535,10 +540,18 @@ export function AgentChat({
           )}{" "}
           {compact ? "Team assistant" : selected?.name || "Alex"}
           {!compact && (
-            <span className="ac-supervisor-label">
-              {selected?.role === "Supervisor"
-                ? "AI supervisor"
-                : selected?.role || "AI supervisor"}
+            <span className="ac-identity-meta">
+              <span className="ac-supervisor-label">
+                {selected?.role === "Supervisor"
+                  ? "AI supervisor"
+                  : selected?.role || "AI supervisor"}
+              </span>
+              <span
+                className="ac-availability"
+                data-available={selected?.status === "active"}
+              >
+                {selected?.status === "active" ? "Ready to help" : "Paused"}
+              </span>
             </span>
           )}
         </h2>

@@ -68,6 +68,9 @@ export function Jobs({
   };
 }) {
   const usage = useWorkspaceUsage();
+  const [workFilter, setWorkFilter] = useState("all");
+  const [workQuery, setWorkQuery] = useState("");
+  const [workSort, setWorkSort] = useState("recent");
   const [objective, setObjective] = useState("");
   const [employeeId, setEmployee] = useState(
     agents.find((a) => a.status === "active")?.id || "",
@@ -211,6 +214,31 @@ export function Jobs({
       clearTimeout(timer);
     };
   }, [mode, objective, employeeId, request]);
+  const visibleJobs = snapshot.jobs
+    .filter(
+      (job) =>
+        job.objective.toLowerCase().includes(workQuery.toLowerCase()) &&
+        (workFilter === "all" ||
+          (workFilter === "active"
+            ? ![
+                "completed",
+                "failed",
+                "cancelled",
+                "waiting_approval",
+              ].includes(job.status)
+            : workFilter === "review"
+              ? ["waiting_approval", "blocked", "uncertain"].includes(
+                  job.status,
+                )
+              : workFilter === "scheduled"
+                ? !!job.schedule
+                : job.status === workFilter)),
+    )
+    .sort((a, b) =>
+      workSort === "oldest"
+        ? a.created_at.localeCompare(b.created_at)
+        : b.updated_at.localeCompare(a.updated_at),
+    );
   const run = snapshot.jobs.find((j) => j.id === selected) || snapshot.jobs[0];
   const campaignPreview = useMemo(
     () =>
@@ -633,6 +661,35 @@ export function Jobs({
           </div>
         </section>
       )}
+      <div className="au-work-filters" aria-label="Find work">
+        <input
+          aria-label="Search jobs"
+          placeholder="Find a task or outcome..."
+          value={workQuery}
+          onChange={(e) => setWorkQuery(e.target.value)}
+        />
+        <select
+          aria-label="Filter jobs by status"
+          value={workFilter}
+          onChange={(e) => setWorkFilter(e.target.value)}
+        >
+          <option value="all">All work</option>
+          <option value="active">In progress</option>
+          <option value="review">Needs review</option>
+          <option value="completed">Completed</option>
+          <option value="failed">Failed</option>
+          <option value="scheduled">Scheduled</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+        <select
+          aria-label="Sort jobs"
+          value={workSort}
+          onChange={(e) => setWorkSort(e.target.value)}
+        >
+          <option value="recent">Recently updated</option>
+          <option value="oldest">Oldest first</option>
+        </select>
+      </div>
       <section className="jobs-workspace">
         <aside className="jobs-list">
           <div className="jobs-list-heading">
@@ -651,7 +708,12 @@ export function Jobs({
               Your first job starts with an objective.
             </p>
           )}
-          {snapshot.jobs.map((job) => (
+          {!!snapshot.jobs.length && !visibleJobs.length && (
+            <p className="jobs-muted">
+              No matching work. Try another search or status.
+            </p>
+          )}
+          {visibleJobs.map((job) => (
             <button
               key={job.id}
               className={job.id === run?.id ? "selected" : ""}
@@ -860,11 +922,7 @@ export function Jobs({
                             }
                           />
                         ) : (
-                          <pre>
-                            {typeof value === "string"
-                              ? value
-                              : JSON.stringify(value, null, 2)}
-                          </pre>
+                          <ApprovalValue value={value} />
                         )}
                       </label>
                     ))}
@@ -1024,4 +1082,38 @@ export function Jobs({
       </section>
     </div>
   );
+}
+
+function ApprovalValue({ value }: { value: unknown }) {
+  if (
+    typeof value === "string" ||
+    typeof value === "number" ||
+    typeof value === "boolean"
+  )
+    return <div className="au-approval-value">{String(value)}</div>;
+  if (value === null) return <span>Not specified</span>;
+  if (Array.isArray(value))
+    return (
+      <ul className="au-approval-values">
+        {value.map((item, i) => (
+          <li key={i}>
+            <ApprovalValue value={item} />
+          </li>
+        ))}
+      </ul>
+    );
+  if (typeof value === "object")
+    return (
+      <dl className="au-approval-fields">
+        {Object.entries(value).map(([key, item]) => (
+          <div key={key}>
+            <dt>{words(key)}</dt>
+            <dd>
+              <ApprovalValue value={item} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    );
+  return null;
 }

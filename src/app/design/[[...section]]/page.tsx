@@ -1,3 +1,4 @@
-'use client';
-import {PremiumApp} from '@/components/premium/app';
-export default function DesignPreview(){return <PremiumApp/>;}
+import { redirect } from "next/navigation";
+export default function DesignPreview() {
+  redirect("/dashboard");
+}

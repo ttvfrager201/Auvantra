@@ -23,6 +23,7 @@ export default async function Page({
     parts.length > 1 ||
     ![
       "overview",
+      "automations",
       "chat",
       "agents",
       "integrations",
