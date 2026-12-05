@@ -395,11 +395,9 @@ export function Jobs({
           <Sparkles />
         </span>
         <div>
-          <h1>{run ? "Your jobs" : "Give your employee a job"}</h1>
+          <h1>Work &amp; Activity</h1>
           <p>
-            {run
-              ? "Review prepared work and manage what happens next."
-              : "Describe the outcome. Your employee figures out the work."}
+            Follow each assignment from the original request through its result.
           </p>
         </div>
         {run && (
