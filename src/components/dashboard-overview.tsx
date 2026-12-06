@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import type { Agent } from "@/lib/types";
 import type { Job } from "@/lib/jobs/schema";
+import { AlexAvatar } from "./alex-avatar";
 
 type App = { slug: string; name: string; logo?: string };
 type Props = {
@@ -131,9 +132,18 @@ export function DashboardOverview({
           </div>
         </div>
         <div className="alex-glass">
-          <span className="alex-glass-avatar">
-            {alex?.name.slice(0, 1) || "A"}
-          </span>
+          {alex ? (
+            <AlexAvatar
+              size={64}
+              name={alex.name}
+              role={alex.role}
+              status={alex.status === "paused" ? "paused" : "active"}
+              priority
+              className="alex-glass-portrait"
+            />
+          ) : (
+            <span className="alex-glass-avatar">A</span>
+          )}
           <div>
             <h2>{alex?.name || "Build your team"}</h2>
             <p>{alex?.role || "Your first AI employee"}</p>
@@ -193,7 +203,9 @@ export function DashboardOverview({
               </span>
               {label}
             </span>
-            <strong>{loading ? "..." : count}</strong>
+            <strong className={loading ? "is-loading" : undefined}>
+              {loading ? "—" : count}
+            </strong>
             <small>{caption}</small>
           </Link>
         ))}

@@ -184,9 +184,9 @@
 .surface {
   min-height: 0 !important;
   height: 100%;
-  overflow: auto;
+  overflow-x: clip;
+  overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-gutter: stable;
   scroll-padding: 24px;
   background: var(--ui-canvas);
 }

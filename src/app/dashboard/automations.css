@@ -5,6 +5,7 @@
 
 /* ---- Atmospheric Studio Canvas (Automations Route Only) ---- */
 .agentos.aurora:has(.wf-page) {
+  color-scheme: light;
   padding-top: 10px !important;
   padding-bottom: 10px !important;
   background:
@@ -20,6 +21,7 @@
 }
 
 .agentos.aurora[data-theme="dark"]:has(.wf-page) {
+  color-scheme: dark;
   padding-top: 10px !important;
   padding-bottom: 10px !important;
   background:
@@ -477,13 +479,14 @@
   flex-shrink: 0;
 }
 
+.aurora.agentos .routine-connector,
 .routine-connector {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 20px;
+  width: 52px;
+  height: 22px;
   color: var(--ui-muted);
   flex-shrink: 0;
 }
@@ -499,7 +502,7 @@
   background: linear-gradient(
     90deg,
     transparent,
-    color-mix(in srgb, var(--ui-accent) 42%, transparent),
+    color-mix(in srgb, var(--ui-accent) 46%, transparent),
     transparent
   );
   background-size: 200% 100%;
@@ -508,14 +511,19 @@
 
 .routine-connector svg {
   position: relative;
-  z-index: 1;
-  background: var(--wf-glass-strong);
+  z-index: 2;
+  background: #ffffff;
   border-radius: 999px;
-  padding: 2px;
-  width: 18px;
-  height: 18px;
+  padding: 3px;
+  width: 22px;
+  height: 22px;
   color: var(--ui-accent);
-  border: 1px solid var(--wf-border);
+  border: 1px solid var(--wf-border-strong);
+  box-shadow: 0 2px 6px rgba(18, 44, 30, 0.08);
+}
+
+.aurora.agentos[data-theme="dark"] .routine-connector svg {
+  background: #1f252d;
 }
 
 @keyframes wf-flow-line {
@@ -555,6 +563,20 @@
 
 .aurora.agentos .wf-workspace.has-selection {
   grid-template-columns: 336px minmax(0, 1fr);
+}
+
+@media (min-width: 961px) {
+  .aurora.agentos .wf-workspace.has-selection > .wf-workflow-list {
+    position: sticky;
+    top: 8px;
+  }
+}
+
+@media (min-width: 1321px) {
+  .wf-detail-pane > .wf-definition {
+    position: sticky;
+    top: 8px;
+  }
 }
 
 .aurora.agentos .wf-workflow-list {
@@ -1043,58 +1065,76 @@
 }
 
 .aurora.agentos .wf-activity-list {
-  display: grid;
+  position: static !important;
+  display: grid !important;
   gap: 10px !important;
   margin: 14px 0 !important;
+  padding-left: 0 !important;
+  border-left: 0 !important;
 }
 
 .aurora.agentos .wf-activity-item {
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr);
-  gap: 10px;
-  padding: 12px 14px;
-  border-radius: 15px;
-  background: var(--wf-glass-strong);
-  border: 1px solid var(--wf-border);
-  box-shadow: inset 0 1px 0 var(--wf-rim);
+  position: relative !important;
+  display: grid !important;
+  grid-template-columns: 30px minmax(0, 1fr) !important;
+  gap: 12px !important;
+  align-items: start !important;
+  margin: 0 !important;
+  padding: 14px 15px !important;
+  border-radius: 16px !important;
+  background: var(--wf-glass-strong) !important;
+  border: 1px solid var(--wf-border) !important;
+  box-shadow: inset 0 1px 0 var(--wf-rim) !important;
 }
 
 .aurora.agentos .wf-activity-icon {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 9px;
-  background: var(--wf-subtle);
-  color: var(--ui-muted);
+  position: static !important;
+  left: auto !important;
+  top: auto !important;
+  margin-top: 1px;
+  display: grid !important;
+  place-items: center !important;
+  width: 30px !important;
+  height: 30px !important;
+  border-radius: 10px !important;
+  border: 0 !important;
+  background: var(--wf-subtle) !important;
+  color: var(--ui-muted) !important;
   padding: 0 !important;
 }
 
 .aurora.agentos .wf-activity-icon.completed {
-  background: var(--wf-ok-bg);
-  color: var(--wf-ok-fg);
+  background: var(--wf-ok-bg) !important;
+  color: var(--wf-ok-fg) !important;
 }
 
 .aurora.agentos .wf-activity-icon.waiting_approval {
-  background: var(--wf-warn-bg);
-  color: var(--wf-warn-fg);
+  background: var(--wf-warn-bg) !important;
+  color: var(--wf-warn-fg) !important;
 }
 
 .aurora.agentos .wf-activity-icon.failed {
-  background: var(--wf-err-bg);
-  color: var(--wf-err-fg);
+  background: var(--wf-err-bg) !important;
+  color: var(--wf-err-fg) !important;
 }
 
 .aurora.agentos .wf-activity-icon.dispatched,
 .aurora.agentos .wf-activity-icon.running {
-  background: var(--wf-info-bg);
-  color: var(--wf-info-fg);
+  background: var(--wf-info-bg) !important;
+  color: var(--wf-info-fg) !important;
+}
+
+.aurora.agentos .wf-activity-copy {
+  min-width: 0 !important;
+  width: 100%;
 }
 
 .aurora.agentos .wf-activity-copy > strong {
+  display: block;
   font-size: 13.5px !important;
   font-weight: 590 !important;
   color: var(--ui-ink);
+  overflow-wrap: break-word;
 }
 
 .aurora.agentos .wf-activity-copy > p {
@@ -1104,8 +1144,27 @@
 }
 
 .aurora.agentos .wf-activity-copy details {
-  margin-top: 8px;
-  border-top: 1px solid var(--wf-border);
+  margin-top: 10px !important;
+  border: 0 !important;
+  border-top: 1px solid var(--wf-border) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  padding: 2px 0 0 !important;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.aurora.agentos .wf-activity-copy details > summary {
+  padding: 8px 0 4px !important;
+  font-size: 12.5px !important;
+  font-weight: 560;
+  color: var(--ui-accent) !important;
+}
+
+.aurora.agentos .wf-activity-copy .exec-receipt {
+  margin: 8px 0 2px;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .aurora.agentos .wf-approval-callout {
@@ -1135,11 +1194,32 @@
 }
 
 .aurora.agentos .wf-exact-content {
+  margin: 4px 0 10px !important;
   padding: 10px 12px !important;
   border-radius: 11px !important;
   background: var(--wf-glass-strong) !important;
   border: 1px solid var(--wf-border);
   font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.aurora.agentos .wf-approval-details > p {
+  margin: 2px 0 10px;
+}
+
+.aurora.agentos .wf-approval-details > div > p {
+  margin: 4px 0;
+  font-size: 12.5px;
+  color: var(--ui-ink);
+}
+
+.aurora.agentos .wf-approval-details > div strong {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 11.5px;
+  font-weight: 580;
+  color: var(--ui-muted);
+  text-transform: capitalize;
 }
 
 .aurora.agentos .wf-proposal {
@@ -1305,9 +1385,16 @@
   font-weight: 560 !important;
 }
 
+.aurora.agentos .wf-editor > .wf-section-head {
+  align-items: center;
+  margin-bottom: 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--wf-border);
+}
+
 /* Stage 0: Prompt Composer */
 .aurora.agentos .routine-title {
-  margin: 22px 0 6px !important;
+  margin: 6px 0 6px !important;
   font-size: clamp(24px, 3vw, 34px) !important;
   font-weight: 470 !important;
   letter-spacing: -0.036em !important;
@@ -1437,12 +1524,20 @@
   gap: 4px 18px !important;
 }
 
+.aurora.agentos .wf-step .wf-fields {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .aurora.agentos .wf-manual h2,
 .aurora.agentos .wf-manual h3 {
-  margin-top: 20px;
+  margin: 0 0 8px;
   font-size: 19px !important;
   font-weight: 560 !important;
   letter-spacing: -0.025em;
+}
+
+.aurora.agentos .wf-manual label {
+  margin: 6px 0 !important;
 }
 
 .aurora.agentos .wf-step {
@@ -1612,6 +1707,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .aurora.agentos .wf-fields,
+  .aurora.agentos .wf-step .wf-fields,
   .aurora.agentos .routine-review dl {
     grid-template-columns: minmax(0, 1fr);
   }
