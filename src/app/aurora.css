@@ -2,12 +2,12 @@
 :root,
 html[data-agentos-theme="light"],
 .agentos {
-  --ui-canvas: #eef3f0;
-  --ui-surface: #fcfdfb;
-  --ui-subtle: #f1f5f2;
-  --ui-ink: #20382e;
-  --ui-muted: #62746a;
-  --ui-line: #dce5df;
+  --ui-canvas: #f3f3f1;
+  --ui-surface: #ffffff;
+  --ui-subtle: #f1f2f3;
+  --ui-ink: #252c32;
+  --ui-muted: #677079;
+  --ui-line: #e0e3e5;
   --ui-accent: #205842;
   --ui-accent-soft: #e5efe8;
   --ui-on-accent: #fff;
@@ -25,14 +25,14 @@ html[data-agentos-theme="light"],
 }
 html[data-agentos-theme="dark"],
 .agentos[data-theme="dark"] {
-  --ui-canvas: #12211b;
-  --ui-surface: #1b2b23;
-  --ui-subtle: #24372c;
-  --ui-ink: #e7eee8;
-  --ui-muted: #adbcaf;
-  --ui-line: #354b3e;
+  --ui-canvas: #171a20;
+  --ui-surface: #21252d;
+  --ui-subtle: #2a3039;
+  --ui-ink: #edf0f5;
+  --ui-muted: #aeb8c6;
+  --ui-line: #3a424e;
   --ui-accent: #b2ddbd;
-  --ui-accent-soft: #304d3a;
+  --ui-accent-soft: #283e39;
   --ui-on-accent: #153521;
   --ui-success: #a8d8b9;
   --ui-warning: #e4c184;

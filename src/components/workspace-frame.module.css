@@ -157,5 +157,56 @@
   }
 }
 /* The active destination is a soft landing point in either appearance. */
-.links a[aria-current] { background:var(--ui-accent-soft); color:var(--ui-ink); box-shadow:none; }
-.links a[aria-current]:hover { background:var(--ui-accent-soft); color:var(--ui-ink); }
+.links a[aria-current] {
+  background: var(--ui-accent-soft);
+  color: var(--ui-ink);
+  box-shadow: none;
+}
+.links a[aria-current]:hover {
+  background: var(--ui-accent-soft);
+  color: var(--ui-ink);
+}
+
+/* The navigation has its own row; only the content row scrolls. */
+.workspace {
+  height: 100dvh;
+  min-height: 0 !important;
+  display: grid !important;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+  padding-bottom: 16px;
+}
+.navigation {
+  position: relative;
+  top: auto;
+  width: 100%;
+}
+.surface {
+  min-height: 0 !important;
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scroll-padding: 24px;
+  background: var(--ui-canvas);
+}
+@media (max-width: 1000px) {
+  .navigation {
+    top: auto;
+  }
+}
+@media (max-width: 600px) {
+  .navigation {
+    top: auto;
+  }
+  .workspace {
+    padding-bottom: 8px;
+  }
+}
+
+.workspace[data-theme="dark"] {
+  background:
+    radial-gradient(ellipse at 5% 0%, #29404466, transparent 45%),
+    radial-gradient(ellipse at 95% 10%, #35334b44, transparent 45%),
+    var(--ui-canvas) !important;
+}

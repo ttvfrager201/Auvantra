@@ -13,6 +13,10 @@ import "./workspace-tabs.css";
 import "../studio.css";
 import "./task-desk.css";
 import "../aurora.css";
+import "@/components/workspace-renewal.css";
+import "./talk-to-alex.css";
+import "./employees.css";
+import "./automations.css";
 
 export default function DashboardLayout({
   children,

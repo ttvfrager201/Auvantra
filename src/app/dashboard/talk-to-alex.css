@@ -1,0 +1,2599 @@
+/* ==========================================================================
+   Talk to Alex — Architectural Floating Studio & Original Employee Presence
+   Scoped tightly to .alex-studio, .alex-avatar-frame, and .exec-receipt
+   ========================================================================== */
+
+/* ---- Atmospheric Studio Canvas Overrides (Talk to Alex Route Only) ---- */
+.agentos.aurora:has(.alex-studio) {
+  padding-top: 10px !important;
+  padding-bottom: 10px !important;
+  background:
+    radial-gradient(ellipse 52% 44% at 14% 12%, rgba(190, 224, 206, 0.52), transparent 64%),
+    radial-gradient(ellipse 44% 40% at 88% 16%, rgba(235, 222, 196, 0.44), transparent 60%),
+    radial-gradient(ellipse 48% 38% at 56% 92%, rgba(206, 225, 232, 0.42), transparent 62%),
+    #f1f2ee !important;
+}
+
+.agentos.aurora:has(.alex-studio) > header {
+  margin-bottom: 10px !important;
+  padding-block: 7px;
+}
+
+.agentos.aurora[data-theme="dark"]:has(.alex-studio) {
+  padding-top: 10px !important;
+  padding-bottom: 10px !important;
+  background:
+    radial-gradient(ellipse 50% 42% at 14% 12%, rgba(36, 86, 66, 0.28), transparent 64%),
+    radial-gradient(ellipse 46% 38% at 88% 18%, rgba(56, 72, 102, 0.22), transparent 60%),
+    radial-gradient(ellipse 42% 36% at 52% 94%, rgba(42, 68, 56, 0.18), transparent 62%),
+    #11151a !important;
+}
+
+.aurora.agentos .ao-content:has(.alex-studio) {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+}
+
+.aurora.agentos .w-workspace-body:has(.alex-studio) {
+  height: 100% !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+.aurora.agentos .main-content.ac-main-content:has(.alex-studio) {
+  height: 100% !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  overflow: visible !important;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---- Alex Avatar Component (Custom Character Portrait + Teammate Emblems) ---- */
+.alex-avatar-frame {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 28%;
+  overflow: visible;
+  background: #dfe9e2;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.7),
+    0 4px 12px -4px rgba(18, 44, 30, 0.16);
+}
+
+.agentos[data-theme="dark"] .alex-avatar-frame.is-alex {
+  background: #232d28;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+    0 6px 18px -6px rgba(0, 0, 0, 0.55);
+}
+
+.alex-portrait-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 15%;
+  border-radius: inherit;
+  display: block;
+}
+
+.alex-monogram-text {
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.alex-avatar-dot {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 24%;
+  height: 24%;
+  min-width: 8px;
+  min-height: 8px;
+  max-width: 15px;
+  max-height: 15px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  background: #94a39b;
+  transition: background-color 220ms ease, box-shadow 220ms ease;
+}
+
+.agentos[data-theme="dark"] .alex-avatar-dot {
+  border-color: #1c2128;
+}
+
+.alex-avatar-frame.is-active .alex-avatar-dot {
+  background: #22985d;
+  box-shadow: 0 0 0 3px rgba(34, 152, 93, 0.18);
+}
+
+.alex-avatar-frame.is-thinking .alex-avatar-dot {
+  background: #d9821f;
+  animation: alex-pulse-ring 1.6s ease-in-out infinite;
+}
+
+@keyframes alex-pulse-ring {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(217, 130, 31, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(217, 130, 31, 0);
+  }
+}
+
+/* ---- Two-Island Floating Application Grid ---- */
+.aurora.agentos .agent-chat.alex-studio {
+  --studio-surface: rgba(255, 255, 255, 0.72);
+  --studio-surface-strong: rgba(255, 255, 255, 0.9);
+  --studio-rail: rgba(255, 255, 255, 0.64);
+  --studio-border: rgba(24, 52, 38, 0.085);
+  --studio-rim: rgba(255, 255, 255, 0.88);
+  --studio-shadow:
+    0 20px 50px -18px rgba(18, 44, 30, 0.1),
+    0 4px 14px -4px rgba(18, 44, 30, 0.04);
+  --studio-subtle: rgba(24, 52, 38, 0.045);
+  --studio-subtle-hover: rgba(24, 52, 38, 0.075);
+
+  position: relative;
+  display: grid;
+  grid-template-columns: 296px minmax(0, 1fr);
+  gap: 16px;
+  width: 100%;
+  max-width: 1560px;
+  height: 100%;
+  min-height: 0;
+  margin: 0 auto;
+  padding: 2px 2px 6px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+  transition: grid-template-columns 260ms cubic-bezier(0.22, 1, 0.36, 1), gap 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aurora.agentos[data-theme="dark"] .agent-chat.alex-studio {
+  --studio-surface: rgba(27, 32, 39, 0.74);
+  --studio-surface-strong: rgba(34, 40, 48, 0.92);
+  --studio-rail: rgba(23, 28, 34, 0.72);
+  --studio-border: rgba(255, 255, 255, 0.085);
+  --studio-rim: rgba(255, 255, 255, 0.07);
+  --studio-shadow:
+    0 22px 54px -16px rgba(0, 0, 0, 0.6),
+    0 4px 16px -4px rgba(0, 0, 0, 0.35);
+  --studio-subtle: rgba(255, 255, 255, 0.05);
+  --studio-subtle-hover: rgba(255, 255, 255, 0.085);
+}
+
+.aurora.agentos .agent-chat.alex-studio[data-rail="closed"] {
+  grid-template-columns: 0px minmax(0, 1fr);
+  gap: 0;
+}
+
+.aurora.agentos .agent-chat.alex-studio[data-rail="closed"] .alex-rail {
+  opacity: 0;
+  pointer-events: none;
+  border-color: transparent;
+  transform: translateX(-12px);
+}
+
+.alex-ambient {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ---- Island 1: Left Floating Persona & Conversation Rail ---- */
+.alex-rail {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: 14px;
+  border-radius: 24px;
+  background: var(--studio-rail);
+  border: 1px solid var(--studio-border);
+  box-shadow: inset 0 1px 0 var(--studio-rim), var(--studio-shadow);
+  backdrop-filter: blur(26px);
+  -webkit-backdrop-filter: blur(26px);
+  overflow: hidden;
+  transition: opacity 200ms ease, transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.alex-persona-card {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 12px 12px 13px;
+  border-radius: 17px;
+  background: var(--studio-surface-strong);
+  border: 1px solid var(--studio-border);
+  box-shadow: inset 0 1px 0 var(--studio-rim);
+  flex-shrink: 0;
+}
+
+.alex-persona-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.alex-persona-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.alex-persona-name-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.aurora.agentos .alex-agent-select {
+  appearance: auto;
+  width: 100%;
+  max-width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--ui-ink);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  padding: 2px 4px 2px 0;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.aurora.agentos .alex-agent-select:hover {
+  background: var(--studio-subtle);
+}
+
+.alex-persona-role {
+  font-size: 11.5px;
+  color: var(--ui-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.alex-persona-presence {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 9px;
+  border-top: 1px solid var(--studio-border);
+}
+
+.alex-presence-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ui-muted);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.alex-presence-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #8d9c93;
+  flex-shrink: 0;
+}
+
+.alex-presence-pill[data-state="active"] {
+  color: var(--ui-ink);
+}
+
+.alex-presence-pill[data-state="active"] .alex-presence-dot {
+  background: #22985d;
+  box-shadow: 0 0 0 3px rgba(34, 152, 93, 0.16);
+}
+
+.alex-presence-pill[data-state="thinking"] {
+  color: var(--ui-ink);
+}
+
+.alex-presence-pill[data-state="thinking"] .alex-presence-dot {
+  background: #d9821f;
+}
+
+/* Kinetic Voice / Cadence Micro-Wave */
+.alex-cadence-bars {
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.alex-cadence-bars i {
+  display: block;
+  width: 2.5px;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--ui-accent);
+  animation: alex-cadence 1s ease-in-out infinite;
+}
+
+.alex-cadence-bars i:nth-child(2) {
+  animation-delay: 0.18s;
+}
+
+.alex-cadence-bars i:nth-child(3) {
+  animation-delay: 0.36s;
+}
+
+.alex-cadence-bars i:nth-child(4) {
+  animation-delay: 0.52s;
+}
+
+@keyframes alex-cadence {
+  0%, 100% {
+    height: 4px;
+    opacity: 0.45;
+  }
+  50% {
+    height: 14px;
+    opacity: 1;
+  }
+}
+
+/* ---- Inline Thread Rail ---- */
+.alex-thread-rail {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: 12px;
+}
+
+.alex-rail-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.alex-new-brief-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(23, 76, 53, 0.18);
+  background: var(--ui-accent);
+  color: var(--ui-on-accent);
+  font-size: 13px;
+  font-weight: 550;
+  cursor: pointer;
+  box-shadow: 0 4px 12px -4px rgba(23, 76, 53, 0.3);
+  transition: transform 160ms ease, filter 160ms ease, box-shadow 160ms ease;
+}
+
+.alex-new-brief-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.alex-new-brief-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.alex-rail-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  min-height: 35px;
+  border-radius: 10px;
+  background: var(--studio-subtle);
+  border: 1px solid transparent;
+  color: var(--ui-muted);
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.alex-rail-search:focus-within {
+  background: var(--studio-surface-strong);
+  border-color: var(--ui-accent);
+}
+
+.aurora.agentos .alex-rail-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  padding: 6px 0 !important;
+  font-size: 12.5px;
+  color: var(--ui-ink);
+}
+
+.alex-rail-clear {
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--ui-muted);
+  padding: 3px;
+  border-radius: 6px;
+}
+
+.alex-rail-clear:hover {
+  color: var(--ui-ink);
+  background: var(--studio-subtle);
+}
+
+.alex-rail-filter-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.aurora.agentos .alex-rail-filter-pills button {
+  padding: 4px 10px;
+  border-radius: 99px;
+  border: 1px solid var(--studio-border);
+  background: var(--studio-subtle);
+  color: var(--ui-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease;
+}
+
+.aurora.agentos .alex-rail-filter-pills button:hover {
+  color: var(--ui-ink);
+  background: var(--studio-subtle-hover);
+}
+
+.aurora.agentos .alex-rail-filter-pills button[aria-pressed="true"] {
+  background: var(--ui-accent-soft);
+  border-color: color-mix(in srgb, var(--ui-accent) 34%, var(--studio-border));
+  color: var(--ui-accent);
+  font-weight: 560;
+}
+
+.aurora.agentos .alex-rail-agent-filter {
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: var(--studio-subtle);
+  border: 1px solid var(--studio-border);
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+
+.alex-rail-threads {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-top: 12px;
+  padding-right: 3px;
+  padding-bottom: 12px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ui-line) transparent;
+  mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 14px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 14px), transparent 100%);
+}
+
+.alex-thread-group + .alex-thread-group {
+  margin-top: 14px;
+}
+
+.alex-thread-group h3 {
+  font-size: 11px;
+  font-weight: 550;
+  color: var(--ui-muted);
+  padding: 0 8px 6px;
+  margin: 0;
+  letter-spacing: 0.01em;
+}
+
+.alex-thread-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: 11px;
+  transition: background-color 150ms ease;
+  margin-bottom: 2px;
+}
+
+.alex-thread-item:hover {
+  background: var(--studio-subtle);
+}
+
+.alex-thread-item.is-current {
+  background: var(--studio-surface-strong);
+  box-shadow:
+    inset 3px 0 0 var(--ui-accent),
+    0 2px 8px -4px rgba(18, 44, 30, 0.12);
+}
+
+.alex-thread-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 9px 10px 9px 12px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.alex-thread-title {
+  width: 100%;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ui-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.alex-thread-item.is-current .alex-thread-title {
+  font-weight: 600;
+}
+
+.alex-thread-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--ui-muted);
+}
+
+.alex-thread-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 6px;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.alex-thread-item:hover .alex-thread-actions,
+.alex-thread-item:focus-within .alex-thread-actions {
+  opacity: 1;
+}
+
+.alex-thread-action {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ui-muted);
+  cursor: pointer;
+}
+
+.alex-thread-action:hover {
+  background: var(--studio-subtle-hover);
+  color: var(--ui-ink);
+}
+
+.alex-thread-action.is-delete:hover {
+  color: var(--ui-danger);
+}
+
+.alex-thread-empty {
+  padding: 20px 10px;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--ui-muted);
+}
+
+.alex-rail-footer {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding-top: 10px;
+  margin-top: 8px;
+  border-top: 1px solid var(--studio-border);
+  flex-shrink: 0;
+}
+
+.alex-rail-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--studio-border);
+  background: var(--studio-surface-strong);
+  color: var(--ui-ink);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.alex-rail-chip:hover {
+  border-color: var(--ui-accent);
+}
+
+/* ---- Island 2: Floating Conversation Stage ---- */
+.alex-stage {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  border-radius: 26px;
+  background: var(--studio-surface);
+  border: 1px solid var(--studio-border);
+  box-shadow: inset 0 1px 0 var(--studio-rim), var(--studio-shadow);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  overflow: hidden;
+}
+
+.alex-stage-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--studio-border);
+  flex-shrink: 0;
+}
+
+.alex-stage-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.alex-rail-toggle {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--studio-border);
+  border-radius: 9px;
+  background: var(--studio-surface-strong);
+  color: var(--ui-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 160ms ease, border-color 160ms ease, background-color 160ms ease;
+}
+
+.alex-rail-toggle:hover {
+  color: var(--ui-ink);
+  border-color: var(--ui-accent);
+}
+
+.alex-collapsed-identity {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 10px 3px 4px;
+  border-radius: 99px;
+  background: var(--studio-subtle);
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--ui-ink);
+}
+
+.alex-stage-right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.aurora.agentos .alex-studio .ac-history-trigger.is-subtle {
+  background: var(--studio-surface-strong);
+  border-color: var(--studio-border);
+  border-radius: 10px;
+  padding: 6px 11px;
+  font-size: 12px;
+  min-height: 32px;
+}
+
+.aurora.agentos .alex-studio .ac-apps-button {
+  background: var(--studio-surface-strong);
+  border: 1px solid var(--studio-border);
+  border-radius: 10px;
+  padding: 6px 11px;
+  min-height: 32px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ui-ink);
+}
+
+.aurora.agentos .alex-studio .ac-apps-button:hover {
+  border-color: var(--ui-accent);
+}
+
+/* ---- Message Scroll Canvas with Soft Bottom Fade ---- */
+.aurora.agentos .alex-studio .ac-body.alex-thread-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px clamp(16px, 3vw, 36px) 18px;
+  background: transparent;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 12px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 12px), transparent 100%);
+}
+
+/* ---- Editorial Zero-State Welcome ---- */
+.aurora.agentos .alex-welcome-studio {
+  width: 100%;
+  max-width: 760px;
+  margin: auto;
+  padding: clamp(12px, 3vh, 36px) 0 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  min-height: 100%;
+  text-align: left;
+  gap: 28px;
+}
+
+.alex-hero-presence {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 26px;
+}
+
+.alex-portrait-halo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 6px;
+  border-radius: 30%;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.15));
+  border: 1px solid var(--studio-border);
+  box-shadow: 0 18px 38px -16px rgba(23, 76, 53, 0.22);
+}
+
+.agentos[data-theme="dark"] .alex-portrait-halo {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.02));
+  box-shadow: 0 20px 42px -14px rgba(0, 0, 0, 0.65);
+}
+
+.alex-hero-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.alex-hero-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding: 4px 11px;
+  border-radius: 99px;
+  background: var(--studio-surface-strong);
+  border: 1px solid var(--studio-border);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ui-muted);
+}
+
+.alex-kicker-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #94a39b;
+}
+
+.alex-kicker-dot.is-on {
+  background: #22985d;
+  box-shadow: 0 0 0 3px rgba(34, 152, 93, 0.16);
+}
+
+.aurora.agentos .alex-welcome-studio h3 {
+  font-size: clamp(27px, 3vw, 38px);
+  font-weight: 450;
+  line-height: 1.14;
+  letter-spacing: -0.042em;
+  color: var(--ui-ink);
+  margin: 0;
+  max-width: 24ch;
+}
+
+.aurora.agentos .alex-welcome-studio p {
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--ui-muted);
+  max-width: 56ch;
+  margin: 0;
+}
+
+/* ---- Bespoke Brief Launcher Tray (Zero Generic Cloned SaaS Cards) ---- */
+.alex-brief-tray {
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  background: var(--studio-surface-strong);
+  border: 1px solid var(--studio-border);
+  box-shadow:
+    inset 0 1px 0 var(--studio-rim),
+    0 12px 30px -16px rgba(18, 44, 30, 0.08);
+  overflow: hidden;
+}
+
+.alex-brief-row {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 15px 18px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+
+.alex-brief-row + .alex-brief-row {
+  border-top: 1px solid var(--studio-border);
+}
+
+.alex-brief-row:hover {
+  background: var(--studio-subtle);
+}
+
+.alex-brief-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.alex-brief-row:hover .alex-brief-icon {
+  transform: scale(1.06);
+}
+
+.alex-brief-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.alex-brief-text strong {
+  font-size: 13.5px;
+  font-weight: 550;
+  color: var(--ui-ink);
+}
+
+.alex-brief-text span {
+  font-size: 12px;
+  color: var(--ui-muted);
+  line-height: 1.45;
+}
+
+.alex-brief-arrow {
+  color: var(--ui-muted);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms ease;
+}
+
+.alex-brief-row:hover .alex-brief-arrow {
+  color: var(--ui-accent);
+  transform: translate(2px, -2px);
+}
+
+/* ---- Editorial Message Stream ---- */
+.aurora.agentos .alex-studio .ac-messages {
+  max-width: min(1040px, 100%);
+  width: 100%;
+  margin: 0 auto;
+  padding: 4px 2px 10px;
+  gap: 18px;
+}
+
+.aurora.agentos .alex-studio .ac-message {
+  position: relative;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+
+.aurora.agentos .alex-studio .ac-message-user {
+  align-self: flex-end;
+  max-width: min(76%, 560px);
+  padding: 13px 18px 12px;
+  border-radius: 20px 20px 6px 20px;
+  background: var(--ui-accent);
+  color: var(--ui-on-accent);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 10px 24px -12px rgba(23, 76, 53, 0.35);
+}
+
+.aurora.agentos[data-theme="dark"] .alex-studio .ac-message-user {
+  background: #224436;
+  color: #eef5f0;
+  border-color: rgba(178, 221, 189, 0.22);
+}
+
+.aurora.agentos .alex-studio .ac-message-user .ac-message-label {
+  display: none;
+}
+
+.aurora.agentos .alex-studio .ac-message-user .markdown-message,
+.aurora.agentos .alex-studio .ac-message-user .markdown-message p,
+.aurora.agentos .alex-studio .ac-message-user .markdown-message a {
+  color: inherit;
+  font-size: 14.5px;
+  line-height: 1.62;
+}
+
+.aurora.agentos .alex-studio .ac-message-user .ac-copy {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.aurora.agentos .alex-studio .ac-message-user .ac-copy:hover {
+  color: #ffffff;
+}
+
+.aurora.agentos .alex-studio .ac-message-assistant {
+  max-width: 100%;
+  padding: 4px 0;
+  background: transparent;
+  border: 0;
+}
+
+.aurora.agentos .alex-studio .ac-message-assistant .ac-message-label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 10px;
+}
+
+.alex-msg-author {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ui-ink);
+}
+
+.alex-msg-role {
+  font-size: 11px;
+  color: var(--ui-muted);
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: var(--studio-subtle);
+}
+
+.aurora.agentos .alex-studio .ac-message-assistant .markdown-message {
+  padding-left: 0;
+  font-size: 14.5px;
+  line-height: 1.66;
+  color: var(--ui-ink);
+}
+
+.aurora.agentos .alex-studio .ac-message-assistant .markdown-message :is(p, ul, ol) {
+  max-width: 74ch;
+}
+
+.aurora.agentos .alex-studio .ac-tool-results,
+.aurora.agentos .alex-studio .ac-app-cards {
+  padding-left: 0;
+}
+
+.ac-message-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.aurora.agentos .alex-studio .ac-message-assistant .ac-message-foot {
+  padding-left: 0;
+}
+
+.aurora.agentos .alex-studio .ac-message-user .ac-message-foot {
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+
+.aurora.agentos .alex-studio .ac-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 6px;
+  border-radius: 7px;
+  font-size: 11px;
+  color: var(--ui-muted);
+  opacity: 0.72;
+  transition: opacity 150ms ease, background-color 150ms ease, color 150ms ease;
+}
+
+.aurora.agentos .alex-studio .ac-message:hover .ac-copy,
+.aurora.agentos .alex-studio .ac-copy:focus-visible {
+  opacity: 1;
+}
+
+.aurora.agentos .alex-studio .ac-copy:hover {
+  background: var(--studio-subtle);
+  color: var(--ui-ink);
+}
+
+.aurora.agentos .alex-studio details.alex-tech-inline {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+}
+
+.aurora.agentos .alex-studio details.alex-tech-inline > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  font-size: 11px;
+  color: var(--ui-muted);
+  list-style: none;
+  cursor: pointer;
+}
+
+.aurora.agentos .alex-studio details.alex-tech-inline > summary::-webkit-details-marker {
+  display: none;
+}
+
+.aurora.agentos .alex-studio details.alex-tech-inline > summary svg:last-child {
+  margin-left: 0;
+  transition: transform 160ms ease;
+}
+
+.aurora.agentos .alex-studio details.alex-tech-inline[open] > summary svg:last-child {
+  transform: rotate(90deg);
+}
+
+.aurora.agentos .alex-studio details.alex-tech-inline > summary:hover {
+  background: var(--studio-subtle);
+  color: var(--ui-ink);
+}
+
+/* ---- Active Thinking Strip ---- */
+.aurora.agentos .alex-studio .alex-thinking-bar {
+  max-width: 780px;
+  width: 100%;
+  margin: 12px auto 0;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: var(--studio-surface-strong);
+  border: 1px solid var(--studio-border);
+  box-shadow: 0 8px 22px -12px rgba(18, 44, 30, 0.12);
+}
+
+.alex-thinking-copy {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ui-ink);
+}
+
+/* ---- Editorial Tool Execution Surface (All Integrations) ---- */
+.aurora.agentos .exec-receipt {
+  margin: 10px 0 4px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--studio-surface-strong, var(--ui-surface)) 86%, transparent);
+  border: 1px solid var(--studio-border, var(--ui-line));
+  box-shadow:
+    inset 0 1px 0 var(--studio-rim, rgba(255, 255, 255, 0.65)),
+    0 10px 28px -18px rgba(18, 44, 30, 0.14);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  overflow: hidden;
+}
+
+.aurora.agentos .exec-receipt.is-approval {
+  border-color: color-mix(in srgb, var(--ui-warning) 36%, var(--ui-line));
+}
+
+.aurora.agentos .exec-receipt .exec-receipt-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 16px;
+  background: color-mix(in srgb, var(--studio-subtle, var(--ui-subtle)) 48%, transparent);
+  border-bottom: 1px solid var(--studio-border, var(--ui-line));
+}
+
+.aurora.agentos .exec-receipt .exec-inline-app {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  color: var(--ui-accent);
+  flex-shrink: 0;
+}
+
+.aurora.agentos .exec-receipt .exec-inline-app img {
+  width: 17px;
+  height: 17px;
+  border-radius: 4px;
+  object-fit: contain;
+}
+
+.aurora.agentos .exec-receipt .exec-receipt-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  min-width: 0;
+  flex: 1 1 170px;
+}
+
+.aurora.agentos .exec-receipt .exec-receipt-title strong {
+  font-size: 12.5px;
+  font-weight: 570;
+  letter-spacing: -0.01em;
+  color: var(--ui-ink);
+}
+
+.aurora.agentos .exec-receipt .exec-receipt-title span {
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+
+.aurora.agentos .exec-receipt .exec-receipt-right {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.aurora.agentos .exec-receipt .result-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 11.5px;
+  font-weight: 540;
+}
+
+.aurora.agentos .exec-receipt .result-action.success {
+  color: var(--ui-success);
+}
+
+.aurora.agentos .exec-receipt .result-action.pending {
+  color: var(--ui-warning);
+}
+
+.aurora.agentos .exec-receipt .result-action.failure {
+  color: var(--ui-danger);
+}
+
+.aurora.agentos .exec-receipt .exec-receipt-time {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-muted);
+  white-space: nowrap;
+}
+
+.aurora.agentos .exec-receipt .exec-details-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 8px;
+  border-radius: 99px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ui-muted);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.aurora.agentos .exec-receipt .exec-details-btn:hover,
+.aurora.agentos .exec-receipt .exec-details-btn[aria-expanded="true"] {
+  background: var(--studio-surface-strong, var(--ui-surface));
+  border-color: var(--studio-border, var(--ui-line));
+  color: var(--ui-ink);
+}
+
+.aurora.agentos .exec-receipt .exec-details-btn svg {
+  transition: transform 160ms ease;
+}
+
+.aurora.agentos .exec-receipt .exec-details-btn svg.is-open {
+  transform: rotate(90deg);
+}
+
+/* Status Flag (No Boxy Gray Capsule) */
+.exec-status-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 540;
+  color: var(--ui-muted);
+  white-space: nowrap;
+}
+
+.exec-status-flag > i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.exec-status-flag.is-positive {
+  color: var(--ui-success);
+}
+
+.exec-status-flag.is-warning {
+  color: var(--ui-warning);
+}
+
+.exec-status-flag.is-danger {
+  color: var(--ui-danger);
+}
+
+/* Pending Approval Inside Execution Surface */
+.aurora.agentos .exec-receipt .result-approval {
+  padding: 16px 18px;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--ui-warning) 5%, transparent);
+  border-bottom: 1px solid var(--studio-border, var(--ui-line));
+}
+
+.exec-approval-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 12px;
+  color: var(--ui-warning);
+}
+
+.exec-approval-head strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 580;
+  color: var(--ui-ink);
+}
+
+.exec-approval-head p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+
+.exec-approval-params {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px 16px;
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--studio-surface-strong, var(--ui-surface));
+  border: 1px solid var(--studio-border, var(--ui-line));
+}
+
+.exec-approval-params dt {
+  font-size: 10.5px;
+  color: var(--ui-muted);
+  margin-bottom: 2px;
+}
+
+.exec-approval-params dd {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--ui-ink);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.aurora.agentos .week-two .ac-tool-results .exec-receipt details.exec-raw-params,
+.aurora.agentos .exec-receipt details.exec-raw-params {
+  margin: 4px 0 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  max-width: 100%;
+}
+
+.aurora.agentos .week-two .ac-tool-results .exec-receipt details.exec-raw-params > summary,
+.aurora.agentos .exec-receipt details.exec-raw-params > summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: fit-content;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ui-muted);
+  padding: 4px 0;
+  list-style: none;
+  cursor: pointer;
+}
+
+.aurora.agentos .exec-receipt details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.aurora.agentos .exec-receipt details > summary > span {
+  flex: 0 1 auto;
+}
+
+.aurora.agentos .exec-receipt details > summary svg.exec-disclosure-arrow {
+  margin-left: 0;
+  flex-shrink: 0;
+  transition: transform 160ms ease;
+}
+
+.aurora.agentos .exec-receipt details[open] > summary svg.exec-disclosure-arrow {
+  transform: rotate(90deg);
+}
+
+.aurora.agentos .exec-receipt details.exec-raw-params pre {
+  margin: 6px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--studio-border, var(--ui-line));
+  background: var(--ui-surface);
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--ui-ink);
+  max-height: 220px;
+  overflow: auto;
+}
+
+.exec-receipt-alert {
+  margin: 0;
+  padding: 10px 18px;
+  font-size: 12px;
+  color: var(--ui-danger);
+  background: color-mix(in srgb, var(--ui-danger) 7%, transparent);
+  border-bottom: 1px solid var(--studio-border, var(--ui-line));
+}
+
+.exec-approval-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.aurora.agentos .exec-receipt .result-approval button.exec-approve-primary,
+.aurora.agentos .exec-approve-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 0;
+  padding: 8px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--ui-accent);
+  background: var(--ui-accent);
+  color: var(--ui-on-accent);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 12px -4px rgba(23, 76, 53, 0.35);
+  transition: filter 150ms ease, transform 150ms ease, opacity 150ms ease;
+}
+
+.aurora.agentos .exec-receipt .result-approval button.exec-approve-primary:hover:not(:disabled),
+.aurora.agentos .exec-approve-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.aurora.agentos .exec-receipt .result-approval button.exec-approve-primary:disabled,
+.aurora.agentos .exec-approve-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.aurora.agentos .exec-receipt .result-approval button.exec-approve-secondary,
+.aurora.agentos .exec-approve-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 0;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--ui-line);
+  background: var(--studio-surface-strong, var(--ui-surface));
+  color: var(--ui-ink);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease, opacity 150ms ease;
+}
+
+.aurora.agentos .exec-receipt .result-approval button.exec-approve-secondary:hover:not(:disabled),
+.aurora.agentos .exec-approve-secondary:hover:not(:disabled) {
+  border-color: var(--ui-accent);
+}
+
+.aurora.agentos .exec-receipt .result-approval button.exec-approve-secondary:disabled,
+.aurora.agentos .exec-approve-secondary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Body Lists, Tables, Emails, Metrics */
+.exec-receipt-body {
+  padding: 0;
+}
+
+.aurora.agentos .exec-receipt .result-list {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.aurora.agentos .exec-receipt .result-list.is-multi {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--studio-border, var(--ui-line));
+}
+
+.aurora.agentos .exec-receipt .result-card {
+  display: block;
+  padding: 13px 16px;
+  background: transparent;
+  border: 0;
+}
+
+.aurora.agentos .exec-receipt .result-list.is-multi .result-card {
+  background: color-mix(in srgb, var(--studio-surface-strong, var(--ui-surface)) 97%, transparent);
+}
+
+.aurora.agentos .exec-receipt .result-list.is-multi .result-card.is-expanded {
+  grid-column: 1 / -1;
+}
+
+.aurora.agentos .exec-receipt .result-list:not(.is-multi) .result-card + .result-card {
+  border-top: 1px solid var(--studio-border, var(--ui-line));
+}
+
+@media (max-width: 820px) {
+  .aurora.agentos .exec-receipt .result-list.is-multi {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Record / File / Task Rows */
+.aurora.agentos .exec-receipt .exec-record-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.aurora.agentos .exec-receipt .exec-record-lead {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.aurora.agentos .exec-receipt .exec-record-icon {
+  color: var(--ui-accent);
+  flex-shrink: 0;
+  transform: translateY(2px);
+}
+
+.aurora.agentos .exec-receipt .exec-record-title,
+.aurora.agentos .exec-receipt .exec-record-link {
+  font-size: 13.5px;
+  font-weight: 560;
+  letter-spacing: -0.01em;
+  color: var(--ui-ink);
+  overflow-wrap: anywhere;
+}
+
+.aurora.agentos .exec-receipt .exec-record-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  text-decoration: none;
+}
+
+.aurora.agentos .exec-receipt .exec-record-link:hover {
+  color: var(--ui-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.aurora.agentos .exec-receipt .exec-record-desc {
+  margin: 5px 0 0;
+  font-size: 13px;
+  line-height: 1.56;
+  color: var(--ui-muted);
+}
+
+.aurora.agentos .exec-receipt .exec-meta-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 9px 0 0;
+  font-size: 12px;
+}
+
+.aurora.agentos .exec-receipt .exec-meta-strip > div {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.aurora.agentos .exec-receipt .exec-meta-strip dt {
+  color: var(--ui-muted);
+  font-size: 11px;
+}
+
+.aurora.agentos .exec-receipt .exec-meta-strip dd {
+  margin: 0;
+  color: var(--ui-ink);
+  font-weight: 520;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Email Rows — Editorial Inbox Dispatch */
+.aurora.agentos .exec-receipt .exec-email-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.aurora.agentos .exec-receipt .exec-email-sender {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-width: 0;
+}
+
+.aurora.agentos .exec-receipt .exec-sender-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+  font-size: 11px;
+  font-weight: 650;
+  flex-shrink: 0;
+}
+
+.aurora.agentos .exec-receipt .exec-email-sender strong {
+  font-size: 12.5px;
+  font-weight: 580;
+  color: var(--ui-ink);
+}
+
+.aurora.agentos .exec-receipt .exec-email-address {
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+
+.aurora.agentos .exec-receipt .exec-email-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.aurora.agentos .exec-receipt .exec-email-right time {
+  font-size: 11px;
+  color: var(--ui-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.aurora.agentos .exec-receipt .exec-email-subject {
+  margin: 7px 0 5px;
+  font-size: 14.5px;
+  font-weight: 580;
+  letter-spacing: -0.015em;
+  line-height: 1.4;
+  color: var(--ui-ink);
+}
+
+.aurora.agentos .exec-receipt .exec-email-preview {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.52;
+  color: color-mix(in srgb, var(--ui-ink) 80%, var(--ui-muted));
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.aurora.agentos .exec-receipt .exec-email-body {
+  margin: 8px 0 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--studio-subtle, var(--ui-subtle));
+  border: 1px solid var(--studio-border, var(--ui-line));
+  font-size: 13px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ui-ink);
+  max-height: 440px;
+  overflow-y: auto;
+}
+
+.aurora.agentos .exec-receipt .email-actions.exec-email-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 9px;
+}
+
+.aurora.agentos .exec-receipt button.exec-ghost-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 99px;
+  border: 1px solid var(--studio-border, var(--ui-line));
+  background: transparent;
+  color: var(--ui-ink);
+  font-size: 12px;
+  font-weight: 520;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.aurora.agentos .exec-receipt button.exec-ghost-pill:hover {
+  background: var(--studio-subtle, var(--ui-subtle));
+  border-color: var(--ui-line);
+}
+
+.aurora.agentos .exec-receipt button.exec-ghost-pill.is-accent {
+  background: var(--ui-accent-soft);
+  border-color: color-mix(in srgb, var(--ui-accent) 26%, transparent);
+  color: var(--ui-accent);
+}
+
+.aurora.agentos .exec-receipt button.exec-ghost-pill.is-accent:hover {
+  border-color: var(--ui-accent);
+}
+
+.aurora.agentos .exec-receipt .email-actions a.exec-inline-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 99px;
+  color: var(--ui-muted);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: color 140ms ease, background-color 140ms ease;
+}
+
+.aurora.agentos .exec-receipt .email-actions a.exec-inline-link:hover {
+  color: var(--ui-ink);
+  background: var(--studio-subtle, var(--ui-subtle));
+}
+
+.aurora.agentos .exec-receipt .email-reply-form {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 13px;
+  background: var(--studio-subtle, var(--ui-subtle));
+  border: 1px solid var(--studio-border, var(--ui-line));
+}
+
+.aurora.agentos .exec-receipt .email-reply-form textarea {
+  display: block;
+  width: 100%;
+  min-height: 96px;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--studio-border, var(--ui-line));
+  background: var(--studio-surface-strong, var(--ui-surface));
+  color: var(--ui-ink);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.exec-reply-footer,
+.email-reply-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+/* Data Ledger Table */
+.aurora.agentos .exec-receipt .result-table-scroll {
+  border-radius: 0;
+  background: transparent;
+}
+
+.aurora.agentos .exec-receipt .result-table-scroll th {
+  padding: 9px 16px;
+  font-size: 11px;
+  font-weight: 560;
+  letter-spacing: 0.025em;
+  color: var(--ui-muted);
+  background: color-mix(in srgb, var(--studio-subtle, var(--ui-subtle)) 48%, transparent);
+  border-bottom: 1px solid var(--studio-border, var(--ui-line));
+  white-space: nowrap;
+}
+
+.aurora.agentos .exec-receipt .result-table-scroll td {
+  padding: 10px 16px;
+  font-size: 12.5px;
+  color: var(--ui-ink);
+  border-bottom: 1px solid var(--studio-border, var(--ui-line));
+  font-variant-numeric: tabular-nums;
+}
+
+.aurora.agentos .exec-receipt .result-table-scroll tbody tr:hover td {
+  background: var(--studio-subtle, var(--ui-subtle));
+}
+
+.aurora.agentos .exec-receipt .result-table-scroll tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* Executive KPI Strip */
+.aurora.agentos .exec-receipt .exec-metric-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 0;
+  padding: 0;
+}
+
+.aurora.agentos .exec-receipt .exec-metric-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 18px;
+  border-right: 1px solid var(--studio-border, var(--ui-line));
+}
+
+.aurora.agentos .exec-receipt .exec-metric-cell:last-child {
+  border-right: 0;
+}
+
+.aurora.agentos .exec-receipt .exec-metric-cell span {
+  font-size: 11px;
+  color: var(--ui-muted);
+}
+
+.aurora.agentos .exec-receipt .exec-metric-cell strong {
+  font-size: 21px;
+  font-weight: 550;
+  letter-spacing: -0.03em;
+  color: var(--ui-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Bounded Notice & Pagination Footer */
+.aurora.agentos .exec-receipt .exec-receipt-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 9px 18px;
+  border-top: 1px solid var(--studio-border, var(--ui-line));
+  background: color-mix(in srgb, var(--studio-subtle, var(--ui-subtle)) 38%, transparent);
+}
+
+.aurora.agentos .exec-receipt .exec-foot-notice {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--ui-muted);
+}
+
+/* Technical Drawer (Expanded on demand from Header Details) */
+.aurora.agentos .exec-receipt .exec-tech-drawer {
+  padding: 11px 18px 13px;
+  border-top: 1px solid var(--studio-border, var(--ui-line));
+  background: color-mix(in srgb, var(--studio-subtle, var(--ui-subtle)) 60%, transparent);
+}
+
+.aurora.agentos .exec-receipt .exec-tech-drawer dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px 16px;
+  margin: 0;
+  font-size: 11px;
+}
+
+.aurora.agentos .exec-receipt .exec-tech-drawer dt {
+  color: var(--ui-muted);
+}
+
+.aurora.agentos .exec-receipt .exec-tech-drawer dd {
+  margin: 2px 0 0;
+  font-family: var(--font-geist-mono), monospace;
+  color: var(--ui-ink);
+  overflow-wrap: anywhere;
+}
+
+/* ---- Floating Composer Dock ---- */
+.alex-composer-region {
+  position: relative;
+  z-index: 4;
+  flex-shrink: 0;
+  padding: 2px clamp(16px, 3vw, 36px) 6px;
+}
+
+.alex-usage-drawer {
+  max-width: min(1040px, 100%);
+  margin: 0 auto 8px;
+}
+
+.aurora.agentos .alex-studio form.ac-composer {
+  width: 100%;
+  max-width: min(1040px, 100%);
+  margin: 0 auto;
+  padding: 8px 12px 7px;
+  border-radius: 19px;
+  background: var(--studio-surface-strong);
+  border: 1px solid var(--studio-border);
+  box-shadow:
+    inset 0 1px 0 var(--studio-rim),
+    0 16px 38px -14px rgba(18, 44, 30, 0.14),
+    0 4px 12px -4px rgba(18, 44, 30, 0.05);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.aurora.agentos .alex-studio form.ac-composer:focus-within {
+  border-color: var(--ui-accent);
+  box-shadow:
+    inset 0 1px 0 var(--studio-rim),
+    0 0 0 3px color-mix(in srgb, var(--ui-accent) 16%, transparent),
+    0 18px 42px -14px rgba(18, 44, 30, 0.16);
+}
+
+.aurora.agentos .alex-studio .ac-composer textarea {
+  min-height: 36px;
+  height: 36px;
+  max-height: 156px;
+  padding: 4px 6px;
+  font-size: 14.5px;
+  line-height: 1.54;
+  color: var(--ui-ink);
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  resize: none;
+}
+
+.aurora.agentos .alex-studio .ac-composer-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 2px 1px;
+  margin-top: 2px;
+  border-top: 1px solid var(--studio-border);
+}
+
+.alex-toolbar-left,
+.alex-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.aurora.agentos .alex-studio .ac-context-control,
+.aurora.agentos .alex-studio .chat-usage-toggle,
+.aurora.agentos .alex-studio .alex-toolbar-plus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--studio-border);
+  background: var(--studio-subtle);
+  color: var(--ui-muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 150ms ease, border-color 150ms ease, background-color 150ms ease;
+}
+
+.aurora.agentos .alex-studio .alex-toolbar-plus {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+}
+
+.aurora.agentos .alex-studio .ac-context-control:hover,
+.aurora.agentos .alex-studio .chat-usage-toggle:hover,
+.aurora.agentos .alex-studio .alex-toolbar-plus:hover {
+  color: var(--ui-ink);
+  background: var(--studio-subtle-hover);
+  border-color: var(--ui-line);
+}
+
+.alex-key-hint {
+  font-size: 11px;
+  color: var(--ui-muted);
+  padding-right: 4px;
+  opacity: 0.78;
+}
+
+.aurora.agentos .alex-studio .ac-send {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  border-radius: 12px;
+  background: var(--ui-accent);
+  color: var(--ui-on-accent);
+  border: 0;
+  box-shadow: 0 5px 14px -4px rgba(23, 76, 53, 0.35);
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease, box-shadow 160ms ease;
+}
+
+.aurora.agentos .alex-studio .ac-send:disabled {
+  opacity: 0.38;
+  box-shadow: none;
+}
+
+.aurora.agentos .alex-studio .ac-send:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px -4px rgba(23, 76, 53, 0.42);
+}
+
+.aurora.agentos .alex-studio .ac-footer {
+  max-width: min(1040px, 100%);
+  margin: 4px auto 0;
+  padding: 0 8px;
+  font-size: 10.5px;
+  color: var(--ui-muted);
+  text-align: center;
+}
+
+/* ---- App Context Picker Popover & Composer Context Chips ---- */
+.alex-context-popover {
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto 10px 0;
+  position: relative;
+  left: max(0px, calc(50% - 520px));
+  padding: 12px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--ui-surface) 94%, transparent);
+  border: 1px solid var(--studio-border);
+  box-shadow:
+    inset 0 1px 0 var(--studio-rim),
+    0 20px 50px -16px rgba(16, 42, 28, 0.24);
+  backdrop-filter: blur(26px);
+  -webkit-backdrop-filter: blur(26px);
+  z-index: 20;
+}
+
+.alex-context-popover-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 2px 8px;
+}
+
+.alex-context-popover-head strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ui-ink);
+}
+
+.alex-context-popover-head span {
+  display: block;
+  font-size: 11.5px;
+  color: var(--ui-muted);
+  margin-top: 2px;
+}
+
+.alex-context-close {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ui-muted);
+  cursor: pointer;
+}
+
+.alex-context-close:hover {
+  background: var(--studio-subtle);
+  color: var(--ui-ink);
+}
+
+.alex-context-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: var(--studio-subtle);
+  border: 1px solid var(--studio-border);
+  color: var(--ui-muted);
+  margin-bottom: 8px;
+}
+
+.aurora.agentos .alex-context-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  padding: 7px 0 !important;
+  font-size: 12.5px;
+  color: var(--ui-ink);
+}
+
+.alex-context-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 210px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.alex-context-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.alex-context-option:hover {
+  background: var(--studio-subtle);
+}
+
+.alex-context-option.is-selected {
+  background: var(--ui-accent-soft);
+  border-color: color-mix(in srgb, var(--ui-accent) 26%, transparent);
+}
+
+.alex-context-opt-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--studio-subtle);
+  color: var(--ui-accent);
+  flex-shrink: 0;
+}
+
+.alex-context-opt-icon img {
+  width: 17px;
+  height: 17px;
+  object-fit: contain;
+}
+
+.alex-context-opt-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.alex-context-opt-copy strong {
+  font-size: 12.5px;
+  font-weight: 560;
+  color: var(--ui-ink);
+}
+
+.alex-context-opt-copy small {
+  font-size: 11px;
+  color: var(--ui-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.alex-context-opt-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 560;
+  color: var(--ui-muted);
+  flex-shrink: 0;
+}
+
+.alex-context-option.is-selected .alex-context-opt-state {
+  color: var(--ui-accent);
+}
+
+.alex-context-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 10px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+
+.alex-context-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ui-danger) 8%, transparent);
+  font-size: 12px;
+  color: var(--ui-danger);
+}
+
+.alex-context-error button {
+  border: 1px solid var(--studio-border);
+  border-radius: 8px;
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  font-size: 11px;
+  padding: 3px 9px;
+  cursor: pointer;
+}
+
+.alex-context-popover-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--studio-border);
+}
+
+.alex-context-browse {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--ui-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 4px 6px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.alex-context-browse:hover {
+  color: var(--ui-ink);
+  background: var(--studio-subtle);
+}
+
+.alex-context-done {
+  border: 0;
+  border-radius: 99px;
+  background: var(--ui-accent);
+  color: var(--ui-on-accent);
+  font-size: 11.5px;
+  font-weight: 560;
+  padding: 4px 12px;
+  cursor: pointer;
+}
+
+.alex-context-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 2px 6px 8px;
+  border-bottom: 1px solid var(--studio-border);
+  margin-bottom: 6px;
+}
+
+.alex-context-prefix {
+  font-size: 11px;
+  font-weight: 540;
+  color: var(--ui-muted);
+  margin-right: 2px;
+}
+
+.alex-context-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 7px 0 8px;
+  border-radius: 99px;
+  background: var(--ui-accent-soft);
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 26%, transparent);
+  color: var(--ui-accent);
+  font-size: 11.5px;
+  font-weight: 550;
+}
+
+.alex-chip-logo {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  object-fit: contain;
+}
+
+.alex-context-chip button {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  opacity: 0.72;
+  cursor: pointer;
+  padding: 0;
+}
+
+.alex-context-chip button:hover {
+  opacity: 1;
+  background: rgba(0, 0, 0, 0.08);
+}
+
+.aurora.agentos .ac-context-control.has-context {
+  background: var(--ui-accent-soft);
+  border-color: color-mix(in srgb, var(--ui-accent) 28%, transparent);
+  color: var(--ui-accent);
+}
+
+.chat-app-connected-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.chat-app-use-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--ui-accent);
+  background: var(--ui-accent);
+  color: var(--ui-on-accent);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 140ms ease, transform 140ms ease;
+}
+
+.chat-app-use-btn:hover {
+  filter: brightness(1.06);
+}
+
+.chat-app-use-btn.is-attached {
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+}
+
+/* ---- Recommended Apps Strip Inside Stream ---- */
+.aurora.agentos .alex-studio .ac-app-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.aurora.agentos .alex-studio .ac-app-card {
+  flex: 1 1 250px;
+  align-items: center;
+  padding: 9px 12px;
+  background: color-mix(in srgb, var(--studio-surface-strong) 84%, transparent);
+  border: 1px solid var(--studio-border);
+  border-radius: 13px;
+  box-shadow: none;
+}
+
+.aurora.agentos .alex-studio .ac-app-card-copy {
+  gap: 2px;
+}
+
+.aurora.agentos .alex-studio .ac-app-card-copy > span {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.45;
+}
+
+.aurora.agentos .alex-studio .ac-app-card .chat-app-logo {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+
+.aurora.agentos .alex-studio .ac-app-card .chat-app-logo img {
+  width: 18px;
+  height: 18px;
+}
+
+.aurora.agentos .alex-studio .ac-app-card:hover {
+  border-color: var(--ui-accent);
+  background: var(--studio-surface-strong);
+}
+
+@media (max-width: 640px) {
+  .alex-context-popover {
+    left: 0;
+    max-width: 100%;
+  }
+}
+
+/* ---- Compact Laptop Adjustment (1366x768) ---- */
+@media (min-width: 1041px) and (max-height: 820px) {
+  .aurora.agentos .agent-chat.alex-studio {
+    padding: 4px 8px 6px;
+    gap: 12px;
+  }
+  .alex-rail {
+    padding: 12px;
+  }
+  .alex-persona-card {
+    padding: 10px 11px;
+    gap: 8px;
+  }
+  .alex-thread-rail {
+    margin-top: 10px;
+  }
+  .alex-rail-controls {
+    gap: 6px;
+  }
+  .alex-rail-threads {
+    margin-top: 9px;
+  }
+  .aurora.agentos .alex-studio .ac-body.alex-thread-scroll {
+    padding-top: 10px;
+    padding-bottom: 14px;
+  }
+  .aurora.agentos .alex-welcome-studio {
+    gap: 14px;
+    padding-block: 4px;
+  }
+  .alex-hero-presence {
+    gap: 20px;
+  }
+  .alex-hero-copy {
+    gap: 7px;
+  }
+  .aurora.agentos .alex-welcome-studio h3 {
+    font-size: clamp(24px, 2.5vw, 31px);
+  }
+  .aurora.agentos .alex-welcome-studio p {
+    font-size: 13.5px;
+    line-height: 1.55;
+  }
+  .alex-brief-row {
+    padding: 11px 15px;
+  }
+  .alex-composer-region {
+    padding: 2px clamp(12px, 3vw, 32px) 6px;
+  }
+  .aurora.agentos .alex-studio .ac-footer {
+    margin-top: 4px;
+  }
+}
+
+/* ---- Usage Allowance Drawer & Modals ---- */
+.alex-collapsed-identity.mobile-only {
+  display: none;
+}
+
+.aurora.agentos .alex-header-agent-select {
+  border: 0 !important;
+  background: transparent !important;
+  padding: 2px 4px !important;
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--ui-ink);
+  box-shadow: none !important;
+  width: auto;
+}
+
+.aurora.agentos .alex-usage-drawer .workspace-usage {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--studio-surface-strong);
+  border: 1px solid var(--studio-border);
+  box-shadow:
+    inset 0 1px 0 var(--studio-rim),
+    0 12px 32px -12px rgba(18, 44, 30, 0.14);
+  backdrop-filter: blur(22px);
+}
+
+.aurora.agentos .alex-usage-drawer .workspace-usage-meters progress {
+  accent-color: var(--ui-accent);
+}
+
+body:has(.alex-studio) :is(.ac-dialog, .chat-app-dialog) {
+  background: color-mix(in srgb, var(--ui-surface) 88%, transparent);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  border: 1px solid var(--ui-line);
+  border-radius: 24px;
+  box-shadow: 0 26px 80px -20px rgba(16, 40, 28, 0.25);
+}
+
+/* ---- Tablet & Mobile Breakpoints ---- */
+@media (max-width: 1040px) {
+  .aurora.agentos .agent-chat.alex-studio {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 0 !important;
+    padding: 0;
+  }
+  .alex-rail,
+  .alex-rail-toggle {
+    display: none !important;
+  }
+  .alex-collapsed-identity.mobile-only {
+    display: inline-flex;
+  }
+  .alex-stage {
+    border-radius: 22px;
+  }
+}
+
+@media (max-width: 640px) {
+  .alex-stage {
+    border-radius: 18px;
+  }
+  .aurora.agentos .alex-studio .alex-stage-bar {
+    padding: 9px 10px;
+    gap: 6px;
+  }
+  .aurora.agentos .alex-studio .ac-history-trigger.is-subtle {
+    max-width: 112px;
+    padding: 5px 8px;
+    font-size: 11.5px;
+  }
+  .aurora.agentos .alex-studio .alex-history-actions {
+    display: none;
+  }
+  .aurora.agentos .alex-studio .alex-stage-right {
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .aurora.agentos .alex-studio .ac-apps-button {
+    padding: 5px 8px;
+    font-size: 11.5px;
+  }
+  .alex-hero-presence {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .alex-portrait-halo {
+    width: fit-content;
+  }
+  .aurora.agentos .alex-welcome-studio h3 {
+    font-size: 25px;
+  }
+  .alex-brief-row {
+    padding: 13px 14px;
+    gap: 12px;
+  }
+  .aurora.agentos .alex-studio .ac-message-assistant .markdown-message,
+  .aurora.agentos .alex-studio .ac-tool-results,
+  .aurora.agentos .alex-studio .ac-app-cards,
+  .aurora.agentos .alex-studio .ac-message-assistant .ac-message-foot {
+    padding-left: 0;
+  }
+  .aurora.agentos .alex-studio .ac-message-user {
+    max-width: 90%;
+  }
+  .aurora.agentos .alex-studio .ac-composer-toolbar > div > span.alex-key-hint,
+  .aurora.agentos .alex-studio .alex-collapsed-identity span {
+    display: none;
+  }
+  .aurora.agentos .alex-studio .ac-context-control,
+  .aurora.agentos .alex-studio .chat-usage-toggle {
+    white-space: nowrap;
+    flex-shrink: 0;
+    padding: 5px 9px;
+    font-size: 11.5px;
+  }
+  .alex-composer-region {
+    padding: 4px 8px 6px;
+  }
+  .aurora.agentos .alex-studio form.ac-composer {
+    border-radius: 18px;
+    padding: 10px 10px 8px;
+  }
+  .aurora.agentos .alex-studio .ac-context-control span {
+    display: inline;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alex-avatar-frame.is-thinking .alex-avatar-dot,
+  .alex-cadence-bars i {
+    animation: none !important;
+  }
+  .alex-studio,
+  .alex-rail,
+  .alex-brief-arrow,
+  .alex-new-brief-btn,
+  .ac-send {
+    transition: none !important;
+  }
+}

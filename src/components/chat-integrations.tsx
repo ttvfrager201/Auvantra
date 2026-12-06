@@ -27,11 +27,15 @@ export function ChatIntegrations({
   onOpenChange,
   initialApp,
   onConnected,
+  attachedSlugs = [],
+  onToggleContext,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   initialApp: ChatApp | null;
   onConnected: (slug: string, name: string) => void;
+  attachedSlugs?: string[];
+  onToggleContext?: (app: { slug: string; name: string; logo?: string }) => void;
 }) {
   const [data, setData] = useState<Catalog | null>(null);
   const [selected, setSelected] = useState<ChatApp | null>(initialApp);
@@ -262,14 +266,62 @@ export function ChatIntegrations({
                 screen.
               </p>
               {connected ? (
-                <div className="chat-app-connected" role="status">
-                  <Check size={20} />{" "}
-                  {success || `${selected.name} is connected`}
+                <div className="chat-app-connected-stack">
+                  <div className="chat-app-connected" role="status">
+                    <Check size={20} />{" "}
+                    {success || `${selected.name} is connected`}
+                  </div>
+                  {onToggleContext && (
+                    <button
+                      type="button"
+                      className={`chat-app-use-btn ${
+                        attachedSlugs.includes(selected.slug)
+                          ? "is-attached"
+                          : ""
+                      }`}
+                      onClick={() => {
+                        onToggleContext({
+                          slug: selected.slug,
+                          name: selected.name,
+                          logo: selected.logo,
+                        });
+                        onOpenChange(false);
+                      }}
+                    >
+                      {attachedSlugs.includes(selected.slug)
+                        ? `Attached ${selected.name} as context`
+                        : `Use ${selected.name} as app context`}
+                    </button>
+                  )}
                 </div>
               ) : selected.noAuth ? (
-                <p className="chat-app-connected">
-                  This app needs no account connection.
-                </p>
+                <div className="chat-app-connected-stack">
+                  <p className="chat-app-connected">
+                    This app needs no account connection.
+                  </p>
+                  {onToggleContext && (
+                    <button
+                      type="button"
+                      className={`chat-app-use-btn ${
+                        attachedSlugs.includes(selected.slug)
+                          ? "is-attached"
+                          : ""
+                      }`}
+                      onClick={() => {
+                        onToggleContext({
+                          slug: selected.slug,
+                          name: selected.name,
+                          logo: selected.logo,
+                        });
+                        onOpenChange(false);
+                      }}
+                    >
+                      {attachedSlugs.includes(selected.slug)
+                        ? `Attached ${selected.name} as context`
+                        : `Use ${selected.name} as app context`}
+                    </button>
+                  )}
+                </div>
               ) : (
                 <button
                   className="chat-app-connect"

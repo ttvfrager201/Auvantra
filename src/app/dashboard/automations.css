@@ -1,0 +1,1694 @@
+/* ==========================================================================
+   Automations Workspace & 4-Stage Routine Studio
+   Atmospheric frosted-glass architecture matching Talk to Alex & Employees
+   ========================================================================== */
+
+/* ---- Atmospheric Studio Canvas (Automations Route Only) ---- */
+.agentos.aurora:has(.wf-page) {
+  padding-top: 10px !important;
+  padding-bottom: 10px !important;
+  background:
+    radial-gradient(ellipse 54% 44% at 14% 12%, rgba(190, 224, 206, 0.52), transparent 64%),
+    radial-gradient(ellipse 44% 40% at 88% 16%, rgba(235, 222, 196, 0.44), transparent 60%),
+    radial-gradient(ellipse 48% 38% at 56% 92%, rgba(206, 225, 232, 0.42), transparent 62%),
+    #f1f2ee !important;
+}
+
+.agentos.aurora:has(.wf-page) > header {
+  margin-bottom: 10px !important;
+  padding-block: 7px;
+}
+
+.agentos.aurora[data-theme="dark"]:has(.wf-page) {
+  padding-top: 10px !important;
+  padding-bottom: 10px !important;
+  background:
+    radial-gradient(ellipse 50% 42% at 14% 12%, rgba(36, 86, 66, 0.28), transparent 64%),
+    radial-gradient(ellipse 46% 38% at 88% 18%, rgba(56, 72, 102, 0.22), transparent 60%),
+    radial-gradient(ellipse 42% 36% at 52% 94%, rgba(42, 68, 56, 0.18), transparent 62%),
+    #11151a !important;
+}
+
+/* Remove heavy outer box frame on Automations */
+.aurora.agentos .ao-content:has(.wf-page) {
+  --wf-glass: rgba(255, 255, 255, 0.74);
+  --wf-glass-strong: rgba(255, 255, 255, 0.9);
+  --wf-glass-card: rgba(255, 255, 255, 0.62);
+  --wf-border: rgba(24, 52, 38, 0.088);
+  --wf-border-strong: rgba(24, 52, 38, 0.15);
+  --wf-rim: rgba(255, 255, 255, 0.88);
+  --wf-shadow:
+    0 20px 50px -18px rgba(18, 44, 30, 0.1),
+    0 4px 14px -4px rgba(18, 44, 30, 0.04);
+  --wf-shadow-soft: 0 10px 26px -14px rgba(18, 44, 30, 0.09);
+  --wf-subtle: rgba(24, 52, 38, 0.045);
+  --wf-subtle-hover: rgba(24, 52, 38, 0.075);
+  --wf-ok-bg: rgba(24, 128, 76, 0.1);
+  --wf-ok-fg: #14633a;
+  --wf-warn-bg: rgba(184, 104, 18, 0.11);
+  --wf-warn-fg: #8c4b07;
+  --wf-err-bg: rgba(185, 56, 48, 0.1);
+  --wf-err-fg: #9f2922;
+  --wf-info-bg: rgba(26, 98, 152, 0.1);
+  --wf-info-fg: #155384;
+
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+.aurora.agentos[data-theme="dark"] .ao-content:has(.wf-page) {
+  --wf-glass: rgba(26, 31, 38, 0.76);
+  --wf-glass-strong: rgba(34, 40, 48, 0.92);
+  --wf-glass-card: rgba(31, 37, 45, 0.72);
+  --wf-border: rgba(255, 255, 255, 0.09);
+  --wf-border-strong: rgba(255, 255, 255, 0.17);
+  --wf-rim: rgba(255, 255, 255, 0.07);
+  --wf-shadow:
+    0 22px 54px -16px rgba(0, 0, 0, 0.6),
+    0 4px 16px -4px rgba(0, 0, 0, 0.35);
+  --wf-shadow-soft: 0 12px 30px -14px rgba(0, 0, 0, 0.45);
+  --wf-subtle: rgba(255, 255, 255, 0.055);
+  --wf-subtle-hover: rgba(255, 255, 255, 0.095);
+  --wf-ok-bg: rgba(74, 200, 134, 0.14);
+  --wf-ok-fg: #8fe3b2;
+  --wf-warn-bg: rgba(242, 166, 68, 0.15);
+  --wf-warn-fg: #f8c47a;
+  --wf-err-bg: rgba(238, 102, 92, 0.15);
+  --wf-err-fg: #f8a49e;
+  --wf-info-bg: rgba(102, 178, 240, 0.15);
+  --wf-info-fg: #99cff9;
+}
+
+.aurora.agentos .main-content:has(.wf-page) {
+  max-width: 1560px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 8px 2px 36px !important;
+}
+
+.aurora.agentos .wf-page {
+  width: 100%;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  color: var(--ui-ink);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+/* ---- Buttons & Focus Reset inside Automations ---- */
+.aurora.agentos .wf-page button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 35px;
+  padding: 6px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--wf-border);
+  background: var(--wf-glass);
+  color: var(--ui-ink);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 540;
+  line-height: 1.3;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    transform 150ms ease,
+    box-shadow 150ms ease,
+    color 150ms ease;
+}
+
+.aurora.agentos .wf-page button:hover:not(:disabled) {
+  background: var(--wf-glass-strong);
+  border-color: var(--wf-border-strong);
+}
+
+.aurora.agentos .wf-page button:disabled {
+  opacity: 0.44;
+  cursor: not-allowed;
+}
+
+.aurora.agentos .wf-page button.wf-primary {
+  border-color: rgba(23, 76, 53, 0.24);
+  background: var(--ui-accent);
+  color: var(--ui-on-accent);
+  font-weight: 580;
+  box-shadow: 0 8px 20px -8px rgba(23, 76, 53, 0.36);
+}
+
+.aurora.agentos .wf-page button.wf-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  background: var(--ui-accent);
+  border-color: rgba(23, 76, 53, 0.35);
+}
+
+.aurora.agentos .wf-page button.wf-text-button {
+  background: var(--wf-subtle);
+  border-color: transparent;
+  color: var(--ui-muted);
+}
+
+.aurora.agentos .wf-page button.wf-text-button:hover:not(:disabled) {
+  background: var(--wf-subtle-hover);
+  color: var(--ui-ink);
+  border-color: transparent;
+}
+
+.aurora.agentos .wf-page button:focus-visible,
+.aurora.agentos .wf-page summary:focus-visible,
+.aurora.agentos .wf-page a:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+}
+
+/* ---- Inputs, Textareas, Selects ---- */
+.aurora.agentos .wf-page input:not([type="checkbox"]):not([type="radio"]),
+.aurora.agentos .wf-page textarea,
+.aurora.agentos .wf-page select {
+  width: 100%;
+  min-width: 0;
+  border-radius: 12px;
+  border: 1px solid var(--wf-border);
+  background: var(--wf-glass-strong);
+  color: var(--ui-ink);
+  padding: 9px 12px;
+  font-family: inherit;
+  font-size: 13.5px;
+  line-height: 1.45;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+.aurora.agentos .wf-page input:not([type="checkbox"]):focus,
+.aurora.agentos .wf-page textarea:focus,
+.aurora.agentos .wf-page select:focus {
+  outline: none;
+  border-color: var(--ui-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-accent) 16%, transparent);
+}
+
+.aurora.agentos .wf-page label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0;
+  color: var(--ui-ink);
+  font-size: 12.5px;
+  font-weight: 540;
+}
+
+/* ---- Overview Header & Frosted Control Dock ---- */
+.aurora.agentos .wf-overview {
+  margin: 0 0 18px !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+.aurora.agentos .wf-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px 24px;
+  margin: 0 0 14px !important;
+  padding: 6px 4px 0 !important;
+  border: 0 !important;
+}
+
+.aurora.agentos .wf-header h1 {
+  margin: 0 !important;
+  font-size: clamp(24px, 2.5vw, 31px) !important;
+  font-weight: 460 !important;
+  letter-spacing: -0.036em !important;
+  line-height: 1.15 !important;
+  color: var(--ui-ink);
+}
+
+.aurora.agentos .wf-header p {
+  margin: 5px 0 0 !important;
+  font-size: 13.5px !important;
+  line-height: 1.45 !important;
+  color: var(--ui-muted);
+}
+
+.aurora.agentos .wf-header > button.wf-primary {
+  padding: 10px 18px !important;
+  min-height: 40px !important;
+  border-radius: 13px !important;
+  font-size: 13.5px !important;
+}
+
+.aurora.agentos .wf-control-dock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 8px 12px;
+  border-radius: 18px;
+  background: var(--wf-glass);
+  border: 1px solid var(--wf-border);
+  box-shadow:
+    inset 0 1px 0 var(--wf-rim),
+    0 10px 26px -18px rgba(18, 44, 30, 0.1);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+}
+
+.aurora.agentos .wf-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin: 0 !important;
+}
+
+.aurora.agentos .wf-filters button {
+  min-height: 31px !important;
+  padding: 5px 12px !important;
+  border-radius: 10px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--ui-muted) !important;
+  font-size: 12.5px !important;
+  font-weight: 530 !important;
+}
+
+.aurora.agentos .wf-filters button:hover {
+  background: var(--wf-subtle) !important;
+  color: var(--ui-ink) !important;
+}
+
+.aurora.agentos .wf-filters button[aria-pressed="true"] {
+  background: var(--wf-glass-strong) !important;
+  border-color: var(--wf-border) !important;
+  color: var(--ui-ink) !important;
+  font-weight: 580 !important;
+  box-shadow: 0 2px 6px rgba(18, 44, 30, 0.06);
+}
+
+.aurora.agentos .wf-dock-summary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 12px;
+  color: var(--ui-muted);
+  font-variant-numeric: tabular-nums;
+  padding: 0 4px;
+}
+
+.wf-dock-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wf-dock-stat strong {
+  color: var(--ui-ink);
+  font-weight: 600;
+}
+
+.wf-dock-stat.is-attention strong,
+.wf-dock-stat.is-attention {
+  color: var(--wf-warn-fg);
+}
+
+.wf-stat-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.wf-stat-dot.is-active {
+  background: #22a06b;
+  box-shadow: 0 0 0 3px rgba(34, 160, 107, 0.18);
+}
+
+.wf-stat-dot.is-pending {
+  background: #d97706;
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.2);
+  animation: wf-pulse-dot 2.2s ease-in-out infinite;
+}
+
+@keyframes wf-pulse-dot {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.22);
+    opacity: 0.72;
+  }
+}
+
+/* ---- Empty State (Architectural Studio Onboarding) ---- */
+.aurora.agentos .wf-workspace:has(.wf-empty) {
+  display: block;
+}
+
+.aurora.agentos .wf-workflow-list:has(.wf-empty) {
+  display: block !important;
+}
+
+.aurora.agentos .wf-empty {
+  position: relative;
+  max-width: 780px !important;
+  margin: 22px auto 12px !important;
+  padding: clamp(28px, 4vw, 44px) clamp(22px, 3.6vw, 40px) !important;
+  border-radius: 26px !important;
+  background: var(--wf-glass) !important;
+  border: 1px solid var(--wf-border) !important;
+  box-shadow:
+    inset 0 1px 0 var(--wf-rim),
+    var(--wf-shadow) !important;
+  backdrop-filter: blur(26px);
+  -webkit-backdrop-filter: blur(26px);
+  text-align: center !important;
+  overflow: hidden;
+}
+
+.aurora.agentos .wf-empty::before {
+  content: "";
+  position: absolute;
+  inset: -40% 18% auto;
+  height: 220px;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(23, 76, 53, 0.08),
+    transparent 68%
+  );
+  pointer-events: none;
+}
+
+.aurora.agentos[data-theme="dark"] .wf-empty::before {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(171, 214, 189, 0.08),
+    transparent 68%
+  );
+}
+
+.wf-empty-crest {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 16px;
+}
+
+.wf-empty-emblem {
+  position: relative;
+  margin-left: -12px;
+  margin-top: 14px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  background: var(--wf-glass-strong);
+  border: 1px solid var(--wf-border-strong);
+  color: var(--ui-accent);
+  box-shadow: 0 6px 14px -4px rgba(18, 44, 30, 0.14);
+}
+
+.aurora.agentos .wf-empty h2 {
+  position: relative;
+  margin: 0 !important;
+  font-size: clamp(21px, 2.2vw, 25px) !important;
+  font-weight: 520 !important;
+  letter-spacing: -0.03em;
+  color: var(--ui-ink) !important;
+}
+
+.aurora.agentos .wf-empty > p {
+  position: relative;
+  max-width: 48ch !important;
+  margin: 8px auto 0 !important;
+  font-size: 13.5px !important;
+  line-height: 1.55 !important;
+  color: var(--ui-muted) !important;
+}
+
+.aurora.agentos .routine-sample {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  margin: 26px 0 !important;
+  padding: 18px 20px !important;
+  border-radius: 20px !important;
+  background: var(--wf-subtle) !important;
+  border: 1px solid var(--wf-border) !important;
+}
+
+.routine-sample-node {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 15px !important;
+  border-radius: 14px !important;
+  background: var(--wf-glass-strong) !important;
+  border: 1px solid var(--wf-border) !important;
+  box-shadow: inset 0 1px 0 var(--wf-rim), 0 4px 12px -6px rgba(18, 44, 30, 0.08);
+  font-size: 13px;
+  font-weight: 540;
+  color: var(--ui-ink);
+  white-space: nowrap;
+}
+
+.routine-sample-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+  flex-shrink: 0;
+}
+
+.routine-connector {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 20px;
+  color: var(--ui-muted);
+  flex-shrink: 0;
+}
+
+.routine-connector::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 50%;
+  height: 1.5px;
+  transform: translateY(-50%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--ui-accent) 42%, transparent),
+    transparent
+  );
+  background-size: 200% 100%;
+  animation: wf-flow-line 2.8s ease-in-out infinite;
+}
+
+.routine-connector svg {
+  position: relative;
+  z-index: 1;
+  background: var(--wf-glass-strong);
+  border-radius: 999px;
+  padding: 2px;
+  width: 18px;
+  height: 18px;
+  color: var(--ui-accent);
+  border: 1px solid var(--wf-border);
+}
+
+@keyframes wf-flow-line {
+  0% {
+    background-position: 100% 0;
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    background-position: -100% 0;
+    opacity: 0.45;
+  }
+}
+
+.aurora.agentos .wf-empty > button.wf-primary {
+  padding: 11px 22px !important;
+  min-height: 42px !important;
+  border-radius: 13px !important;
+  font-size: 13.5px !important;
+}
+
+.aurora.agentos .wf-empty > a {
+  display: inline-flex;
+  margin-top: 14px;
+  font-weight: 560;
+  color: var(--ui-accent);
+}
+
+/* ---- Master-Detail Workspace (Populated Automations) ---- */
+.aurora.agentos .wf-workspace {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+}
+
+.aurora.agentos .wf-workspace.has-selection {
+  grid-template-columns: 336px minmax(0, 1fr);
+}
+
+.aurora.agentos .wf-workflow-list {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 14px !important;
+  min-width: 0;
+}
+
+.aurora.agentos .wf-workspace.has-selection .wf-workflow-list {
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 10px !important;
+}
+
+/* Routine Selector Card */
+.aurora.agentos .wf-page button.wf-workflow {
+  position: relative;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  width: 100%;
+  min-width: 0;
+  padding: 18px !important;
+  border-radius: 20px !important;
+  border: 1px solid var(--wf-border) !important;
+  background: var(--wf-glass) !important;
+  box-shadow: inset 0 1px 0 var(--wf-rim), var(--wf-shadow-soft);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  text-align: left !important;
+  font-weight: 400 !important;
+  transition:
+    transform 170ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 170ms ease,
+    box-shadow 170ms ease,
+    background-color 170ms ease;
+}
+
+.aurora.agentos .wf-workspace.has-selection button.wf-workflow {
+  padding: 15px !important;
+  border-radius: 17px !important;
+}
+
+.aurora.agentos .wf-page button.wf-workflow:hover {
+  transform: translateY(-1.5px);
+  background: var(--wf-glass-strong) !important;
+  border-color: var(--wf-border-strong) !important;
+  box-shadow: inset 0 1px 0 var(--wf-rim), var(--wf-shadow);
+}
+
+.aurora.agentos .wf-page button.wf-workflow.is-selected {
+  background: var(--wf-glass-strong) !important;
+  border-color: color-mix(in srgb, var(--ui-accent) 44%, transparent) !important;
+  box-shadow:
+    inset 3px 0 0 var(--ui-accent),
+    inset 0 1px 0 var(--wf-rim),
+    var(--wf-shadow) !important;
+}
+
+.aurora.agentos .wf-card-top {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto 16px;
+  gap: 11px;
+  align-items: center;
+  width: 100%;
+}
+
+.aurora.agentos .wf-app-icon {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 16%, transparent);
+}
+
+.aurora.agentos .wf-card-copy {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.aurora.agentos .wf-card-copy strong {
+  font-size: 14.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.015em;
+  color: var(--ui-ink);
+  white-space: normal !important;
+  line-height: 1.25;
+}
+
+.aurora.agentos .wf-card-copy > span {
+  font-size: 12px;
+  color: var(--ui-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aurora.agentos .wf-card-chevron {
+  color: var(--ui-muted);
+  transition: transform 160ms ease, color 160ms ease;
+}
+
+.aurora.agentos button.wf-workflow:hover .wf-card-chevron,
+.aurora.agentos button.wf-workflow.is-selected .wf-card-chevron {
+  color: var(--ui-accent);
+  transform: translateX(2px);
+}
+
+.aurora.agentos .workflow-mini-steps {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 13px !important;
+}
+
+.aurora.agentos .workflow-mini-steps > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px !important;
+  border-radius: 9px !important;
+  background: var(--wf-subtle) !important;
+  border: 1px solid var(--wf-border);
+  font-size: 11px !important;
+  font-weight: 520;
+  color: var(--ui-ink);
+}
+
+.aurora.agentos .workflow-mini-steps > span svg {
+  width: 12px;
+  height: 12px;
+  color: var(--ui-accent);
+}
+
+.aurora.agentos .wf-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 13px !important;
+  padding-top: 11px;
+  border-top: 1px solid var(--wf-border);
+  font-size: 11.5px;
+  color: var(--ui-muted);
+  width: 100%;
+}
+
+.wf-card-owner {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.wf-card-owner > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aurora.agentos .wf-card-meta > span:last-child {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.aurora.agentos .wf-card-last {
+  display: block;
+  margin-top: 6px !important;
+  font-size: 11px !important;
+  color: var(--ui-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Status Badges (Crisp Translucent Flags) ---- */
+.aurora.agentos .wf-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px !important;
+  border-radius: 999px !important;
+  background: var(--wf-subtle) !important;
+  border: 1px solid var(--wf-border);
+  color: var(--ui-ink) !important;
+  font-size: 11px !important;
+  font-weight: 560 !important;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.aurora.agentos .wf-badge::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.aurora.agentos .wf-badge.active,
+.aurora.agentos .wf-badge.completed {
+  background: var(--wf-ok-bg) !important;
+  border-color: color-mix(in srgb, var(--wf-ok-fg) 22%, transparent);
+  color: var(--wf-ok-fg) !important;
+}
+
+.aurora.agentos .wf-badge.waiting_approval {
+  background: var(--wf-warn-bg) !important;
+  border-color: color-mix(in srgb, var(--wf-warn-fg) 24%, transparent);
+  color: var(--wf-warn-fg) !important;
+}
+
+.aurora.agentos .wf-badge.failed {
+  background: var(--wf-err-bg) !important;
+  border-color: color-mix(in srgb, var(--wf-err-fg) 24%, transparent);
+  color: var(--wf-err-fg) !important;
+}
+
+.aurora.agentos .wf-badge.queued,
+.aurora.agentos .wf-badge.running,
+.aurora.agentos .wf-badge.dispatched {
+  background: var(--wf-info-bg) !important;
+  border-color: color-mix(in srgb, var(--wf-info-fg) 24%, transparent);
+  color: var(--wf-info-fg) !important;
+}
+
+/* ---- Right Detail Pane (Blueprint + Live Activity) ---- */
+.wf-detail-pane {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 16px;
+  align-items: start;
+  min-width: 0;
+}
+
+.aurora.agentos .wf-panel {
+  min-width: 0;
+  margin: 0 !important;
+  padding: 22px !important;
+  border-radius: 22px !important;
+  background: var(--wf-glass) !important;
+  border: 1px solid var(--wf-border) !important;
+  box-shadow:
+    inset 0 1px 0 var(--wf-rim),
+    var(--wf-shadow) !important;
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+
+.wf-def-identity {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+}
+
+.aurora.agentos .wf-panel h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 !important;
+  font-size: 18px !important;
+  font-weight: 560 !important;
+  letter-spacing: -0.024em !important;
+  line-height: 1.25 !important;
+  color: var(--ui-ink);
+}
+
+.aurora.agentos .wf-section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.aurora.agentos .wf-section-head .wf-muted {
+  margin: 3px 0 0 !important;
+  font-size: 12.5px !important;
+}
+
+.aurora.agentos .wf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 6px !important;
+}
+
+.aurora.agentos .wf-add-step {
+  width: 100%;
+  min-height: 38px !important;
+  margin-top: 6px !important;
+  border-style: dashed !important;
+  border-color: var(--wf-border-strong) !important;
+  background: var(--wf-subtle) !important;
+}
+
+.aurora.agentos .wf-add-step:hover:not(:disabled) {
+  background: var(--wf-glass-strong) !important;
+  border-color: var(--ui-accent) !important;
+}
+
+/* ---- Interactive Workflow Step Timeline ---- */
+.aurora.agentos .wf-timeline {
+  list-style: none;
+  padding: 0;
+  margin: 18px 0 14px !important;
+  max-width: none !important;
+}
+
+.aurora.agentos .wf-timeline > li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: start;
+  gap: 13px;
+  margin-bottom: 12px;
+  animation: wf-node-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes wf-node-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.aurora.agentos .wf-timeline > li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 14px;
+  top: 32px;
+  bottom: -14px;
+  width: 2px;
+  border-radius: 2px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--ui-accent) 44%, transparent),
+    var(--wf-border)
+  );
+}
+
+.aurora.agentos .wf-step-number {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--wf-glass-strong);
+  border: 1px solid var(--wf-border-strong);
+  color: var(--ui-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 3px 8px -3px rgba(18, 44, 30, 0.12);
+}
+
+.aurora.agentos .wf-timeline > li[data-kind="trigger"] .wf-step-number {
+  background: var(--wf-info-bg);
+  border-color: color-mix(in srgb, var(--wf-info-fg) 26%, transparent);
+  color: var(--wf-info-fg);
+}
+
+.aurora.agentos .wf-timeline > li[data-kind="approval"] .wf-step-number {
+  background: var(--wf-warn-bg);
+  border-color: color-mix(in srgb, var(--wf-warn-fg) 28%, transparent);
+  color: var(--wf-warn-fg);
+}
+
+.aurora.agentos .wf-timeline > li[data-kind="step"] .wf-step-number {
+  background: var(--ui-accent-soft);
+  border-color: color-mix(in srgb, var(--ui-accent) 26%, transparent);
+  color: var(--ui-accent);
+}
+
+.aurora.agentos .wf-timeline-card {
+  min-width: 0;
+  min-height: 0 !important;
+  padding: 14px 16px !important;
+  border-radius: 16px !important;
+  background: var(--wf-glass-strong) !important;
+  border: 1px solid var(--wf-border) !important;
+  box-shadow: inset 0 1px 0 var(--wf-rim), 0 4px 14px -8px rgba(18, 44, 30, 0.08);
+  transition: transform 150ms ease, border-color 150ms ease;
+}
+
+.aurora.agentos .wf-timeline > li[data-kind="approval"] .wf-timeline-card {
+  background: color-mix(in srgb, var(--wf-warn-bg) 52%, var(--wf-glass-strong)) !important;
+  border-color: color-mix(in srgb, var(--wf-warn-fg) 24%, transparent) !important;
+}
+
+.aurora.agentos .wf-timeline-card:hover {
+  border-color: var(--wf-border-strong) !important;
+}
+
+.aurora.agentos .wf-timeline-card strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px !important;
+  font-weight: 590 !important;
+  color: var(--ui-ink);
+}
+
+.aurora.agentos .wf-timeline-card strong svg {
+  color: var(--ui-accent);
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.aurora.agentos .wf-timeline > li[data-kind="approval"] .wf-timeline-card strong svg {
+  color: var(--wf-warn-fg);
+}
+
+.aurora.agentos .wf-timeline > li[data-kind="trigger"] .wf-timeline-card strong svg {
+  color: var(--wf-info-fg);
+}
+
+.aurora.agentos .wf-timeline-card p {
+  margin: 5px 0 0 !important;
+  font-size: 12.5px !important;
+  line-height: 1.5 !important;
+  color: var(--ui-muted);
+}
+
+.wf-timeline-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid var(--wf-border);
+  width: 100%;
+  font-size: 11.5px;
+  color: var(--ui-muted);
+}
+
+/* ---- Expandable Accordions inside Definition & Activity ---- */
+.aurora.agentos .wf-settings,
+.aurora.agentos .wf-history,
+.aurora.agentos .wf-approval-details {
+  margin-top: 14px !important;
+  padding: 0 14px !important;
+  border-radius: 14px;
+  background: var(--wf-subtle);
+  border: 1px solid var(--wf-border) !important;
+}
+
+.aurora.agentos .wf-page summary {
+  font-size: 13px !important;
+  font-weight: 560;
+  color: var(--ui-ink) !important;
+  padding: 11px 0 !important;
+  cursor: pointer;
+}
+
+.aurora.agentos :is(.wf-settings, .wf-history, .wf-approval-details)[open] {
+  padding-bottom: 14px !important;
+}
+
+/* ---- Live Workflow Activity & Guardrail Approval Callouts ---- */
+.aurora.agentos .wf-run-select {
+  margin: 14px 0 6px;
+  max-width: 100% !important;
+}
+
+.aurora.agentos .wf-activity-empty {
+  margin: 16px 0 4px !important;
+  padding: 28px 18px !important;
+  border-radius: 18px !important;
+  background: var(--wf-subtle) !important;
+  border: 1px dashed var(--wf-border-strong) !important;
+  box-shadow: none !important;
+}
+
+.aurora.agentos .wf-activity-list {
+  display: grid;
+  gap: 10px !important;
+  margin: 14px 0 !important;
+}
+
+.aurora.agentos .wf-activity-item {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 15px;
+  background: var(--wf-glass-strong);
+  border: 1px solid var(--wf-border);
+  box-shadow: inset 0 1px 0 var(--wf-rim);
+}
+
+.aurora.agentos .wf-activity-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: var(--wf-subtle);
+  color: var(--ui-muted);
+  padding: 0 !important;
+}
+
+.aurora.agentos .wf-activity-icon.completed {
+  background: var(--wf-ok-bg);
+  color: var(--wf-ok-fg);
+}
+
+.aurora.agentos .wf-activity-icon.waiting_approval {
+  background: var(--wf-warn-bg);
+  color: var(--wf-warn-fg);
+}
+
+.aurora.agentos .wf-activity-icon.failed {
+  background: var(--wf-err-bg);
+  color: var(--wf-err-fg);
+}
+
+.aurora.agentos .wf-activity-icon.dispatched,
+.aurora.agentos .wf-activity-icon.running {
+  background: var(--wf-info-bg);
+  color: var(--wf-info-fg);
+}
+
+.aurora.agentos .wf-activity-copy > strong {
+  font-size: 13.5px !important;
+  font-weight: 590 !important;
+  color: var(--ui-ink);
+}
+
+.aurora.agentos .wf-activity-copy > p {
+  font-size: 12px !important;
+  color: var(--ui-muted);
+  margin: 2px 0 0 !important;
+}
+
+.aurora.agentos .wf-activity-copy details {
+  margin-top: 8px;
+  border-top: 1px solid var(--wf-border);
+}
+
+.aurora.agentos .wf-approval-callout {
+  margin: 14px 0 10px !important;
+  padding: 16px !important;
+  border-radius: 18px !important;
+  background: color-mix(in srgb, var(--wf-warn-bg) 72%, var(--wf-glass-strong)) !important;
+  border: 1px solid color-mix(in srgb, var(--wf-warn-fg) 32%, transparent) !important;
+  box-shadow: inset 0 1px 0 var(--wf-rim), 0 8px 20px -12px rgba(140, 75, 7, 0.2);
+}
+
+.aurora.agentos .wf-approval-callout h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 6px !important;
+  font-size: 14px !important;
+  font-weight: 620 !important;
+  color: var(--wf-warn-fg) !important;
+}
+
+.aurora.agentos .wf-approval-callout p {
+  margin: 0 0 12px !important;
+  font-size: 12.5px !important;
+  line-height: 1.5;
+  color: var(--ui-ink) !important;
+}
+
+.aurora.agentos .wf-exact-content {
+  padding: 10px 12px !important;
+  border-radius: 11px !important;
+  background: var(--wf-glass-strong) !important;
+  border: 1px solid var(--wf-border);
+  font-size: 12.5px;
+}
+
+.aurora.agentos .wf-proposal {
+  margin-top: 14px !important;
+  padding: 14px 16px !important;
+  border: 1px solid var(--wf-border) !important;
+  border-radius: 14px;
+  background: var(--wf-glass-strong);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ui-ink);
+}
+
+.aurora.agentos .wf-error {
+  margin: 12px 0 !important;
+  padding: 12px 15px !important;
+  border-radius: 14px !important;
+  background: var(--wf-err-bg) !important;
+  border: 1px solid color-mix(in srgb, var(--wf-err-fg) 26%, transparent) !important;
+  color: var(--wf-err-fg) !important;
+  font-size: 12.5px !important;
+}
+
+/* ---- Recent Executions & Notifications ---- */
+.aurora.agentos .wf-recent,
+.aurora.agentos .wf-notifications {
+  margin-top: 16px !important;
+  padding: 4px 18px !important;
+  border-radius: 20px !important;
+  background: var(--wf-glass) !important;
+  border: 1px solid var(--wf-border) !important;
+  box-shadow: inset 0 1px 0 var(--wf-rim), var(--wf-shadow-soft) !important;
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+}
+
+.aurora.agentos .wf-notifications > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.aurora.agentos .wf-notifications > summary span {
+  margin-left: auto;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--wf-subtle);
+  color: var(--ui-ink);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.aurora.agentos .wf-notifications[open],
+.aurora.agentos .wf-recent[open] {
+  padding-bottom: 16px !important;
+}
+
+.aurora.agentos .wf-recent-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
+  padding-bottom: 6px;
+}
+
+.aurora.agentos .wf-page .wf-recent-list button {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto 15px;
+  gap: 10px;
+  padding: 12px 14px !important;
+  border-radius: 14px !important;
+  background: var(--wf-glass-strong) !important;
+  border: 1px solid var(--wf-border) !important;
+  text-align: left !important;
+}
+
+.aurora.agentos .wf-page .wf-recent-list button:hover {
+  border-color: var(--wf-border-strong) !important;
+  transform: translateY(-1px);
+}
+
+/* ==========================================================================
+   4-Stage Frosted Routine Studio (.wf-editor)
+   ========================================================================== */
+.aurora.agentos .wf-editor {
+  max-width: 960px !important;
+  margin: 12px auto 24px !important;
+  padding: clamp(20px, 3vw, 34px) !important;
+  border-radius: 26px !important;
+  background: var(--wf-glass) !important;
+  border: 1px solid var(--wf-border) !important;
+  box-shadow:
+    inset 0 1px 0 var(--wf-rim),
+    var(--wf-shadow) !important;
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+}
+
+/* Top 4-Stage Stepper */
+.aurora.agentos .routine-progress {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  list-style: none;
+  padding: 0 0 20px !important;
+  margin: 0 0 22px !important;
+  border-bottom: 1px solid var(--wf-border) !important;
+}
+
+.aurora.agentos .routine-progress li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+  border-radius: 13px;
+  color: var(--ui-muted);
+  font-size: 12px;
+  font-weight: 510;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.aurora.agentos .routine-progress li > span {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--wf-subtle);
+  border: 1px solid var(--wf-border);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.aurora.agentos .routine-progress li[data-state="done"] {
+  color: var(--ui-ink);
+}
+
+.aurora.agentos .routine-progress li[data-state="done"] > span {
+  background: var(--wf-ok-bg);
+  border-color: color-mix(in srgb, var(--wf-ok-fg) 28%, transparent);
+  color: var(--wf-ok-fg);
+}
+
+.aurora.agentos .routine-progress li[aria-current="step"] {
+  background: var(--wf-glass-strong);
+  color: var(--ui-ink) !important;
+  font-weight: 590 !important;
+  box-shadow: inset 0 0 0 1px var(--wf-border);
+}
+
+.aurora.agentos .routine-progress li[aria-current="step"] > span {
+  background: var(--ui-accent) !important;
+  border-color: var(--ui-accent) !important;
+  color: var(--ui-on-accent) !important;
+}
+
+.wf-creator-heading {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-size: 16.5px !important;
+  font-weight: 560 !important;
+}
+
+/* Stage 0: Prompt Composer */
+.aurora.agentos .routine-title {
+  margin: 22px 0 6px !important;
+  font-size: clamp(24px, 3vw, 34px) !important;
+  font-weight: 470 !important;
+  letter-spacing: -0.036em !important;
+  line-height: 1.16 !important;
+  max-width: 560px;
+  color: var(--ui-ink);
+}
+
+.aurora.agentos .wf-natural {
+  margin: 18px 0 16px !important;
+  padding: 16px !important;
+  border-radius: 22px !important;
+  background: var(--wf-glass-strong) !important;
+  border: 1px solid var(--wf-border) !important;
+  box-shadow:
+    inset 0 1px 0 var(--wf-rim),
+    0 14px 32px -18px rgba(18, 44, 30, 0.12);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.aurora.agentos .wf-natural:focus-within {
+  border-color: var(--ui-accent) !important;
+  box-shadow:
+    inset 0 1px 0 var(--wf-rim),
+    0 0 0 3px color-mix(in srgb, var(--ui-accent) 14%, transparent),
+    0 14px 32px -18px rgba(18, 44, 30, 0.14);
+}
+
+.aurora.agentos .wf-natural textarea {
+  min-height: 112px !important;
+  padding: 10px 10px 12px !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 16px !important;
+  line-height: 1.55 !important;
+  color: var(--ui-ink);
+}
+
+.aurora.agentos .wf-natural textarea:focus {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.aurora.agentos .wf-app-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 14px !important;
+  padding-top: 10px;
+  border-top: 1px solid var(--wf-border);
+}
+
+.aurora.agentos .wf-app-tags span {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px !important;
+  border-radius: 999px !important;
+  background: var(--wf-subtle) !important;
+  border: 1px solid var(--wf-border);
+  color: var(--ui-ink) !important;
+  font-size: 11.5px !important;
+  font-weight: 540 !important;
+}
+
+.aurora.agentos .wf-natural .wf-wide {
+  width: 100%;
+  min-height: 42px !important;
+  border-radius: 13px !important;
+  font-size: 14px !important;
+}
+
+.aurora.agentos .routine-examples {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 16px 0 !important;
+}
+
+.aurora.agentos .routine-examples button {
+  justify-content: space-between !important;
+  align-items: flex-start !important;
+  text-align: left !important;
+  padding: 14px 15px !important;
+  min-height: 68px;
+  border-radius: 16px !important;
+  background: var(--wf-glass-strong) !important;
+  border: 1px solid var(--wf-border) !important;
+  font-size: 12.5px !important;
+  line-height: 1.45 !important;
+  font-weight: 510 !important;
+  color: var(--ui-ink);
+}
+
+.aurora.agentos .routine-examples button svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--ui-muted);
+  transition: transform 150ms ease, color 150ms ease;
+}
+
+.aurora.agentos .routine-examples button:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: var(--wf-border-strong) !important;
+  box-shadow: var(--wf-shadow-soft);
+}
+
+.aurora.agentos .routine-examples button:hover svg {
+  transform: translateX(2px);
+  color: var(--ui-accent);
+}
+
+/* Stage 1 & 2: Preview, Manual Builder & Execution Config */
+.aurora.agentos .routine-preview {
+  margin-top: 18px;
+}
+
+.aurora.agentos .routine-preview > h2 {
+  font-size: 21px !important;
+  font-weight: 550 !important;
+  letter-spacing: -0.028em;
+}
+
+.aurora.agentos .wf-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 18px !important;
+}
+
+.aurora.agentos .wf-manual h2,
+.aurora.agentos .wf-manual h3 {
+  margin-top: 20px;
+  font-size: 19px !important;
+  font-weight: 560 !important;
+  letter-spacing: -0.025em;
+}
+
+.aurora.agentos .wf-step {
+  position: relative;
+  margin: 16px 0 !important;
+  padding: 18px !important;
+  border-radius: 18px !important;
+  background: var(--wf-glass-strong) !important;
+  border: 1px solid var(--wf-border) !important;
+  border-left: 3px solid var(--ui-accent) !important;
+  box-shadow: inset 0 1px 0 var(--wf-rim), 0 6px 18px -12px rgba(18, 44, 30, 0.1);
+}
+
+.aurora.agentos .wf-step + .wf-step::before {
+  content: "";
+  position: absolute;
+  left: 20px;
+  top: -17px;
+  height: 16px;
+  border-left: 1.5px dashed color-mix(in srgb, var(--ui-accent) 45%, transparent);
+}
+
+.aurora.agentos .wf-step .ao-step-order button,
+.aurora.agentos .wf-step .wf-section-head > button {
+  min-height: 30px !important;
+  width: 30px;
+  padding: 0 !important;
+  border-radius: 9px !important;
+  background: var(--wf-subtle) !important;
+}
+
+.aurora.agentos .wf-manual label:has(input[type="checkbox"]) {
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 9px;
+  margin: 12px 0;
+  cursor: pointer;
+}
+
+.aurora.agentos .wf-manual label input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--ui-accent);
+}
+
+.aurora.agentos .routine-advanced {
+  margin-top: 18px !important;
+  padding: 0 14px !important;
+  border-radius: 15px !important;
+  background: var(--wf-subtle);
+  border: 1px solid var(--wf-border) !important;
+}
+
+.aurora.agentos .routine-advanced[open] {
+  padding-bottom: 14px !important;
+}
+
+.aurora.agentos .routine-advanced summary {
+  padding: 11px 0 !important;
+  color: var(--ui-ink) !important;
+  font-weight: 540;
+}
+
+/* Stage 3: Final Review Summary Grid */
+.aurora.agentos .routine-review {
+  margin-top: 18px;
+}
+
+.aurora.agentos .routine-review > h2 {
+  font-size: 21px !important;
+  font-weight: 550 !important;
+  letter-spacing: -0.025em;
+}
+
+.aurora.agentos .routine-review > p {
+  margin: 6px 0 16px;
+  color: var(--ui-muted);
+}
+
+.aurora.agentos .routine-review dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px !important;
+  padding: 16px !important;
+  border-radius: 18px !important;
+  background: var(--wf-glass-strong) !important;
+  border: 1px solid var(--wf-border);
+  box-shadow: inset 0 1px 0 var(--wf-rim);
+}
+
+.aurora.agentos .routine-review dl > div {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--wf-subtle);
+}
+
+.aurora.agentos .routine-review dt {
+  font-size: 11.5px;
+  font-weight: 530;
+  color: var(--ui-muted);
+}
+
+.aurora.agentos .routine-review dd {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  font-weight: 560;
+  color: var(--ui-ink);
+}
+
+.routine-review-owner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Editor Footer */
+.aurora.agentos .routine-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 22px !important;
+  padding-top: 18px !important;
+  border-top: 1px solid var(--wf-border) !important;
+}
+
+.aurora.agentos .routine-footer > span {
+  margin-right: auto;
+  font-size: 12px;
+  font-weight: 520;
+  color: var(--ui-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Reduced Motion Guardrail ---- */
+@media (prefers-reduced-motion: reduce) {
+  .wf-stat-dot.is-pending,
+  .routine-connector::before,
+  .aurora.agentos .wf-timeline > li {
+    animation: none !important;
+  }
+  .aurora.agentos .wf-page button,
+  .aurora.agentos .wf-page button.wf-workflow,
+  .aurora.agentos .wf-card-chevron {
+    transition: none !important;
+  }
+}
+
+/* ---- Responsive Layout Breakpoints ---- */
+@media (max-width: 1320px) {
+  .aurora.agentos .wf-workspace.has-selection {
+    grid-template-columns: 300px minmax(0, 1fr);
+  }
+  .wf-detail-pane {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 960px) {
+  .aurora.agentos .wf-workspace.has-selection {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .aurora.agentos .wf-workflow-list {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .aurora.agentos .routine-examples {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .aurora.agentos .wf-fields,
+  .aurora.agentos .routine-review dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 650px) {
+  .aurora.agentos .main-content:has(.wf-page) {
+    padding: 4px 2px 24px !important;
+  }
+  .aurora.agentos .wf-control-dock {
+    padding: 8px 10px;
+    border-radius: 16px;
+  }
+  .aurora.agentos .wf-panel,
+  .aurora.agentos .wf-editor {
+    padding: 16px !important;
+    border-radius: 19px !important;
+  }
+  .aurora.agentos .routine-sample {
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px !important;
+  }
+  .routine-sample-node {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .routine-connector {
+    width: 24px;
+    height: 22px;
+  }
+  .routine-connector::before {
+    left: 50%;
+    right: auto;
+    top: 2px;
+    bottom: 2px;
+    width: 1.5px;
+    height: auto;
+    transform: translateX(-50%);
+  }
+  .routine-connector svg {
+    transform: rotate(90deg);
+  }
+  .aurora.agentos .routine-progress {
+    gap: 6px;
+    padding-bottom: 14px !important;
+    margin-bottom: 16px !important;
+  }
+  .aurora.agentos .routine-progress li {
+    flex-direction: column;
+    text-align: center;
+    padding: 6px 4px;
+    font-size: 10.5px;
+    gap: 5px;
+  }
+  .aurora.agentos .wf-page button.wf-workflow {
+    padding: 14px !important;
+  }
+  .aurora.agentos .wf-card-top {
+    grid-template-columns: 34px minmax(0, 1fr) 16px;
+    gap: 8px;
+  }
+  .aurora.agentos .wf-card-top .wf-app-icon {
+    grid-row: 1 / span 2;
+  }
+  .aurora.agentos .wf-card-top .wf-badge {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .aurora.agentos .wf-card-chevron {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+  .aurora.agentos .wf-recent-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .aurora.agentos .wf-notifications {
+    padding: 4px 14px !important;
+  }
+}

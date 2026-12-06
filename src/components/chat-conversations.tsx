@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   History,
@@ -12,6 +12,7 @@ import {
   Plus,
   Loader2,
   Check,
+  PenSquare,
 } from "lucide-react";
 import type { SavedConversation } from "@/lib/chat-schema";
 import type { Agent } from "@/lib/types";
@@ -28,6 +29,207 @@ function dateGroup(value: string) {
   week.setDate(week.getDate() - 7);
   return date >= week ? "Previous 7 days" : "Older conversations";
 }
+
+function shortDateOrTime(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  if (date >= today) {
+    return date.toLocaleTimeString(undefined, {
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  }
+  return date.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+  });
+}
+
+const GROUPS = [
+  "Today",
+  "Yesterday",
+  "Previous 7 days",
+  "Older conversations",
+] as const;
+
+export function ChatThreadRail({
+  saved,
+  agents,
+  currentId,
+  disabled,
+  onSelect,
+  onNew,
+  onRequestManage,
+}: {
+  saved: SavedConversation[];
+  agents: Agent[];
+  currentId: string;
+  disabled: boolean;
+  onSelect: (conversation: SavedConversation) => Promise<void>;
+  onNew: () => void;
+  onRequestManage: (
+    conversation: SavedConversation,
+    operation: "rename" | "delete",
+  ) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("all");
+  const matches = saved.filter(
+    (c) =>
+      (filter === "all" || c.agent_id === filter) &&
+      `${c.title} ${agents.find((a) => a.id === c.agent_id)?.name || ""}`
+        .toLowerCase()
+        .includes(query.toLowerCase().trim()),
+  );
+
+  return (
+    <div className="alex-thread-rail">
+      <div className="alex-rail-controls">
+        <button
+          type="button"
+          className="alex-new-brief-btn"
+          disabled={disabled}
+          onClick={onNew}
+        >
+          <PenSquare size={15} />
+          <span>New chat</span>
+        </button>
+        <div className="alex-rail-search">
+          <Search size={14} aria-hidden="true" />
+          <input
+            aria-label="Filter recent threads"
+            placeholder="Search threads…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {query && (
+            <button
+              type="button"
+              className="alex-rail-clear"
+              aria-label="Clear search"
+              onClick={() => setQuery("")}
+            >
+              <X size={13} />
+            </button>
+          )}
+        </div>
+        {agents.length > 1 &&
+          (agents.length <= 4 ? (
+            <div
+              className="alex-rail-filter-pills"
+              role="group"
+              aria-label="Filter threads by employee"
+            >
+              <button
+                type="button"
+                aria-pressed={filter === "all"}
+                onClick={() => setFilter("all")}
+              >
+                All
+              </button>
+              {agents.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  aria-pressed={filter === a.id}
+                  onClick={() => setFilter(a.id)}
+                >
+                  {a.name}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <select
+              className="alex-rail-agent-filter"
+              aria-label="Filter threads by employee"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            >
+              <option value="all">All teammates</option>
+              {agents.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          ))}
+      </div>
+
+      <nav className="alex-rail-threads" aria-label="Recent conversations">
+        {matches.length ? (
+          GROUPS.map((group) => {
+            const rows = matches.filter(
+              (c) => dateGroup(c.updated_at) === group,
+            );
+            return rows.length ? (
+              <section key={group} className="alex-thread-group">
+                <h3>{group}</h3>
+                {rows.map((c) => {
+                  const active = c.id === currentId;
+                  const agentName =
+                    agents.find((a) => a.id === c.agent_id)?.name || "Alex";
+                  return (
+                    <div
+                      key={c.id}
+                      className={`alex-thread-item ${active ? "is-current" : ""}`}
+                    >
+                      <button
+                        type="button"
+                        className="alex-thread-open"
+                        disabled={disabled}
+                        aria-current={active ? "true" : undefined}
+                        onClick={() => void onSelect(c)}
+                      >
+                        <span className="alex-thread-title">{c.title}</span>
+                        <span className="alex-thread-meta">
+                          <span>{agentName}</span>
+                          <time dateTime={c.updated_at}>
+                            {shortDateOrTime(c.updated_at)}
+                          </time>
+                        </span>
+                      </button>
+                      <div className="alex-thread-actions">
+                        <button
+                          type="button"
+                          className="alex-thread-action"
+                          aria-label={`Rename ${c.title}`}
+                          disabled={disabled}
+                          onClick={() => onRequestManage(c, "rename")}
+                        >
+                          <Pencil size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          className="alex-thread-action is-delete"
+                          aria-label={`Delete ${c.title}`}
+                          disabled={disabled}
+                          onClick={() => onRequestManage(c, "delete")}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </section>
+            ) : null;
+          })
+        ) : (
+          <div className="alex-thread-empty">
+            <p>
+              {query || filter !== "all"
+                ? "No threads match this filter."
+                : "Your conversations with Alex will live here cleanly for quick resumption."}
+            </p>
+          </div>
+        )}
+      </nav>
+    </div>
+  );
+}
+
 export function ChatConversations({
   saved,
   agents,
@@ -36,6 +238,8 @@ export function ChatConversations({
   onSelect,
   onManage,
   onNew,
+  manageRequest,
+  compactTrigger = false,
 }: {
   saved: SavedConversation[];
   agents: Agent[];
@@ -48,6 +252,12 @@ export function ChatConversations({
     title?: string,
   ) => Promise<void>;
   onNew: () => void;
+  manageRequest?: {
+    key: number;
+    conversation: SavedConversation;
+    operation: "rename" | "delete";
+  } | null;
+  compactTrigger?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -59,6 +269,18 @@ export function ChatConversations({
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!manageRequest) return;
+    setOpen(false);
+    setError("");
+    setTitle(manageRequest.conversation.title);
+    setEdit({
+      conversation: manageRequest.conversation,
+      operation: manageRequest.operation,
+    });
+  }, [manageRequest]);
+
   const current = saved.find((c) => c.id === currentId);
   const matches = saved.filter(
     (c) =>
@@ -67,12 +289,7 @@ export function ChatConversations({
         .toLowerCase()
         .includes(query.toLowerCase().trim()),
   );
-  const groups = [
-    "Today",
-    "Yesterday",
-    "Previous 7 days",
-    "Older conversations",
-  ];
+
   function begin(
     conversation: SavedConversation,
     operation: "rename" | "delete",
@@ -113,7 +330,7 @@ export function ChatConversations({
     <div className="ac-conversation-controls">
       <button
         type="button"
-        className="ac-history-trigger"
+        className={`ac-history-trigger ${compactTrigger ? "is-subtle" : ""}`}
         disabled={disabled}
         onClick={() => {
           setError("");
@@ -121,8 +338,8 @@ export function ChatConversations({
         }}
         aria-label="Browse conversation history"
       >
-        <History size={17} />
-        <span>{current?.title || "Chat history"}</span>
+        <History size={15} />
+        <span>{current?.title || (compactTrigger ? "History" : "Chat history")}</span>
       </button>
       {current && (
         <>
@@ -134,7 +351,7 @@ export function ChatConversations({
             disabled={disabled}
             onClick={() => begin(current, "rename")}
           >
-            <Pencil size={16} />
+            <Pencil size={15} />
           </button>
           <button
             type="button"
@@ -144,7 +361,7 @@ export function ChatConversations({
             disabled={disabled}
             onClick={() => begin(current, "delete")}
           >
-            <Trash2 size={17} />
+            <Trash2 size={15} />
           </button>
         </>
       )}
@@ -159,9 +376,9 @@ export function ChatConversations({
           <Dialog.Content className="ac-dialog ac-history-dialog">
             <header>
               <div>
-                <Dialog.Title>Chat history</Dialog.Title>
+                <Dialog.Title>Conversations</Dialog.Title>
                 <Dialog.Description>
-                  Find a past conversation and pick up where you left off.
+                  Search threads with Alex and pick up right where you left off.
                 </Dialog.Description>
               </div>
               <Dialog.Close
@@ -169,12 +386,12 @@ export function ChatConversations({
                 aria-label="Close history"
                 disabled={busy}
               >
-                <X size={19} />
+                <X size={18} />
               </Dialog.Close>
             </header>
             <div className="ac-history-tools">
               <label className="ac-history-search">
-                <Search size={17} />
+                <Search size={16} />
                 <input
                   aria-label="Search conversations"
                   placeholder="Search chats or agents…"
@@ -204,7 +421,7 @@ export function ChatConversations({
                 setOpen(false);
               }}
             >
-              <Plus size={16} />
+              <Plus size={15} />
               New conversation
             </button>
             {error && (
@@ -214,7 +431,7 @@ export function ChatConversations({
             )}
             <div className="ac-history-list" aria-busy={busy}>
               {matches.length ? (
-                groups.map((group) => {
+                GROUPS.map((group) => {
                   const rows = matches.filter(
                     (c) => dateGroup(c.updated_at) === group,
                   );
@@ -235,17 +452,13 @@ export function ChatConversations({
                             }
                             onClick={() => void select(c)}
                           >
-                            <MessageSquare size={18} />
+                            <MessageSquare size={16} />
                             <span>
                               <strong>{c.title}</strong>
                               <small>
                                 {agents.find((a) => a.id === c.agent_id)
                                   ?.name || "Agent"}{" "}
-                                ·{" "}
-                                {new Date(c.updated_at).toLocaleDateString(
-                                  undefined,
-                                  { month: "short", day: "numeric" },
-                                )}
+                                · {shortDateOrTime(c.updated_at)}
                               </small>
                             </span>
                             {c.id === currentId && <Check size={15} />}
@@ -257,7 +470,7 @@ export function ChatConversations({
                             disabled={busy || disabled}
                             onClick={() => begin(c, "rename")}
                           >
-                            <Pencil size={15} />
+                            <Pencil size={14} />
                           </button>
                           <button
                             type="button"
@@ -266,7 +479,7 @@ export function ChatConversations({
                             disabled={busy || disabled}
                             onClick={() => begin(c, "delete")}
                           >
-                            <Trash2 size={16} />
+                            <Trash2 size={15} />
                           </button>
                         </div>
                       ))}
@@ -275,7 +488,7 @@ export function ChatConversations({
                 })
               ) : (
                 <div className="ac-history-empty">
-                  <MessageSquare size={28} />
+                  <MessageSquare size={24} />
                   <strong>
                     {query || filter !== "all"
                       ? "No matching conversations"
@@ -284,7 +497,7 @@ export function ChatConversations({
                   <span>
                     {query || filter !== "all"
                       ? "Try another search or agent."
-                      : "Start a chat to save it privately."}
+                      : "Start a chat with Alex and it will save here automatically."}
                   </span>
                 </div>
               )}
@@ -322,7 +535,7 @@ export function ChatConversations({
                   <Dialog.Description>
                     {edit?.operation === "delete"
                       ? `“${edit.conversation.title}” and its messages will be permanently deleted. This cannot be undone.`
-                      : "Give this chat a name that is easy to find later."}
+                      : "Give this conversation a clear title so you can find it later."}
                   </Dialog.Description>
                 </div>
                 <Dialog.Close
@@ -330,7 +543,7 @@ export function ChatConversations({
                   aria-label="Close dialog"
                   disabled={busy}
                 >
-                  <X size={19} />
+                  <X size={18} />
                 </Dialog.Close>
               </header>
               {edit?.operation === "rename" && (
@@ -372,11 +585,11 @@ export function ChatConversations({
                   }
                 >
                   {busy ? (
-                    <Loader2 size={16} className="w-spin" />
+                    <Loader2 size={15} className="w-spin" />
                   ) : edit?.operation === "delete" ? (
-                    <Trash2 size={16} />
+                    <Trash2 size={15} />
                   ) : (
-                    <Check size={16} />
+                    <Check size={15} />
                   )}{" "}
                   {edit?.operation === "delete"
                     ? "Delete conversation"

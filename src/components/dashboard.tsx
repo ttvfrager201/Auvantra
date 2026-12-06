@@ -9,10 +9,9 @@ import { WorkspaceFrame } from "./workspace-frame";
 import { EmployeeDirectory } from "./employee-directory";
 import { Workflows } from "./workflows";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
-  Bot,
   House,
   Settings,
   CreditCard,
@@ -46,8 +45,6 @@ export function Dashboard({
   employeeId?: string;
 }) {
   const [agents, setAgents] = useState(initial.agents);
-  const [assistantOpen, setAssistantOpen] = useState(false);
-  const [assistantAgentId, setAssistantAgentId] = useState("");
   const [editing, setEditing] = useState<Agent | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [employeeStep, setEmployeeStep] = useState(0);
@@ -76,22 +73,6 @@ export function Dashboard({
           : jobNotifications.unread.length}
       </span>
     ) : null;
-
-  const assistantPanel = useRef<HTMLElement>(null);
-  const assistantLauncher = useRef<HTMLButtonElement>(null);
-  function closeAssistant() {
-    setAssistantOpen(false);
-    requestAnimationFrame(() => assistantLauncher.current?.focus());
-  }
-  useEffect(() => {
-    if (!assistantOpen) return;
-    assistantPanel.current?.querySelector("textarea")?.focus();
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") closeAssistant();
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [assistantOpen]);
 
   async function request(path: string, body: unknown, method = "POST") {
     const response = await fetch(`/api/${path}`, {
@@ -196,9 +177,7 @@ export function Dashboard({
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
-      <div
-        className={`w-workspace-body ${assistantOpen && section === "agents" ? "has-assistant" : ""}`}
-      >
+      <div className="w-workspace-body">
         <main
           id="workspace-main"
           key={section}
@@ -243,7 +222,7 @@ export function Dashboard({
               >
                 <div className="w-panel-heading">
                   <span className="w-icon">
-                    <Bot size={18} />
+                    <Sparkles size={18} />
                   </span>
                   <div>
                     <Dialog.Title>
@@ -415,6 +394,7 @@ export function Dashboard({
               owner={owner}
               pending={pending}
               geminiEnabled={initial.geminiEnabled}
+              viewerName={initial.viewer.name}
               onEdit={(agent) => {
                 setEditing(agent);
                 setShowForm(true);
@@ -473,6 +453,9 @@ export function Dashboard({
             />
           ) : (
             <AgentChat
+              studio
+              viewerName={initial.viewer.name}
+              businessName={initial.business.name}
               agents={agents}
               geminiEnabled={initial.geminiEnabled}
               onCreate={
@@ -486,47 +469,7 @@ export function Dashboard({
             />
           )}
         </main>
-        {section === "agents" && (
-          <aside
-            ref={assistantPanel}
-            id="workspace-assistant"
-            className="agent-assistant"
-            hidden={!assistantOpen}
-            inert={!assistantOpen}
-            aria-label="AUVANTRA AI assistant"
-          >
-            <AgentChat
-              compact
-              agentId={assistantAgentId}
-              onAgentChange={setAssistantAgentId}
-              agents={agents}
-              geminiEnabled={initial.geminiEnabled}
-              onClose={closeAssistant}
-              onCreate={
-                owner
-                  ? () => {
-                      setEditing(null);
-                      setShowForm(true);
-                    }
-                  : undefined
-              }
-            />
-          </aside>
-        )}
       </div>
-      {section === "agents" && !assistantOpen && (
-        <button
-          ref={assistantLauncher}
-          aria-controls="workspace-assistant"
-          className="ac-launcher"
-          aria-label="Open assistant"
-          aria-expanded={false}
-          onClick={() => setAssistantOpen(true)}
-        >
-          <Sparkles size={17} />
-          <span>Ask AI</span>
-        </button>
-      )}
     </WorkspaceFrame>
   );
 }

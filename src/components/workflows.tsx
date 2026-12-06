@@ -33,6 +33,7 @@ import {
   type Step,
 } from "@/lib/workflows/schema";
 import { UniversalToolResult } from "./universal-tool-result";
+import { AlexAvatar } from "./alex-avatar";
 import type { NormalizedResult } from "@/lib/tool-result";
 type W = {
   id: string;
@@ -132,6 +133,10 @@ export function Workflows({
   const [apps, setApps] = useState<string[]>([]);
   const [accounts, setAccounts] = useState<{ id: string; slug: string }[]>([]);
   const [filter, setFilter] = useState("All");
+  const [stage, setStage] = useState(0);
+  useEffect(() => {
+    document.querySelector(".ao-content")?.scrollTo({ top: 0 });
+  }, [stage]);
   const [manualEditing, setManualEditing] = useState(false);
   const [selectedRunId, setSelectedRunId] = useState<string>();
   const [reviewId, setReviewId] = useState<string>();
@@ -242,14 +247,16 @@ export function Workflows({
       confirmAutomatic: autoConfirmed,
     });
     if (saved) {
-      if (activate) await act({ action: "activate", id: saved.id });
+      setEditId(saved.id);
+      if (activate && !(await act({ action: "activate", id: saved.id }))) return;
       setSelected(saved.id);
       setDraft(undefined);
       setEditId(undefined);
     }
   }
+  const employeeFor = (id: string) => agents.find((a) => a.id === id);
   const employeeName = (id: string) =>
-    agents.find((a) => a.id === id)?.name || "Archived employee";
+    employeeFor(id)?.name || "Archived employee";
   const pendingWorkflows = new Set(
     pending
       .map((a) => data.runs.find((r) => r.id === a.run_id)?.workflow_id)
@@ -282,6 +289,7 @@ export function Workflows({
     (a) => a.run_id === currentRun?.id,
   );
   function createDraft() {
+    setStage(0);
     setSelected(undefined);
     setAutoConfirmed(false);
     setDraft(
@@ -297,6 +305,7 @@ export function Workflows({
     setEditorRevision((v) => v + 1);
   }
   function editWorkflow() {
+    setStage(1);
     if (!workflow || !definition) return;
     setDraft(definition);
     setAutoConfirmed(false);
@@ -325,152 +334,106 @@ export function Workflows({
           {data.worker.error}
         </p>
       )}
-      <section className="wf-overview">
-        <header className="wf-header">
-          <div>
-            <h1>Automations</h1>
-            <p>
-              Give recurring work a reliable routine. You choose the
-              permissions.
-            </p>
-          </div>
-          {owner && (
-            <button
-              className="wf-primary"
-              aria-label="Create workflow"
-              disabled={busy || !agents.length}
-              onClick={createDraft}
-            >
-              <Plus size={16} />
-              Create
-            </button>
-          )}
-        </header>
-        {error && (
-          <div className="wf-error" role="alert">
-            {error}
-          </div>
-        )}
-        <div className="wf-filters" role="group" aria-label="Filter workflows">
-          {["All", "Active", "Paused", "Needs approval"].map((item) => (
-            <button
-              key={item}
-              aria-pressed={filter === item}
-              onClick={() => setFilter(item)}
-            >
-              {item}
-            </button>
-          ))}
-        </div>
-        <div className="wf-workflow-list" aria-label="Your workflows">
-          {!loaded ? (
-            <p className="wf-muted" role="status">
-              Loading workflows…
-            </p>
-          ) : !visible.length ? (
-            <div className="wf-empty">
-              <GitBranch size={28} />
-              <h2>
-                {data.workflows.length
-                  ? "No matching workflows"
-                  : "Your next workflow starts here"}
-              </h2>
+      {!draft && (
+        <section className="wf-overview">
+          <header className="wf-header">
+            <div>
+              <h1>Turn work into a routine</h1>
               <p>
-                {data.workflows.length
-                  ? "Choose another filter to see your workflows."
-                  : "Describe a process, connect your apps, and let your team take it from there."}
+                Give recurring work a reliable routine. You choose the
+                permissions.
               </p>
-              {!agents.length && (
-                <Link href="/dashboard/agents">
-                  Create an AI employee to get started →
-                </Link>
-              )}
             </div>
-          ) : (
-            visible.map((w) => {
-              const d = JSON.parse(w.definition) as Definition;
-              const last = data.runs.find((r) => r.workflow_id === w.id);
-              const badge = pendingWorkflows.has(w.id)
-                ? "waiting_approval"
-                : latestFailed.has(w.id)
-                  ? "failed"
-                  : w.status;
-              return (
-                <button
-                  className={`wf-workflow ${selected === w.id ? "is-selected" : ""}`}
-                  key={w.id}
-                  aria-expanded={selected === w.id}
-                  onClick={() => {
-                    setSelected(w.id);
-                    setSelectedRunId(undefined);
-                    setReviewId(undefined);
-                    setDraft(undefined);
-                  }}
-                >
-                  <span className="wf-card-top">
-                    <span className="wf-app-icon">
-                      <AppIcon
-                        toolkit={
-                          d.steps.find((s) =>
-                            /gusto|quickbooks|payroll/.test(s.toolkit),
-                          )?.toolkit || d.steps[0]?.toolkit
-                        }
-                      />
-                    </span>
-                    <span className="wf-card-copy">
-                      <strong>{w.name}</strong>
-                      <span>
-                        {d.approvalMode === "automatic"
-                          ? "Automatic Execution · "
-                          : "Manual Approval · "}
-                        {d.purpose ||
-                          d.steps[0]?.instruction ||
-                          "A workflow for your AI team"}
-                      </span>
-                    </span>
-                    <span className={`wf-badge ${badge}`}>
-                      {badge === "waiting_approval"
-                        ? "Needs approval"
-                        : statusLabel(badge)}
-                    </span>
-                    <ChevronRight size={17} className="wf-card-chevron" />
-                  </span>
-                  <span className="wf-card-meta">
-                    <span>
-                      {[
-                        ...new Set(d.steps.map((s) => appName(s.toolkit))),
-                        employeeName(d.employeeId),
-                      ].join(" · ")}
-                    </span>
-                    <span>
-                      {w.status === "paused"
-                        ? "Paused"
-                        : w.next_at
-                          ? shortDate(w.next_at)
-                          : d.trigger === "manual"
-                            ? "Manual trigger"
-                            : d.trigger === "event"
-                              ? "App event"
-                              : "Not scheduled"}
-                    </span>
-                  </span>
-                  {last && (
-                    <span className="wf-card-last">
-                      Last run: {statusLabel(last.status)} ·{" "}
-                      {when(last.created_at)}
-                    </span>
-                  )}
-                </button>
-              );
-            })
+            {owner && (
+              <button
+                className="wf-primary"
+                aria-label="Create workflow"
+                disabled={busy || !agents.length}
+                onClick={createDraft}
+              >
+                <Plus size={16} />
+                Create automation
+              </button>
+            )}
+          </header>
+          {error && (
+            <div className="wf-error" role="alert">
+              {error}
+            </div>
           )}
-        </div>
-      </section>
+          <div className="wf-control-dock">
+            <div
+              className="wf-filters"
+              role="group"
+              aria-label="Filter workflows"
+            >
+              {["All", "Active", "Paused", "Needs approval"].map((item) => (
+                <button
+                  key={item}
+                  aria-pressed={filter === item}
+                  onClick={() => setFilter(item)}
+                >
+                  {item}
+                </button>
+              ))}
+            </div>
+            {data.workflows.length > 0 && (
+              <div className="wf-dock-summary" aria-label="Workflow status summary">
+                <span className="wf-dock-stat">
+                  <span className="wf-stat-dot is-active" aria-hidden="true" />
+                  <strong>
+                    {data.workflows.filter((w) => w.status === "active").length}
+                  </strong>{" "}
+                  active
+                </span>
+                {pendingWorkflows.size > 0 && (
+                  <span className="wf-dock-stat is-attention">
+                    <span className="wf-stat-dot is-pending" aria-hidden="true" />
+                    <strong>{pendingWorkflows.size}</strong> waiting approval
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
       {draft && (
-        <section className="wf-panel wf-editor" aria-label="Workflow editor">
+        <section
+          className="wf-panel wf-editor"
+          aria-label="Workflow editor"
+          data-stage={stage}
+        >
+          <ol
+            className="routine-progress"
+            aria-label="Workflow creation progress"
+          >
+            {[
+              "Describe the goal",
+              "Shape the routine",
+              "Configure execution",
+              "Review & activate",
+            ].map((title, i) => (
+              <li
+                key={title}
+                aria-current={stage === i ? "step" : undefined}
+                data-state={
+                  i < stage ? "done" : stage === i ? "current" : "upcoming"
+                }
+              >
+                <span>{i + 1}</span>
+                {title}
+              </li>
+            ))}
+          </ol>
           <div className="wf-section-head">
-            <h2>
-              <Sparkles size={17} /> {editId ? "Edit with" : "Create with"}{" "}
+            <h2 className="wf-creator-heading">
+              <AlexAvatar
+                size={34}
+                name={employeeName(draft.employeeId)}
+                role={employeeFor(draft.employeeId)?.role}
+                status={busy ? "thinking" : "active"}
+              />
+              {editId ? "Edit with" : "Create with"}{" "}
               {employeeName(draft.employeeId)}
             </h2>
             <button
@@ -480,168 +443,800 @@ export function Workflows({
               Close
             </button>
           </div>
-          <p className="wf-muted">
-            Describe what you want your AI employee to do.{" "}
-            {employeeName(draft.employeeId)} will build the workflow.
-          </p>
-          <div className="wf-natural">
-            <label className="sr-only" htmlFor="workflow-prompt">
-              Describe a process
-            </label>
-            <textarea
-              id="workflow-prompt"
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              placeholder="Every morning at 8 AM, check important customer emails, create Monday.com tasks, and send me a summary."
-            />
-            <div className="wf-app-tags">
-              {apps.map((app) => (
-                <span key={app}>{appName(app)}</span>
-              ))}
-              <span>{employeeName(draft.employeeId)}</span>
+          <div hidden={stage !== 0}>
+            <h2 className="routine-title">Give a routine to your AI team.</h2>
+            <p className="wf-muted">
+              Describe what you want your AI employee to do.{" "}
+              {employeeName(draft.employeeId)} will build the workflow.
+            </p>
+            <div className="wf-natural">
+              <label className="sr-only" htmlFor="workflow-prompt">
+                Describe a process
+              </label>
+              <textarea
+                id="workflow-prompt"
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                placeholder="Every morning at 8 AM, check important customer emails, create Monday.com tasks, and send me a summary."
+              />
+              <div className="wf-app-tags">
+                {apps.map((app) => (
+                  <span key={app}>{appName(app)}</span>
+                ))}
+                <span>{employeeName(draft.employeeId)}</span>
+              </div>
+              {!apps.length && (
+                <p className="wf-muted">
+                  Connect an app in{" "}
+                  <Link href="/dashboard/integrations">Integrations</Link> to
+                  generate a connected workflow.
+                </p>
+              )}
+              <button
+                className="wf-primary wf-wide"
+                disabled={busy || prompt.trim().length < 10 || !apps.length}
+                onClick={async () => {
+                  const proposal = await act({
+                    action: "propose",
+                    prompt,
+                    employeeId: draft.employeeId,
+                    existing: draft.steps.length ? draft : undefined,
+                    workflowId: editId,
+                  });
+                  if (proposal) {
+                    setDraft(definitionSchema.parse(proposal));
+                    setEditId(proposal.draftId);
+                    setAutoConfirmed(false);
+                    setPrompt("");
+                    setJsonErrors({});
+                    setEditorRevision((v) => v + 1);
+                    setManualEditing(false);
+                    setStage(1);
+                  }
+                }}
+              >
+                {busy ? (
+                  <LoaderCircle size={17} className="wf-spin" />
+                ) : (
+                  <WandSparkles size={17} />
+                )}{" "}
+                {busy
+                  ? "Working…"
+                  : draft.steps.length
+                    ? "Refine workflow"
+                    : "Generate workflow"}
+              </button>
             </div>
-            {!apps.length && (
-              <p className="wf-muted">
-                Connect an app in{" "}
-                <Link href="/dashboard/integrations">Integrations</Link> to
-                generate a connected workflow.
-              </p>
-            )}
+            <div className="routine-examples">
+              {[
+                "Summarize important emails every morning",
+                "Review new issues and prepare a weekly report",
+                "Organize new requests into a task list",
+              ].map((example) => (
+                <button key={example} onClick={() => setPrompt(example)}>
+                  {example}
+                  <ChevronRight size={16} />
+                </button>
+              ))}
+            </div>
             <button
-              className="wf-primary wf-wide"
-              disabled={busy || prompt.trim().length < 10 || !apps.length}
-              onClick={async () => {
-                const proposal = await act({
-                  action: "propose",
-                  prompt,
-                  employeeId: draft.employeeId,
-                  existing: draft.steps.length ? draft : undefined,
-                  workflowId: editId,
-                });
-                if (proposal) {
-                  setDraft(definitionSchema.parse(proposal));
-                  setEditId(proposal.draftId);
-                  setAutoConfirmed(false);
-                  setPrompt("");
-                  setJsonErrors({});
-                  setEditorRevision((v) => v + 1);
-                  setManualEditing(false);
-                }
+              onClick={() => {
+                setStage(1);
+                setManualEditing(true);
               }}
             >
-              {busy ? (
-                <LoaderCircle size={17} className="wf-spin" />
-              ) : (
-                <WandSparkles size={17} />
-              )}{" "}
-              {busy
-                ? "Working…"
-                : draft.steps.length
-                  ? "Refine workflow"
-                  : "Generate workflow"}
+              Build a routine manually
             </button>
           </div>
-          <label>
-            Approval mode
-            <select
-              value={draft.approvalMode}
-              onChange={(e) => {
-                setAutoConfirmed(false);
-                setDraft({
-                  ...draft,
-                  approvalMode: e.target.value as Definition["approvalMode"],
-                  authorization: undefined,
-                });
-              }}
-            >
-              <option value="manual">Manual Approval</option>
-              <option value="automatic">Automatic Execution</option>
-            </select>
-          </label>
-          <p className="wf-muted">
-            {draft.approvalMode === "manual"
-              ? "Alex prepares actions and asks before making changes."
-              : "Alex can perform authorized routine actions automatically. Sensitive and unlisted actions still require approval."}
-          </p>
-          {draft.approvalMode === "automatic" && (
-            <div className="wf-proposal">
-              <label>
-                Allowed email recipients or project destinations (comma
-                separated)
-                <input
-                  value={destinations}
-                  onChange={(e) => {
-                    setDestinations(e.target.value);
-                    setAutoConfirmed(false);
-                    setDraft({ ...draft, authorization: undefined });
-                  }}
-                />
-              </label>
-              <p className="wf-muted">
-                Applies only to this workflow’s assigned employees and current
-                connected accounts. Routine email replies and task creation
-                only. Review and confirm again after editing.
-              </p>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={autoConfirmed}
-                  onChange={(e) => {
-                    setAutoConfirmed(e.target.checked);
-                    const routine: Record<string, string[]> = {
-                      gmail: ["GMAIL_SEND_EMAIL", "GMAIL_REPLY_TO_THREAD"],
-                      github: ["GITHUB_CREATE_ISSUE"],
-                      monday: ["MONDAY_CREATE_ITEM", "MONDAY_CREATE_TASK"],
-                      todoist: ["TODOIST_CREATE_TASK"],
-                      asana: ["ASANA_CREATE_TASK"],
-                      trello: ["TRELLO_CREATE_TASK"],
-                    };
-                    const scopes = draft.steps.flatMap((s) =>
-                      accounts
-                        .filter(
-                          (a) => a.slug === s.toolkit && routine[s.toolkit],
-                        )
-                        .map((a) => ({
-                          employeeId: s.employeeId,
-                          toolkit: s.toolkit,
-                          accountId: a.id,
-                          tools: routine[s.toolkit],
-                          recipients: destinations
-                            .split(",")
-                            .map((v) => v.trim())
-                            .filter(Boolean),
-                        })),
-                    );
-                    setDraft({
-                      ...draft,
-                      authorization:
-                        e.target.checked && scopes.length
-                          ? { confirmed: true, scopes }
-                          : undefined,
-                    });
-                  }}
-                />{" "}
-                I authorize these routine actions for this workflow and these
-                destinations.
-              </label>
+          {stage === 1 && !manualEditing && (
+            <div className="routine-preview">
+              <h2>{draft.name}</h2>
+              <WorkflowTimeline agents={agents} definition={draft} />
+              <button onClick={() => setManualEditing(true)}>Edit steps</button>
             </div>
           )}
-          {draft.steps.length > 0 && !manualEditing && (
-            <div className="wf-proposal">
-              <div className="wf-section-head">
-                <div>
-                  <h2>{draft.name}</h2>
+          <div className="wf-manual">
+            <div hidden={stage !== 2}>
+              <h2>When and how should this run?</h2>{" "}
+              <label>
+                Approval mode
+                <select
+                  value={draft.approvalMode}
+                  onChange={(e) => {
+                    setAutoConfirmed(false);
+                    setDraft({
+                      ...draft,
+                      approvalMode: e.target
+                        .value as Definition["approvalMode"],
+                      authorization: undefined,
+                    });
+                  }}
+                >
+                  <option value="manual">Manual Approval</option>
+                  <option value="automatic">Automatic Execution</option>
+                </select>
+              </label>
+              <p className="wf-muted">
+                {draft.approvalMode === "manual"
+                  ? "Alex prepares actions and asks before making changes."
+                  : "Alex can perform authorized routine actions automatically. Sensitive and unlisted actions still require approval."}
+              </p>
+              {draft.approvalMode === "automatic" && (
+                <div className="wf-proposal">
+                  <label>
+                    Allowed email recipients or project destinations (comma
+                    separated)
+                    <input
+                      value={destinations}
+                      onChange={(e) => {
+                        setDestinations(e.target.value);
+                        setAutoConfirmed(false);
+                        setDraft({ ...draft, authorization: undefined });
+                      }}
+                    />
+                  </label>
                   <p className="wf-muted">
-                    Draft workflow · {employeeName(draft.employeeId)}
+                    Applies only to this workflow’s assigned employees and
+                    current connected accounts. Routine email replies and task
+                    creation only. Review and confirm again after editing.
                   </p>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={autoConfirmed}
+                      onChange={(e) => {
+                        setAutoConfirmed(e.target.checked);
+                        const routine: Record<string, string[]> = {
+                          gmail: ["GMAIL_SEND_EMAIL", "GMAIL_REPLY_TO_THREAD"],
+                          github: ["GITHUB_CREATE_ISSUE"],
+                          monday: ["MONDAY_CREATE_ITEM", "MONDAY_CREATE_TASK"],
+                          todoist: ["TODOIST_CREATE_TASK"],
+                          asana: ["ASANA_CREATE_TASK"],
+                          trello: ["TRELLO_CREATE_TASK"],
+                        };
+                        const scopes = draft.steps.flatMap((s) =>
+                          accounts
+                            .filter(
+                              (a) => a.slug === s.toolkit && routine[s.toolkit],
+                            )
+                            .map((a) => ({
+                              employeeId: s.employeeId,
+                              toolkit: s.toolkit,
+                              accountId: a.id,
+                              tools: routine[s.toolkit],
+                              recipients: destinations
+                                .split(",")
+                                .map((v) => v.trim())
+                                .filter(Boolean),
+                            })),
+                        );
+                        setDraft({
+                          ...draft,
+                          authorization:
+                            e.target.checked && scopes.length
+                              ? { confirmed: true, scopes }
+                              : undefined,
+                        });
+                      }}
+                    />{" "}
+                    I authorize these routine actions for this workflow and
+                    these destinations.
+                  </label>
                 </div>
-                <span className="wf-badge draft">Draft</span>
+              )}
+              <div className="wf-fields">
+                <label>
+                  Name
+                  <input
+                    value={draft.name}
+                    onChange={(e) =>
+                      setDraft({ ...draft, name: e.target.value })
+                    }
+                  />
+                </label>
+                <label>
+                  Supervisor
+                  <select
+                    value={draft.employeeId}
+                    onChange={(e) =>
+                      setDraft({ ...draft, employeeId: e.target.value })
+                    }
+                  >
+                    {agents.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Trigger
+                  <select
+                    aria-label="Trigger"
+                    value={draft.trigger}
+                    onChange={(e) =>
+                      setDraft({
+                        ...draft,
+                        trigger: e.target.value as Definition["trigger"],
+                        schedule:
+                          e.target.value === "scheduled"
+                            ? draft.schedule || {
+                                kind: "daily",
+                                timezone:
+                                  Intl.DateTimeFormat().resolvedOptions()
+                                    .timeZone,
+                                hour: 9,
+                                minute: 0,
+                                weekday: 5,
+                                day: 1,
+                                minutes: 60,
+                              }
+                            : undefined,
+                      })
+                    }
+                  >
+                    <option value="manual">Manual</option>
+                    <option value="scheduled">Scheduled</option>
+                    <option value="event">App event</option>
+                  </select>
+                </label>
               </div>
-              <WorkflowTimeline definition={draft} />
+              {draft.trigger === "scheduled" && draft.schedule && (
+                <label>
+                  Timezone
+                  <input
+                    value={draft.schedule.timezone}
+                    onChange={(e) =>
+                      setDraft({
+                        ...draft,
+                        schedule: {
+                          ...draft.schedule!,
+                          timezone: e.target.value,
+                        },
+                      })
+                    }
+                  />
+                </label>
+              )}
+              {draft.trigger === "scheduled" && draft.schedule && (
+                <div className="wf-fields">
+                  <label>
+                    Schedule frequency
+                    <select
+                      aria-label="Schedule frequency"
+                      value={draft.schedule.kind}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          schedule: {
+                            ...draft.schedule!,
+                            kind: e.target.value as "daily",
+                          },
+                        })
+                      }
+                    >
+                      {["daily", "weekly", "monthly", "interval"].map((v) => (
+                        <option key={v}>{v}</option>
+                      ))}
+                    </select>
+                  </label>
+                  {draft.schedule.kind === "interval" ? (
+                    <label>
+                      Every N minutes
+                      <input
+                        type="number"
+                        min={5}
+                        value={draft.schedule.minutes}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            schedule: {
+                              ...draft.schedule!,
+                              minutes: Number(e.target.value),
+                            },
+                          })
+                        }
+                      />
+                    </label>
+                  ) : (
+                    <>
+                      <label>
+                        Hour (selected timezone)
+                        <input
+                          type="number"
+                          min={0}
+                          max={23}
+                          value={draft.schedule.hour}
+                          onChange={(e) =>
+                            setDraft({
+                              ...draft,
+                              schedule: {
+                                ...draft.schedule!,
+                                hour: Number(e.target.value),
+                              },
+                            })
+                          }
+                        />
+                      </label>
+                      <label>
+                        Minute
+                        <input
+                          type="number"
+                          min={0}
+                          max={59}
+                          value={draft.schedule.minute}
+                          onChange={(e) =>
+                            setDraft({
+                              ...draft,
+                              schedule: {
+                                ...draft.schedule!,
+                                minute: Number(e.target.value),
+                              },
+                            })
+                          }
+                        />
+                      </label>
+                    </>
+                  )}
+                  {draft.schedule.kind === "weekly" && (
+                    <label>
+                      Day
+                      <select
+                        value={draft.schedule.weekday}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            schedule: {
+                              ...draft.schedule!,
+                              weekday: Number(e.target.value),
+                            },
+                          })
+                        }
+                      >
+                        {[
+                          "Sunday",
+                          "Monday",
+                          "Tuesday",
+                          "Wednesday",
+                          "Thursday",
+                          "Friday",
+                          "Saturday",
+                        ].map((day, i) => (
+                          <option key={day} value={i}>
+                            {day}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  {draft.schedule.kind === "monthly" && (
+                    <label>
+                      Day of month (1–28)
+                      <input
+                        type="number"
+                        min={1}
+                        max={28}
+                        value={draft.schedule.day}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            schedule: {
+                              ...draft.schedule!,
+                              day: Number(e.target.value),
+                            },
+                          })
+                        }
+                      />
+                    </label>
+                  )}
+                </div>
+              )}
+              <details className="routine-advanced">
+                <summary>Advanced execution settings</summary>
+                <div className="wf-fields">
+                  {" "}
+                  <label>
+                    Execution strategy
+                    <select
+                      value={draft.execution}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          execution: e.target.value as Definition["execution"],
+                        })
+                      }
+                    >
+                      <option value="agent">
+                        AI employee: decide from results
+                      </option>
+                      <option value="sequential">
+                        Advanced: exact ordered steps
+                      </option>
+                    </select>
+                  </label>
+                  <label>
+                    Read retries
+                    <input
+                      type="number"
+                      min={0}
+                      max={5}
+                      value={draft.retries}
+                      onChange={(e) =>
+                        setDraft({ ...draft, retries: Number(e.target.value) })
+                      }
+                    />
+                  </label>
+                </div>
+                <label>
+                  Purpose
+                  <textarea
+                    value={draft.purpose}
+                    onChange={(e) =>
+                      setDraft({ ...draft, purpose: e.target.value })
+                    }
+                  />
+                </label>
+              </details>
+            </div>
+            <div hidden={stage !== 1 || !manualEditing}>
+              <h3>Build your routine</h3>
+              <p className="wf-muted">
+                Choose an employee and app for each step. Add up to 20 steps.
+              </p>
+              {draft.steps.map((s, i) => (
+                <div className="wf-step" key={i}>
+                  <div className="wf-section-head">
+                    <strong>
+                      {i + 1}. {s.name}
+                    </strong>
+                    <div className="ao-step-order">
+                      <button
+                        type="button"
+                        aria-label={`Move step ${i + 1} up`}
+                        disabled={i === 0}
+                        onClick={() => {
+                          const steps = [...draft.steps];
+                          [steps[i - 1], steps[i]] = [steps[i], steps[i - 1]];
+                          setDraft({ ...draft, steps });
+                          setJsonErrors({});
+                          setEditorRevision((v) => v + 1);
+                        }}
+                      >
+                        <ArrowUp size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Move step ${i + 1} down`}
+                        disabled={i === draft.steps.length - 1}
+                        onClick={() => {
+                          const steps = [...draft.steps];
+                          [steps[i], steps[i + 1]] = [steps[i + 1], steps[i]];
+                          setDraft({ ...draft, steps });
+                          setJsonErrors({});
+                          setEditorRevision((v) => v + 1);
+                        }}
+                      >
+                        <ArrowDown size={15} />
+                      </button>
+                    </div>
+                    <button
+                      aria-label={`Remove step ${i + 1}`}
+                      onClick={() => {
+                        setDraft({
+                          ...draft,
+                          steps: draft.steps.filter((_, n) => n !== i),
+                        });
+                        setJsonErrors({});
+                        setEditorRevision((v) => v + 1);
+                      }}
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                  <div className="wf-fields">
+                    <label>
+                      Step name
+                      <input
+                        value={s.name}
+                        onChange={(e) =>
+                          changeStep(i, { name: e.target.value })
+                        }
+                      />
+                    </label>
+                    <label>
+                      Employee
+                      <select
+                        value={s.employeeId}
+                        onChange={(e) =>
+                          changeStep(i, { employeeId: e.target.value })
+                        }
+                      >
+                        {agents.map((a) => (
+                          <option key={a.id} value={a.id}>
+                            {a.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Connected app
+                      <select
+                        value={s.toolkit}
+                        onChange={(e) =>
+                          changeStep(i, {
+                            toolkit: e.target.value,
+                            tool: undefined,
+                          })
+                        }
+                      >
+                        {Array.from(new Set([...apps, s.toolkit])).map((a) => (
+                          <option key={a}>{a}</option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                  <label>
+                    Instruction
+                    <textarea
+                      value={s.instruction}
+                      onChange={(e) =>
+                        changeStep(i, { instruction: e.target.value })
+                      }
+                    />
+                  </label>
+                  <label>
+                    Operation
+                    <select
+                      value={s.processing?.operation || "integration"}
+                      onChange={(e) =>
+                        changeStep(i, {
+                          processing:
+                            e.target.value === "integration"
+                              ? undefined
+                              : {
+                                  operation: e.target.value as NonNullable<
+                                    typeof s.processing
+                                  >["operation"],
+                                  input:
+                                    i > 0
+                                      ? { $ref: `steps.${i - 1}.data` }
+                                      : { $ref: "event" },
+                                  path: "",
+                                  operator: "eq",
+                                  ...(e.target.value === "semantic"
+                                    ? { outputSchema: { type: "object" } }
+                                    : {}),
+                                },
+                        })
+                      }
+                    >
+                      <option value="integration">Connected app action</option>
+                      <option value="semantic">
+                        Extract, classify, or summarize with AI
+                      </option>
+                      <option value="select">Select data</option>
+                      <option value="filter">Filter records</option>
+                      <option value="compare">Compare values</option>
+                      <option value="sum">Sum values</option>
+                    </select>
+                  </label>
+                  {s.processing && (
+                    <JsonEditor
+                      key={`processing-${editorRevision}-${i}-${s.processing.operation}`}
+                      label="Processing input, rules, and output schema"
+                      value={s.processing}
+                      onValidityChange={(invalid) =>
+                        jsonValidity(`processing-${i}`, invalid)
+                      }
+                      onChange={(value) =>
+                        changeStep(i, {
+                          processing: value as typeof s.processing,
+                        })
+                      }
+                    />
+                  )}
+                  <label className="wf-check">
+                    <input
+                      type="checkbox"
+                      checked={s.approval}
+                      onChange={(e) =>
+                        changeStep(i, { approval: e.target.checked })
+                      }
+                    />
+                    Require approval checkpoint
+                  </label>
+                  <details>
+                    <summary>Tool, arguments, and condition</summary>
+                    <label>
+                      Exact Composio tool slug (optional)
+                      <input
+                        placeholder="Leave empty for relevant tool discovery"
+                        value={s.tool || ""}
+                        onChange={(e) =>
+                          changeStep(i, { tool: e.target.value || undefined })
+                        }
+                      />
+                    </label>
+                    <JsonEditor
+                      key={`args-${editorRevision}-${i}`}
+                      label="Arguments (JSON; empty lets Gemini prepare parameters)"
+                      value={s.arguments}
+                      onValidityChange={(invalid) =>
+                        jsonValidity(`args-${i}`, invalid)
+                      }
+                      onChange={(v) =>
+                        changeStep(i, {
+                          arguments: v as Record<string, unknown>,
+                        })
+                      }
+                    />
+                    {i > 0 && (
+                      <>
+                        <label className="wf-check">
+                          <input
+                            type="checkbox"
+                            checked={!!s.condition}
+                            onChange={(e) =>
+                              changeStep(i, {
+                                condition: e.target.checked
+                                  ? {
+                                      step: i - 1,
+                                      path: "successful",
+                                      equals: true,
+                                    }
+                                  : undefined,
+                              })
+                            }
+                          />
+                          Run only when an earlier result matches
+                        </label>
+                        {s.condition && (
+                          <>
+                            <label>
+                              Earlier step
+                              <select
+                                value={s.condition.step}
+                                onChange={(e) =>
+                                  changeStep(i, {
+                                    condition: {
+                                      ...s.condition!,
+                                      step: Number(e.target.value),
+                                    },
+                                  })
+                                }
+                              >
+                                {draft.steps.slice(0, i).map((v, n) => (
+                                  <option key={n} value={n}>
+                                    {n + 1}. {v.name}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                            <label>
+                              Result field path
+                              <input
+                                value={s.condition.path}
+                                onChange={(e) =>
+                                  changeStep(i, {
+                                    condition: {
+                                      ...s.condition!,
+                                      path: e.target.value,
+                                    },
+                                  })
+                                }
+                              />
+                            </label>
+                            <JsonEditor
+                              key={`condition-${editorRevision}-${i}`}
+                              label="Expected value (JSON scalar)"
+                              value={s.condition.equals}
+                              onValidityChange={(invalid) =>
+                                jsonValidity(`condition-${i}`, invalid)
+                              }
+                              onChange={(v) =>
+                                changeStep(i, {
+                                  condition: {
+                                    ...s.condition!,
+                                    equals: v as string,
+                                  },
+                                })
+                              }
+                            />
+                          </>
+                        )}
+                      </>
+                    )}
+                  </details>
+                </div>
+              ))}
               <div className="wf-actions">
-                <button onClick={() => setManualEditing(true)}>
-                  Edit steps
+                <button
+                  disabled={draft.steps.length >= 20}
+                  onClick={() =>
+                    setDraft({
+                      ...draft,
+                      steps: [
+                        ...draft.steps,
+                        {
+                          ...newStep(draft.employeeId),
+                          toolkit: apps[0] || "github",
+                        },
+                      ],
+                    })
+                  }
+                >
+                  <Plus size={15} />
+                  Add step
                 </button>
+              </div>
+            </div>
+          </div>
+          {stage === 3 && (
+            <div className="routine-review">
+              <h2>{draft.name}</h2>
+              <p>{draft.purpose}</p>
+              <dl>
+                <div>
+                  <dt>Employee</dt>
+                  <dd className="routine-review-owner">
+                    <AlexAvatar
+                      size={20}
+                      name={employeeName(draft.employeeId)}
+                      role={employeeFor(draft.employeeId)?.role}
+                    />
+                    {employeeName(draft.employeeId)}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Schedule</dt>
+                  <dd>{scheduleDescription(draft)}</dd>
+                </div>
+                <div>
+                  <dt>Connected apps</dt>
+                  <dd>
+                    {Array.from(
+                      new Set(draft.steps.map((s) => appName(s.toolkit))),
+                    ).join(", ") || "No apps selected"}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Approval policy</dt>
+                  <dd>
+                    {draft.approvalMode === "manual"
+                      ? "Ask before making changes"
+                      : "Authorized routine actions only"}
+                  </dd>
+                </div>
+              </dl>
+              <WorkflowTimeline agents={agents} definition={draft} />
+            </div>
+          )}
+          {error && (
+            <p className="wf-error" role="alert">
+              {error}
+            </p>
+          )}
+          <footer className="routine-footer">
+            <button disabled={busy} onClick={() => setDraft(undefined)}>
+              Cancel
+            </button>
+            <span>Step {stage + 1} of 4</span>
+            {stage > 0 && (
+              <button disabled={busy} onClick={() => setStage(stage - 1)}>
+                Back
+              </button>
+            )}
+            {stage > 0 && stage < 3 && (
+              <button
+                className="wf-primary"
+                disabled={busy || invalidJson || !draft.steps.length}
+                onClick={() => setStage(stage + 1)}
+              >
+                Continue
+              </button>
+            )}
+            {stage === 3 && (
+              <>
                 <button
                   disabled={busy || invalidJson}
                   onClick={() => void save()}
@@ -653,578 +1248,229 @@ export function Workflows({
                   disabled={busy || invalidJson}
                   onClick={() => void save(true)}
                 >
-                  Activate
+                  {busy ? "Saving..." : "Create and activate"}
                 </button>
-              </div>
-            </div>
-          )}
-          <details
-            className="wf-manual"
-            open={manualEditing}
-            onToggle={(e) => setManualEditing(e.currentTarget.open)}
-          >
-            <summary>
-              {draft.steps.length
-                ? "Workflow details & step editor"
-                : "Build manually"}
-            </summary>
-            <div className="wf-fields">
-              <label>
-                Execution strategy
-                <select
-                  value={draft.execution}
-                  onChange={(e) =>
-                    setDraft({
-                      ...draft,
-                      execution: e.target.value as Definition["execution"],
-                    })
-                  }
-                >
-                  <option value="agent">
-                    AI employee: decide from results
-                  </option>
-                  <option value="sequential">
-                    Advanced: exact ordered steps
-                  </option>
-                </select>
-              </label>
-              <label>
-                Name
-                <input
-                  value={draft.name}
-                  onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                />
-              </label>
-              <label>
-                Supervisor
-                <select
-                  value={draft.employeeId}
-                  onChange={(e) =>
-                    setDraft({ ...draft, employeeId: e.target.value })
-                  }
-                >
-                  {agents.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Trigger
-                <select
-                  value={draft.trigger}
-                  onChange={(e) =>
-                    setDraft({
-                      ...draft,
-                      trigger: e.target.value as Definition["trigger"],
-                      schedule:
-                        e.target.value === "scheduled"
-                          ? draft.schedule || {
-                              kind: "daily",
-                              timezone:
-                                Intl.DateTimeFormat().resolvedOptions()
-                                  .timeZone,
-                              hour: 9,
-                              minute: 0,
-                              weekday: 5,
-                              day: 1,
-                              minutes: 60,
-                            }
-                          : undefined,
-                    })
-                  }
-                >
-                  <option value="manual">Manual</option>
-                  <option value="scheduled">Scheduled</option>
-                  <option value="event">App event</option>
-                </select>
-              </label>
-              <label>
-                Read retries
-                <input
-                  type="number"
-                  min={0}
-                  max={5}
-                  value={draft.retries}
-                  onChange={(e) =>
-                    setDraft({ ...draft, retries: Number(e.target.value) })
-                  }
-                />
-              </label>
-            </div>
-            <label>
-              Purpose
-              <textarea
-                value={draft.purpose}
-                onChange={(e) =>
-                  setDraft({ ...draft, purpose: e.target.value })
-                }
-              />
-            </label>
-            {draft.trigger === "scheduled" && draft.schedule && (
-              <label>
-                Timezone
-                <input
-                  value={draft.schedule.timezone}
-                  onChange={(e) =>
-                    setDraft({
-                      ...draft,
-                      schedule: {
-                        ...draft.schedule!,
-                        timezone: e.target.value,
-                      },
-                    })
-                  }
-                />
-              </label>
+              </>
             )}
-            {draft.trigger === "scheduled" && draft.schedule && (
-              <div className="wf-fields">
-                <label>
-                  Schedule (UTC)
-                  <select
-                    value={draft.schedule.kind}
-                    onChange={(e) =>
-                      setDraft({
-                        ...draft,
-                        schedule: {
-                          ...draft.schedule!,
-                          kind: e.target.value as "daily",
-                        },
-                      })
-                    }
-                  >
-                    {["daily", "weekly", "monthly", "interval"].map((v) => (
-                      <option key={v}>{v}</option>
-                    ))}
-                  </select>
-                </label>
-                {draft.schedule.kind === "interval" ? (
-                  <label>
-                    Every N minutes
-                    <input
-                      type="number"
-                      min={5}
-                      value={draft.schedule.minutes}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          schedule: {
-                            ...draft.schedule!,
-                            minutes: Number(e.target.value),
-                          },
-                        })
-                      }
-                    />
-                  </label>
-                ) : (
-                  <>
-                    <label>
-                      UTC hour
-                      <input
-                        type="number"
-                        min={0}
-                        max={23}
-                        value={draft.schedule.hour}
-                        onChange={(e) =>
-                          setDraft({
-                            ...draft,
-                            schedule: {
-                              ...draft.schedule!,
-                              hour: Number(e.target.value),
-                            },
-                          })
-                        }
-                      />
-                    </label>
-                    <label>
-                      Minute
-                      <input
-                        type="number"
-                        min={0}
-                        max={59}
-                        value={draft.schedule.minute}
-                        onChange={(e) =>
-                          setDraft({
-                            ...draft,
-                            schedule: {
-                              ...draft.schedule!,
-                              minute: Number(e.target.value),
-                            },
-                          })
-                        }
-                      />
-                    </label>
-                  </>
-                )}
-                {draft.schedule.kind === "weekly" && (
-                  <label>
-                    Day
-                    <select
-                      value={draft.schedule.weekday}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          schedule: {
-                            ...draft.schedule!,
-                            weekday: Number(e.target.value),
-                          },
-                        })
-                      }
-                    >
-                      {[
-                        "Sunday",
-                        "Monday",
-                        "Tuesday",
-                        "Wednesday",
-                        "Thursday",
-                        "Friday",
-                        "Saturday",
-                      ].map((day, i) => (
-                        <option key={day} value={i}>
-                          {day}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                {draft.schedule.kind === "monthly" && (
-                  <label>
-                    Day of month (1–28)
-                    <input
-                      type="number"
-                      min={1}
-                      max={28}
-                      value={draft.schedule.day}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          schedule: {
-                            ...draft.schedule!,
-                            day: Number(e.target.value),
-                          },
-                        })
-                      }
-                    />
-                  </label>
-                )}
-              </div>
-            )}
-            <h3>Planned stages</h3>
-            <p className="wf-muted">
-              Choose an employee and app for each step. Add up to 20 steps.
-            </p>
-            {draft.steps.map((s, i) => (
-              <div className="wf-step" key={i}>
-                <div className="wf-section-head">
-                  <strong>
-                    {i + 1}. {s.name}
-                  </strong>
-                  <div className="ao-step-order">
-                    <button
-                      type="button"
-                      aria-label={`Move step ${i + 1} up`}
-                      disabled={i === 0}
-                      onClick={() => {
-                        const steps = [...draft.steps];
-                        [steps[i - 1], steps[i]] = [steps[i], steps[i - 1]];
-                        setDraft({ ...draft, steps });
-                        setJsonErrors({});
-                        setEditorRevision((v) => v + 1);
-                      }}
-                    >
-                      <ArrowUp size={15} />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Move step ${i + 1} down`}
-                      disabled={i === draft.steps.length - 1}
-                      onClick={() => {
-                        const steps = [...draft.steps];
-                        [steps[i], steps[i + 1]] = [steps[i + 1], steps[i]];
-                        setDraft({ ...draft, steps });
-                        setJsonErrors({});
-                        setEditorRevision((v) => v + 1);
-                      }}
-                    >
-                      <ArrowDown size={15} />
-                    </button>
-                  </div>
-                  <button
-                    aria-label={`Remove step ${i + 1}`}
-                    onClick={() => {
-                      setDraft({
-                        ...draft,
-                        steps: draft.steps.filter((_, n) => n !== i),
-                      });
-                      setJsonErrors({});
-                      setEditorRevision((v) => v + 1);
-                    }}
-                  >
-                    <Trash2 size={15} />
-                  </button>
-                </div>
-                <div className="wf-fields">
-                  <label>
-                    Step name
-                    <input
-                      value={s.name}
-                      onChange={(e) => changeStep(i, { name: e.target.value })}
-                    />
-                  </label>
-                  <label>
-                    Employee
-                    <select
-                      value={s.employeeId}
-                      onChange={(e) =>
-                        changeStep(i, { employeeId: e.target.value })
-                      }
-                    >
-                      {agents.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    Connected app
-                    <select
-                      value={s.toolkit}
-                      onChange={(e) =>
-                        changeStep(i, {
-                          toolkit: e.target.value,
-                          tool: undefined,
-                        })
-                      }
-                    >
-                      {Array.from(new Set([...apps, s.toolkit])).map((a) => (
-                        <option key={a}>{a}</option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-                <label>
-                  Instruction
-                  <textarea
-                    value={s.instruction}
-                    onChange={(e) =>
-                      changeStep(i, { instruction: e.target.value })
-                    }
-                  />
-                </label>
-                <label>
-                  Operation
-                  <select
-                    value={s.processing?.operation || "integration"}
-                    onChange={(e) =>
-                      changeStep(i, {
-                        processing:
-                          e.target.value === "integration"
-                            ? undefined
-                            : {
-                                operation: e.target.value as NonNullable<
-                                  typeof s.processing
-                                >["operation"],
-                                input:
-                                  i > 0
-                                    ? { $ref: `steps.${i - 1}.data` }
-                                    : { $ref: "event" },
-                                path: "",
-                                operator: "eq",
-                                ...(e.target.value === "semantic"
-                                  ? { outputSchema: { type: "object" } }
-                                  : {}),
-                              },
-                      })
-                    }
-                  >
-                    <option value="integration">Connected app action</option>
-                    <option value="semantic">
-                      Extract, classify, or summarize with AI
-                    </option>
-                    <option value="select">Select data</option>
-                    <option value="filter">Filter records</option>
-                    <option value="compare">Compare values</option>
-                    <option value="sum">Sum values</option>
-                  </select>
-                </label>
-                {s.processing && (
-                  <JsonEditor
-                    key={`processing-${editorRevision}-${i}-${s.processing.operation}`}
-                    label="Processing input, rules, and output schema"
-                    value={s.processing}
-                    onValidityChange={(invalid) =>
-                      jsonValidity(`processing-${i}`, invalid)
-                    }
-                    onChange={(value) =>
-                      changeStep(i, {
-                        processing: value as typeof s.processing,
-                      })
-                    }
-                  />
-                )}
-                <label className="wf-check">
-                  <input
-                    type="checkbox"
-                    checked={s.approval}
-                    onChange={(e) =>
-                      changeStep(i, { approval: e.target.checked })
-                    }
-                  />
-                  Require approval checkpoint
-                </label>
-                <details>
-                  <summary>Tool, arguments, and condition</summary>
-                  <label>
-                    Exact Composio tool slug (optional)
-                    <input
-                      placeholder="Leave empty for relevant tool discovery"
-                      value={s.tool || ""}
-                      onChange={(e) =>
-                        changeStep(i, { tool: e.target.value || undefined })
-                      }
-                    />
-                  </label>
-                  <JsonEditor
-                    key={`args-${editorRevision}-${i}`}
-                    label="Arguments (JSON; empty lets Gemini prepare parameters)"
-                    value={s.arguments}
-                    onValidityChange={(invalid) =>
-                      jsonValidity(`args-${i}`, invalid)
-                    }
-                    onChange={(v) =>
-                      changeStep(i, { arguments: v as Record<string, unknown> })
-                    }
-                  />
-                  {i > 0 && (
-                    <>
-                      <label className="wf-check">
-                        <input
-                          type="checkbox"
-                          checked={!!s.condition}
-                          onChange={(e) =>
-                            changeStep(i, {
-                              condition: e.target.checked
-                                ? {
-                                    step: i - 1,
-                                    path: "successful",
-                                    equals: true,
-                                  }
-                                : undefined,
-                            })
-                          }
-                        />
-                        Run only when an earlier result matches
-                      </label>
-                      {s.condition && (
-                        <>
-                          <label>
-                            Earlier step
-                            <select
-                              value={s.condition.step}
-                              onChange={(e) =>
-                                changeStep(i, {
-                                  condition: {
-                                    ...s.condition!,
-                                    step: Number(e.target.value),
-                                  },
-                                })
-                              }
-                            >
-                              {draft.steps.slice(0, i).map((v, n) => (
-                                <option key={n} value={n}>
-                                  {n + 1}. {v.name}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                          <label>
-                            Result field path
-                            <input
-                              value={s.condition.path}
-                              onChange={(e) =>
-                                changeStep(i, {
-                                  condition: {
-                                    ...s.condition!,
-                                    path: e.target.value,
-                                  },
-                                })
-                              }
-                            />
-                          </label>
-                          <JsonEditor
-                            key={`condition-${editorRevision}-${i}`}
-                            label="Expected value (JSON scalar)"
-                            value={s.condition.equals}
-                            onValidityChange={(invalid) =>
-                              jsonValidity(`condition-${i}`, invalid)
-                            }
-                            onChange={(v) =>
-                              changeStep(i, {
-                                condition: {
-                                  ...s.condition!,
-                                  equals: v as string,
-                                },
-                              })
-                            }
-                          />
-                        </>
-                      )}
-                    </>
-                  )}
-                </details>
-              </div>
-            ))}
-            <div className="wf-actions">
-              <button
-                disabled={draft.steps.length >= 20}
-                onClick={() =>
-                  setDraft({
-                    ...draft,
-                    steps: [
-                      ...draft.steps,
-                      {
-                        ...newStep(draft.employeeId),
-                        toolkit: apps[0] || "github",
-                      },
-                    ],
-                  })
-                }
-              >
-                <Plus size={15} />
-                Add step
-              </button>
-              <button
-                className="wf-primary"
-                disabled={busy || invalidJson}
-                onClick={() => void save()}
-              >
-                Save draft for review
-              </button>
-            </div>
-          </details>
+          </footer>
         </section>
       )}
 
-      {workflow && definition && !draft && (
-        <section
-          className="wf-panel wf-definition"
-          aria-label="Workflow details"
+      {!draft && (
+        <div
+          className={`wf-workspace ${workflow && definition ? "has-selection" : ""}`}
         >
-          <div className="wf-section-head">
-            <div>
-              <h2>{workflow.name}</h2>
-              <p className="wf-muted">
-                {statusLabel(workflow.status)} workflow ·{" "}
-                {employeeName(definition.employeeId)}
+          <div className="wf-workflow-list" aria-label="Your workflows">
+            {!loaded ? (
+              <p className="wf-muted" role="status">
+                Loading workflows…
               </p>
-            </div>
-            <span className={`wf-badge ${workflow.status}`}>
-              {statusLabel(workflow.status)}
-            </span>
+            ) : !visible.length ? (
+              <div className="wf-empty">
+                <div className="wf-empty-crest" aria-hidden="true">
+                  <AlexAvatar
+                    size={46}
+                    name={
+                      agents.find((a) => a.name.toLowerCase() === "alex")
+                        ?.name ||
+                      agents[0]?.name ||
+                      "Alex"
+                    }
+                    role={
+                      agents.find((a) => a.name.toLowerCase() === "alex")
+                        ?.role ||
+                      agents[0]?.role ||
+                      "Supervisor"
+                    }
+                    status="active"
+                  />
+                  <span className="wf-empty-emblem">
+                    <GitBranch size={18} />
+                  </span>
+                </div>
+                <h2>
+                  {data.workflows.length
+                    ? "No matching workflows"
+                    : "Your next workflow starts here"}
+                </h2>
+                <p>
+                  {data.workflows.length
+                    ? "Choose another filter to see your workflows."
+                    : "Describe a process, connect your apps, and let your team take it from there."}
+                </p>
+                {!data.workflows.length && (
+                  <div
+                    className="routine-sample"
+                    aria-label="How a routine works"
+                  >
+                    <span className="routine-sample-node">
+                      <span className="routine-sample-icon">
+                        <Clock3 size={16} />
+                      </span>
+                      <span>Choose a trigger</span>
+                    </span>
+                    <span className="routine-connector" aria-hidden="true">
+                      <ChevronRight size={14} />
+                    </span>
+                    <span className="routine-sample-node">
+                      <span className="routine-sample-icon">
+                        <Mail size={16} />
+                      </span>
+                      <span>Work in your apps</span>
+                    </span>
+                    <span className="routine-connector" aria-hidden="true">
+                      <ChevronRight size={14} />
+                    </span>
+                    <span className="routine-sample-node">
+                      <span className="routine-sample-icon">
+                        <ShieldCheck size={16} />
+                      </span>
+                      <span>Review the result</span>
+                    </span>
+                  </div>
+                )}
+                {owner && !!agents.length && !data.workflows.length && (
+                  <button className="wf-primary" onClick={createDraft}>
+                    <Sparkles size={17} /> Create with Alex
+                  </button>
+                )}
+                {!agents.length && (
+                  <Link href="/dashboard/agents">
+                    Create an AI employee to get started →
+                  </Link>
+                )}
+              </div>
+            ) : (
+              visible.map((w) => {
+                const d = JSON.parse(w.definition) as Definition;
+                const emp = employeeFor(d.employeeId);
+                const last = data.runs.find((r) => r.workflow_id === w.id);
+                const badge = pendingWorkflows.has(w.id)
+                  ? "waiting_approval"
+                  : latestFailed.has(w.id)
+                    ? "failed"
+                    : w.status;
+                return (
+                  <button
+                    className={`wf-workflow ${selected === w.id ? "is-selected" : ""}`}
+                    key={w.id}
+                    aria-expanded={selected === w.id}
+                    onClick={() => {
+                      setSelected(w.id);
+                      setSelectedRunId(undefined);
+                      setReviewId(undefined);
+                      setDraft(undefined);
+                    }}
+                  >
+                    <span className="wf-card-top">
+                      <span className="wf-app-icon">
+                        <AppIcon
+                          toolkit={
+                            d.steps.find((s) =>
+                              /gusto|quickbooks|payroll/.test(s.toolkit),
+                            )?.toolkit || d.steps[0]?.toolkit
+                          }
+                        />
+                      </span>
+                      <span className="wf-card-copy">
+                        <strong>{w.name}</strong>
+                        <span>
+                          {d.approvalMode === "automatic"
+                            ? "Automatic Execution · "
+                            : "Manual Approval · "}
+                          {d.purpose ||
+                            d.steps[0]?.instruction ||
+                            "A workflow for your AI team"}
+                        </span>
+                      </span>
+                      <span className={`wf-badge ${badge}`}>
+                        {badge === "waiting_approval"
+                          ? "Needs approval"
+                          : statusLabel(badge)}
+                      </span>
+                      <ChevronRight size={17} className="wf-card-chevron" />
+                    </span>
+                    <span className="workflow-mini-steps">
+                      {d.steps.slice(0, 3).map((step, i) => (
+                        <span key={i}>
+                          <AppIcon toolkit={step.toolkit} />
+                          {step.name}
+                        </span>
+                      ))}
+                      {d.steps.length > 3 && (
+                        <span>+{d.steps.length - 3} steps</span>
+                      )}
+                    </span>
+                    <span className="wf-card-meta">
+                      <span className="wf-card-owner">
+                        <AlexAvatar
+                          size={18}
+                          name={emp?.name || "Archived employee"}
+                          role={emp?.role}
+                        />
+                        <span>
+                          {[
+                            ...new Set(d.steps.map((s) => appName(s.toolkit))),
+                            employeeName(d.employeeId),
+                          ].join(" · ")}
+                        </span>
+                      </span>
+                      <span>
+                        {w.status === "paused"
+                          ? "Paused"
+                          : w.next_at
+                            ? shortDate(w.next_at)
+                            : d.trigger === "manual"
+                              ? "Manual trigger"
+                              : d.trigger === "event"
+                                ? "App event"
+                                : "Not scheduled"}
+                      </span>
+                    </span>
+                    {last && (
+                      <span className="wf-card-last">
+                        Last run: {statusLabel(last.status)} ·{" "}
+                        {when(last.created_at)}
+                      </span>
+                    )}
+                  </button>
+                );
+              })
+            )}
           </div>
+
+          {workflow && definition && (
+            <div className="wf-detail-pane">
+              <section
+                className="wf-panel wf-definition"
+                aria-label="Workflow details"
+              >
+            <div className="wf-section-head">
+              <div className="wf-def-identity">
+                <AlexAvatar
+                  size={40}
+                  name={employeeName(definition.employeeId)}
+                  role={employeeFor(definition.employeeId)?.role}
+                  status={
+                    workflow.status === "active"
+                      ? "active"
+                      : workflow.status === "paused"
+                        ? "paused"
+                        : undefined
+                  }
+                />
+                <div>
+                  <h2>{workflow.name}</h2>
+                  <p className="wf-muted">
+                    {statusLabel(workflow.status)} workflow ·{" "}
+                    {employeeName(definition.employeeId)}
+                  </p>
+                </div>
+              </div>
+              <span className={`wf-badge ${workflow.status}`}>
+                {statusLabel(workflow.status)}
+              </span>
+            </div>
           {owner && (
             <div className="wf-actions">
               <button
@@ -1294,7 +1540,7 @@ export function Workflows({
             </div>
           )}
           <h3 className="sr-only">Steps & permissions</h3>
-          <WorkflowTimeline definition={definition} />
+          <WorkflowTimeline agents={agents} definition={definition} />
           {owner && (
             <button
               className="wf-wide wf-add-step"
@@ -1412,8 +1658,6 @@ export function Workflows({
             )}
           </details>
         </section>
-      )}
-      {workflow && definition && !draft && (
         <section
           className="wf-panel wf-activity"
           aria-label="Workflow activity"
@@ -1461,7 +1705,7 @@ export function Workflows({
             </div>
           ) : (
             <>
-              <div className="wf-activity-list">
+            <div className="wf-activity-list">
                 {currentSteps.map((s) => {
                   const action = s.action ? JSON.parse(s.action) : null;
                   const output = s.output ? JSON.parse(s.output) : null;
@@ -1508,6 +1752,8 @@ export function Workflows({
                           <ShieldCheck size={18} />
                         ) : status === "failed" ? (
                           <CircleAlert size={17} />
+                        ) : status === "dispatched" || status === "running" ? (
+                          <LoaderCircle size={17} className="wf-spin" />
                         ) : (
                           <CircleDashed size={17} />
                         )}
@@ -1565,7 +1811,10 @@ export function Workflows({
                 )
                 .map((a) => (
                   <div className="wf-approval-callout" key={a.id}>
-                    <h3>Approval required</h3>
+                    <h3>
+                      <ShieldCheck size={16} />
+                      Approval required
+                    </h3>
                     <p>
                       {employeeName(
                         definition.steps[a.position]?.employeeId ||
@@ -1733,7 +1982,10 @@ export function Workflows({
               </details>
             ))}
           </details>
-        </section>
+            </section>
+          </div>
+          )}
+        </div>
       )}
       {!selected && !draft && data.runs.length > 0 && (
         <details className="wf-panel wf-recent">
@@ -1853,7 +2105,13 @@ function AppIcon({ toolkit }: { toolkit?: string }) {
             : GitBranch;
   return <Icon size={18} />;
 }
-function WorkflowTimeline({ definition }: { definition: Definition }) {
+function WorkflowTimeline({
+  definition,
+  agents = [],
+}: {
+  definition: Definition;
+  agents?: Agent[];
+}) {
   const nodes = [
     {
       name: "Trigger",
@@ -1875,6 +2133,11 @@ function WorkflowTimeline({ definition }: { definition: Definition }) {
       {
         name: s.name,
         description: s.instruction,
+        employee:
+          agents.find((a) => a.id === s.employeeId)?.name ||
+          "Assigned employee",
+        employeeRole: agents.find((a) => a.id === s.employeeId)?.role,
+        approval: s.approval || definition.approvalMode === "manual",
         kind: "step",
         toolkit: s.toolkit,
       },
@@ -1883,7 +2146,7 @@ function WorkflowTimeline({ definition }: { definition: Definition }) {
   return (
     <ol className="wf-timeline">
       {nodes.map((node, i) => (
-        <li key={i}>
+        <li key={i} data-kind={node.kind}>
           <span className="wf-step-number">{i + 1}</span>
           <div className="wf-timeline-card">
             <strong>
@@ -1897,6 +2160,21 @@ function WorkflowTimeline({ definition }: { definition: Definition }) {
               {node.name}
             </strong>
             <p>{node.description}</p>
+            {"employee" in node && (
+              <small className="wf-timeline-meta">
+                <AlexAvatar
+                  size={16}
+                  name={node.employee}
+                  role={node.employeeRole}
+                />
+                <span>
+                  {node.employee} · {appName(node.toolkit)} ·{" "}
+                  {node.approval
+                    ? "Approval required for changes"
+                    : "Workflow authorization applies"}
+                </span>
+              </small>
+            )}
           </div>
         </li>
       ))}

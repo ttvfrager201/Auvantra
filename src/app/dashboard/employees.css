@@ -1,0 +1,941 @@
+/* ==========================================================================
+   Employees Directory & Individual Employee Workspace
+   Cohesive floating frosted glass architecture matching Talk to Alex
+   ========================================================================== */
+
+/* ---- Atmospheric Studio Canvas (Directory & Profile Routes Only) ---- */
+.agentos.aurora:has(.ao-directory),
+.agentos.aurora:has(.ao-profile) {
+  padding-top: 10px !important;
+  padding-bottom: 10px !important;
+  background:
+    radial-gradient(ellipse 52% 44% at 14% 12%, rgba(190, 224, 206, 0.52), transparent 64%),
+    radial-gradient(ellipse 44% 40% at 88% 16%, rgba(235, 222, 196, 0.44), transparent 60%),
+    radial-gradient(ellipse 48% 38% at 56% 92%, rgba(206, 225, 232, 0.42), transparent 62%),
+    #f1f2ee !important;
+}
+
+.agentos.aurora:has(.ao-directory) > header,
+.agentos.aurora:has(.ao-profile) > header {
+  margin-bottom: 10px !important;
+  padding-block: 7px;
+}
+
+.agentos.aurora[data-theme="dark"]:has(.ao-directory),
+.agentos.aurora[data-theme="dark"]:has(.ao-profile) {
+  padding-top: 10px !important;
+  padding-bottom: 10px !important;
+  background:
+    radial-gradient(ellipse 50% 42% at 14% 12%, rgba(36, 86, 66, 0.28), transparent 64%),
+    radial-gradient(ellipse 46% 38% at 88% 18%, rgba(56, 72, 102, 0.22), transparent 60%),
+    radial-gradient(ellipse 42% 36% at 52% 94%, rgba(42, 68, 56, 0.18), transparent 62%),
+    #11151a !important;
+}
+
+/* Remove giant dull outer frame box on Directory & Profile */
+.aurora.agentos .ao-content:has(.ao-directory),
+.aurora.agentos .ao-content:has(.ao-profile) {
+  --emp-surface: rgba(255, 255, 255, 0.74);
+  --emp-surface-strong: rgba(255, 255, 255, 0.9);
+  --emp-border: rgba(24, 52, 38, 0.085);
+  --emp-rim: rgba(255, 255, 255, 0.88);
+  --emp-shadow:
+    0 20px 50px -18px rgba(18, 44, 30, 0.1),
+    0 4px 14px -4px rgba(18, 44, 30, 0.04);
+  --emp-subtle: rgba(24, 52, 38, 0.045);
+  --emp-subtle-hover: rgba(24, 52, 38, 0.075);
+
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+.aurora.agentos[data-theme="dark"] .ao-content:has(.ao-directory),
+.aurora.agentos[data-theme="dark"] .ao-content:has(.ao-profile) {
+  --emp-surface: rgba(27, 32, 39, 0.76);
+  --emp-surface-strong: rgba(34, 40, 48, 0.92);
+  --emp-border: rgba(255, 255, 255, 0.09);
+  --emp-rim: rgba(255, 255, 255, 0.07);
+  --emp-shadow:
+    0 22px 54px -16px rgba(0, 0, 0, 0.6),
+    0 4px 16px -4px rgba(0, 0, 0, 0.35);
+  --emp-subtle: rgba(255, 255, 255, 0.055);
+  --emp-subtle-hover: rgba(255, 255, 255, 0.09);
+}
+
+.aurora.agentos .ao-content:has(.ao-profile) {
+  overflow: hidden !important;
+}
+
+.aurora.agentos .w-workspace-body:has(.ao-profile) {
+  height: 100% !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+.aurora.agentos .main-content:has(.ao-directory) {
+  max-width: 1560px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 8px 2px 28px !important;
+}
+
+.aurora.agentos .main-content:has(.ao-profile) {
+  height: 100% !important;
+  min-height: 0 !important;
+  max-width: 1560px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 2px 2px 6px !important;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden !important;
+}
+
+/* ---- Directory Heading Row ---- */
+.aurora.agentos .main-content:has(.ao-directory) > .page-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px 24px;
+  margin: 0 0 16px;
+  padding: 6px 4px 0;
+  border: 0;
+  background: transparent;
+}
+
+.aurora.agentos .main-content:has(.ao-directory) > .page-heading h1 {
+  margin: 0;
+  font-size: clamp(24px, 2.5vw, 31px);
+  font-weight: 460;
+  letter-spacing: -0.036em;
+  line-height: 1.15;
+  color: var(--ui-ink);
+}
+
+.aurora.agentos .main-content:has(.ao-directory) > .page-heading p {
+  margin: 5px 0 0;
+  font-size: 13.5px;
+  color: var(--ui-muted);
+}
+
+.aurora.agentos .main-content:has(.ao-directory) > .page-heading .button.primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 16px;
+  border-radius: 13px;
+  border: 1px solid rgba(23, 76, 53, 0.22);
+  background: var(--ui-accent);
+  color: var(--ui-on-accent);
+  font-size: 13px;
+  font-weight: 560;
+  box-shadow: 0 6px 16px -6px rgba(23, 76, 53, 0.34);
+  transition: transform 150ms ease, filter 150ms ease;
+}
+
+.aurora.agentos .main-content:has(.ao-directory) > .page-heading .button.primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+/* ---- Frosted Control Dock (Search + Filter Pills + Count) ---- */
+.aurora.agentos .ao-directory {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.aurora.agentos .ao-directory-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 9px 12px;
+  border-radius: 18px;
+  background: var(--emp-surface);
+  border: 1px solid var(--emp-border);
+  box-shadow: inset 0 1px 0 var(--emp-rim), 0 8px 24px -16px rgba(18, 44, 30, 0.08);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+}
+
+.aurora.agentos .ao-directory-toolbar .ao-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 260px;
+  min-width: 0;
+  padding: 0 11px;
+  min-height: 36px;
+  border-radius: 11px;
+  background: var(--emp-subtle);
+  border: 1px solid transparent;
+  color: var(--ui-muted);
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.aurora.agentos .ao-directory-toolbar .ao-search-wrap:focus-within {
+  background: var(--emp-surface-strong);
+  border-color: var(--ui-accent);
+}
+
+.aurora.agentos .ao-directory-toolbar .ao-search-wrap input {
+  width: 100%;
+  min-width: 0;
+  border: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  padding: 6px 0 !important;
+  font-size: 13px;
+  color: var(--ui-ink);
+}
+
+.ao-search-clear {
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  padding: 3px;
+  background: transparent;
+  color: var(--ui-muted);
+  cursor: pointer;
+}
+
+.ao-search-clear:hover {
+  color: var(--ui-ink);
+  background: var(--emp-subtle-hover);
+}
+
+.ao-status-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--emp-subtle);
+}
+
+.ao-status-pills button {
+  padding: 5px 12px;
+  border-radius: 9px;
+  border: 0;
+  background: transparent;
+  color: var(--ui-muted);
+  font-size: 12px;
+  font-weight: 520;
+  cursor: pointer;
+  transition: color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.ao-status-pills button:hover {
+  color: var(--ui-ink);
+}
+
+.ao-status-pills button[aria-pressed="true"] {
+  background: var(--emp-surface-strong);
+  color: var(--ui-ink);
+  font-weight: 580;
+  box-shadow: 0 2px 8px -3px rgba(18, 44, 30, 0.14);
+}
+
+.aurora.agentos .ao-directory-toolbar .ao-count {
+  margin-left: auto;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-muted);
+  padding-right: 4px;
+}
+
+/* ---- Teammate Roster Grid (Zero Fake Gradient Blobs) ---- */
+.aurora.agentos .ao-people {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(410px, 1fr));
+  gap: 16px;
+}
+
+.aurora.agentos .ao-people.is-solo {
+  grid-template-columns: minmax(0, 740px);
+}
+
+.aurora.agentos .ao-people:has(> .ao-person:only-child) {
+  max-width: none;
+}
+
+.aurora.agentos .ao-person {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 22px 16px;
+  max-width: none;
+  border-radius: 22px;
+  background: var(--emp-surface);
+  border: 1px solid var(--emp-border);
+  box-shadow: inset 0 1px 0 var(--emp-rim), var(--emp-shadow);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.aurora.agentos .ao-person::after {
+  display: none !important;
+  content: none !important;
+}
+
+.aurora.agentos .ao-person:hover {
+  border-color: color-mix(in srgb, var(--ui-accent) 28%, var(--emp-border));
+}
+
+.aurora.agentos .ao-person-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.ao-person-id-link {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  text-decoration: none;
+  color: inherit;
+}
+
+.ao-person-title {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.aurora.agentos .ao-person-title h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 560;
+  letter-spacing: -0.025em;
+  color: var(--ui-ink);
+  transition: color 140ms ease;
+}
+
+.ao-person-id-link:hover .ao-person-title h2 {
+  color: var(--ui-accent);
+}
+
+.ao-person-sub {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.aurora.agentos .ao-person .ao-role {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ui-muted);
+}
+
+.ao-person-edit {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border: 1px solid var(--emp-border);
+  background: var(--emp-surface-strong);
+  color: var(--ui-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 140ms ease, border-color 140ms ease;
+}
+
+.ao-person-edit:hover {
+  color: var(--ui-ink);
+  border-color: var(--ui-accent);
+}
+
+.aurora.agentos .ao-person .ao-brief {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.62;
+  color: color-mix(in srgb, var(--ui-ink) 84%, var(--ui-muted));
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-width: 68ch;
+}
+
+/* Telemetry Strip Inside Roster Card */
+.ao-person-telemetry {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--emp-border);
+  border: 1px solid var(--emp-border);
+  margin-top: auto;
+}
+
+.ao-telemetry-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 13px;
+  background: color-mix(in srgb, var(--emp-surface-strong) 82%, transparent);
+  min-width: 0;
+}
+
+.ao-telemetry-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--ui-muted);
+}
+
+.ao-telemetry-cell strong {
+  font-size: 12.5px;
+  font-weight: 540;
+  color: var(--ui-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Roster Card Footer Actions */
+.aurora.agentos .ao-person footer.ao-person-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 0 0;
+  margin: 0;
+  border-top: 1px solid var(--emp-border);
+}
+
+.aurora.agentos .ao-person .ao-talk-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 99px;
+  background: var(--ui-accent-soft);
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 26%, transparent);
+  color: var(--ui-accent);
+  font-size: 12.5px;
+  font-weight: 560;
+  text-decoration: none;
+  transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
+}
+
+.aurora.agentos .ao-person .ao-talk-btn:hover {
+  border-color: var(--ui-accent);
+  transform: translateY(-1px);
+}
+
+.aurora.agentos .ao-person .ao-profile-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 99px;
+  font-size: 12.5px;
+  font-weight: 520;
+  color: var(--ui-muted);
+  text-decoration: none;
+  transition: color 140ms ease, background-color 140ms ease;
+}
+
+.aurora.agentos .ao-person .ao-profile-link:hover {
+  color: var(--ui-ink);
+  background: var(--emp-subtle);
+}
+
+.ao-directory-empty {
+  padding: 48px 24px;
+  border-radius: 24px;
+  background: var(--emp-surface);
+  border: 1px solid var(--emp-border);
+  box-shadow: inset 0 1px 0 var(--emp-rim), var(--emp-shadow);
+  backdrop-filter: blur(22px);
+  text-align: center;
+}
+
+/* ==========================================================================
+   Individual Employee Profile Workspace (/dashboard/agents/[id])
+   ========================================================================== */
+.aurora.agentos .ao-profile {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  gap: 12px;
+}
+
+.aurora.agentos .ao-profile-chrome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 10px 16px;
+  border-radius: 22px;
+  background: var(--emp-surface);
+  border: 1px solid var(--emp-border);
+  box-shadow: inset 0 1px 0 var(--emp-rim), var(--emp-shadow);
+  backdrop-filter: blur(26px);
+  -webkit-backdrop-filter: blur(26px);
+  flex-shrink: 0;
+}
+
+.ao-profile-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.aurora.agentos .ao-profile-chrome .ao-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--emp-border);
+  background: var(--emp-surface-strong);
+  color: var(--ui-ink);
+  font-size: 12px;
+  font-weight: 520;
+  text-decoration: none;
+  transition: border-color 140ms ease;
+}
+
+.aurora.agentos .ao-profile-chrome .ao-back:hover {
+  border-color: var(--ui-accent);
+}
+
+.ao-profile-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.aurora.agentos .ao-profile-titles h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ui-ink);
+}
+
+.ao-profile-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+
+.aurora.agentos .ao-profile-chrome .ao-profile-tabs {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: 0;
+  padding: 4px;
+  border-radius: 13px;
+  background: var(--emp-subtle);
+  border: 1px solid var(--emp-border);
+}
+
+.aurora.agentos .ao-profile-chrome .ao-profile-tabs button {
+  padding: 6px 12px;
+  border-radius: 9px;
+  border: 0;
+  background: transparent;
+  color: var(--ui-muted);
+  font-size: 12px;
+  font-weight: 520;
+  cursor: pointer;
+  transition: color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.aurora.agentos .ao-profile-chrome .ao-profile-tabs button:hover {
+  color: var(--ui-ink);
+}
+
+.aurora.agentos .ao-profile-chrome .ao-profile-tabs button[aria-pressed="true"] {
+  background: var(--emp-surface-strong);
+  color: var(--ui-ink);
+  font-weight: 580;
+  box-shadow: 0 2px 8px -3px rgba(18, 44, 30, 0.14);
+}
+
+.ao-profile-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ao-edit-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 11px;
+  border: 1px solid var(--emp-border);
+  background: var(--emp-surface-strong);
+  color: var(--ui-ink);
+  font-size: 12px;
+  font-weight: 540;
+  cursor: pointer;
+  transition: border-color 140ms ease;
+}
+
+.ao-edit-pill:hover {
+  border-color: var(--ui-accent);
+}
+
+/* Main Stage Below Profile Dock */
+.ao-profile-stage {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.aurora.agentos .agent-chat.alex-studio.is-embedded {
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 0 !important;
+  padding: 0 !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  max-width: none !important;
+}
+
+.aurora.agentos .ao-profile-stage .alex-stage {
+  height: 100%;
+  min-height: 0;
+}
+
+/* Non-Chat Profile Tabs (Instructions, Assignments, Activity, Tools) */
+.ao-profile-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px 2px 24px;
+}
+
+.ao-instructions-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(260px, 0.85fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.aurora.agentos .ao-profile-scroll .ao-profile-section {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 22px 24px;
+  border-radius: 22px;
+  background: var(--emp-surface);
+  border: 1px solid var(--emp-border);
+  box-shadow: inset 0 1px 0 var(--emp-rim), var(--emp-shadow);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+
+.aurora.agentos .ao-section-top .exec-ghost-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 13px;
+  border-radius: 99px;
+  border: 1px solid var(--emp-border);
+  background: var(--emp-surface-strong);
+  color: var(--ui-ink);
+  font-size: 12px;
+  font-weight: 540;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.aurora.agentos .ao-section-top .exec-ghost-pill:hover {
+  border-color: var(--ui-accent);
+}
+
+.ao-section-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.ao-section-top h2,
+.aurora.agentos .ao-guardrails h2 {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 580;
+  letter-spacing: -0.02em;
+  color: var(--ui-ink);
+}
+
+.ao-section-sub {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: var(--ui-muted);
+}
+
+.aurora.agentos .ao-profile-section p.ao-instructions {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--ui-ink);
+  white-space: pre-wrap;
+  max-width: 72ch;
+}
+
+.ao-section-danger {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--emp-border);
+}
+
+.ao-remove-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--ui-danger) 28%, var(--emp-border));
+  background: color-mix(in srgb, var(--ui-danger) 7%, transparent);
+  color: var(--ui-danger);
+  font-size: 12px;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.ao-guardrails-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 14px 0 0;
+}
+
+.ao-guardrails-list > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 11px;
+  border-top: 1px solid var(--emp-border);
+}
+
+.ao-guardrails-list dt {
+  font-size: 12.5px;
+  color: var(--ui-muted);
+}
+
+.ao-guardrails-list dd {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-ink);
+}
+
+.ao-ledger-list {
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  border: 1px solid var(--emp-border);
+  overflow: hidden;
+  background: color-mix(in srgb, var(--emp-surface-strong) 82%, transparent);
+}
+
+.aurora.agentos .ao-profile-section .ao-assignment {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-decoration: none;
+  color: inherit;
+}
+
+.aurora.agentos .ao-profile-section .ao-assignment + .ao-assignment {
+  border-top: 1px solid var(--emp-border);
+}
+
+.aurora.agentos .ao-profile-section a.ao-assignment:hover {
+  background: var(--emp-subtle);
+}
+
+.aurora.agentos .ao-profile-section .ao-assignment strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 550;
+  color: var(--ui-ink);
+}
+
+.aurora.agentos .ao-profile-section .ao-assignment small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--ui-muted);
+}
+
+.aurora.agentos .ao-profile-section .ao-profile-event {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  padding: 13px 16px;
+  border: 0;
+  background: transparent;
+}
+
+.aurora.agentos .ao-profile-section .ao-profile-event + .ao-profile-event {
+  border-top: 1px solid var(--emp-border);
+}
+
+.ao-event-dot {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+}
+
+.ao-event-copy strong {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 560;
+  text-transform: capitalize;
+  color: var(--ui-ink);
+}
+
+.ao-event-copy p {
+  margin: 3px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ui-muted);
+}
+
+.ao-profile-event time {
+  font-size: 11px;
+  color: var(--ui-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ao-muted-state {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--ui-muted);
+}
+
+/* ---- Frosted Modals (Create/Edit Employee & Confirm Remove) ---- */
+body:has(.ao-directory) :is(.au-employee-dialog, .au-confirm-dialog),
+body:has(.ao-profile) :is(.au-employee-dialog, .au-confirm-dialog) {
+  background: color-mix(in srgb, var(--ui-surface) 90%, transparent);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  border: 1px solid var(--ui-line);
+  border-radius: 24px;
+  box-shadow: 0 26px 80px -20px rgba(16, 40, 28, 0.28);
+}
+
+/* ---- Responsive Breakpoints ---- */
+@media (max-width: 960px) {
+  .aurora.agentos .ao-people {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ao-instructions-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ao-profile-chrome {
+    gap: 10px;
+  }
+}
+
+@media (max-width: 640px) {
+  .aurora.agentos .main-content:has(.ao-directory) {
+    padding: 4px 2px 24px !important;
+  }
+  .aurora.agentos .ao-person {
+    padding: 16px;
+    border-radius: 18px;
+  }
+  .ao-person-telemetry {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .aurora.agentos .ao-directory-toolbar .ao-count {
+    margin-left: 0;
+  }
+  .aurora.agentos .ao-profile-chrome {
+    padding: 10px 12px;
+    border-radius: 18px;
+    gap: 8px;
+  }
+  .ao-profile-identity {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 8px;
+  }
+  .aurora.agentos .ao-profile-chrome .ao-back span {
+    display: none;
+  }
+  .aurora.agentos .ao-profile-actions {
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+  .ao-edit-pill {
+    padding: 6px 10px;
+  }
+  .ao-edit-pill span {
+    display: none;
+  }
+  .aurora.agentos .ao-profile-chrome .ao-profile-tabs {
+    order: 3;
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .aurora.agentos .ao-profile-chrome .ao-profile-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .aurora.agentos .ao-profile-chrome .ao-profile-tabs button {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .aurora.agentos .ao-profile-section .ao-profile-event {
+    grid-template-columns: 28px minmax(0, 1fr);
+  }
+  .ao-profile-event time {
+    grid-column: 2;
+  }
+}

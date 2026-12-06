@@ -1,6 +1,4 @@
 "use client";
-import { useWorkspaceUsage } from "./workspace-usage";
-import { usageBlocksTask } from "@/lib/usage-visibility";
 import { jobTitle } from "@/lib/job-title";
 
 import { useEffect, useState } from "react";
@@ -31,8 +29,6 @@ export function DashboardOverview({
   onChat,
   onCreate,
 }: Props) {
-  const usage = useWorkspaceUsage();
-  const [draft, setDraft] = useState("");
   const [jobs, setJobs] = useState<Job[]>([]);
   const [apps, setApps] = useState<App[]>([]);
   const [worker, setWorker] = useState<boolean | null>(null);
@@ -101,231 +97,149 @@ export function DashboardOverview({
   const alex =
     agents.find((a) => a.name.toLowerCase() === "alex") ||
     agents.find((a) => a.role === "Supervisor");
-  function workRows(items: Job[], empty: string) {
-    return loading ? (
-      <p className="au-empty" role="status">
-        Checking your team's work...
-      </p>
-    ) : items.length ? (
-      <div className="au-work-rows">
-        {items.slice(0, 5).map((j) => (
-          <Link href={`/dashboard/workflows?job=${j.id}`} key={j.id}>
-            <span className="au-work-icon">
-              {j.status === "completed" ? (
-                <CheckCircle2 size={18} />
-              ) : (
-                <Clock3 size={18} />
-              )}
-            </span>
-            <div>
-              <strong>{jobTitle(j.objective)}</strong>
-              <small>
-                {agents.find((a) => a.id === j.employee_id)?.name ||
-                  "Your employee"}{" "}
-                / {j.status.replaceAll("_", " ")}
-              </small>
-            </div>
-            <ArrowRight size={16} />
-          </Link>
-        ))}
-      </div>
-    ) : (
-      <p className="au-empty">{empty}</p>
-    );
-  }
+  const nextWork = attention[0] || active[0] || completed[0];
   return (
-    <div className="au-home">
-      <header className="au-welcome">
-        <div>
-          <h1>Room for your next big idea.</h1>
-          <p>
-            Welcome back, {name.split(" ")[0]}. Let&apos;s put your team to
-            work.
-          </p>
-        </div>
-        <Link className="button" href="/dashboard/workflows">
-          View all work <ArrowRight size={15} />
-        </Link>
-      </header>
+    <div className="reference-home">
       {error && (
         <p className="au-error" role="alert">
           {error}
         </p>
       )}
-      <div className="au-home-grid">
-        <section className="au-command">
-          <header>
-            <span className="au-identity">
-              {alex?.name.slice(0, 1) || "A"}
-              {alex?.status === "active" && <i />}
+      <section className="reference-hero">
+        <div>
+          <p className="reference-greeting">
+            Welcome back, {name.split(" ")[0]}
+          </p>
+          <h1>
+            Your AI workforce,
+            <br />
+            ready to work.
+          </h1>
+          <p>
+            Assign work, track progress, and get results with Alex and your
+            team.
+          </p>
+          <div className="reference-actions">
+            <Link className="button primary" href="/dashboard/chat">
+              Talk to Alex <ArrowRight size={16} />
+            </Link>
+            {owner && (
+              <Link className="button" href="/dashboard/workflows?new=1">
+                <Plus size={16} /> New job
+              </Link>
+            )}
+          </div>
+        </div>
+        <div className="alex-glass">
+          <span className="alex-glass-avatar">
+            {alex?.name.slice(0, 1) || "A"}
+          </span>
+          <div>
+            <h2>{alex?.name || "Build your team"}</h2>
+            <p>{alex?.role || "Your first AI employee"}</p>
+          </div>
+          <div className="alex-glass-status">
+            <span>
+              {alex
+                ? alex.status === "active"
+                  ? "Available"
+                  : "Paused"
+                : "Ready when you are"}
             </span>
-            <div>
-              <h2>
-                {alex
-                  ? `A little direction. ${alex.name} takes it from here.`
-                  : "Your next task starts here."}
-              </h2>
-              <p>
-                {alex
-                  ? `${alex.name}, your ${alex.role.toLowerCase()}`
-                  : "Create an employee to start assigning work."}
-              </p>
-            </div>
-          </header>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (draft.trim() && !usageBlocksTask(usage.data, "chat"))
-                onChat(draft.trim());
-            }}
-          >
-            <label className="sr-only" htmlFor="workspace-goal">
-              What would you like to get done?
-            </label>
-            <textarea
-              id="workspace-goal"
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              placeholder="What would you like to get done?"
-              rows={3}
-            />
-            <footer>
-              <Link href="/dashboard/integrations">
-                <Plug size={15} />
-                Connected tools
-              </Link>
-              <button
-                className="button primary"
-                disabled={
-                  !draft.trim() ||
-                  !agents.length ||
-                  usageBlocksTask(usage.data, "chat")
-                }
-                type="submit"
-              >
-                Let&apos;s work <ArrowRight size={16} />
-              </button>
-            </footer>
-          </form>
-          {usageBlocksTask(usage.data, "chat") && <p className="au-form-note" role="status">Your plan allowance needs attention. {owner ? <Link href="/dashboard/billing">Review billing and usage</Link> : "Ask your workspace owner to review usage."}</p>}
-          <div className="au-prompts">
-            {[
-              "Help me plan a project",
-              "Explore my connected apps",
-              "Help me prepare a report",
-            ].map((prompt) => (
-              <button key={prompt} onClick={() => setDraft(prompt)}>
-                {prompt}
-                <Plus size={14} />
-              </button>
-            ))}
+            <span className="alex-wave" aria-hidden="true">
+              {[12, 24, 18, 34, 46, 30, 18, 28, 12].map((height, i) => (
+                <i key={i} style={{ height }} />
+              ))}
+            </span>
           </div>
-        </section>
-        <section className="au-team">
-          <header>
-            <h2>Your workforce</h2>
-            <Link href="/dashboard/agents" aria-label="View employees">
-              <ArrowUpRightIcon />
-            </Link>
-          </header>
-          {agents.length ? (
-            agents.slice(0, 3).map((a) => (
-              <Link
-                className="au-teammate"
-                href={`/dashboard/agents/${a.id}`}
-                key={a.id}
-              >
-                <span className="au-person">{a.name.slice(0, 1)}</span>
-                <div>
-                  <strong>{a.name}</strong>
-                  <small>{a.role}</small>
-                </div>
-                <span className="au-availability">
-                  {a.status === "active" ? "Available" : "Paused"}
-                </span>
-              </Link>
-            ))
-          ) : (
-            <p className="au-empty">
-              A name, a role, a clear brief. Build your team one employee at a
-              time.
-            </p>
-          )}
-          {owner && (
-            <button className="au-add" onClick={onCreate}>
-              <Plus size={16} />
-              Add an employee
-            </button>
-          )}
-          <div className="au-app-summary">
-            <Plug size={18} />
-            <div>
-              <strong>
-                {loading
-                  ? "Checking connections..."
-                  : `${apps.length} connected ${apps.length === 1 ? "app" : "apps"}`}
-              </strong>
-              <p>Your team&apos;s tools, in one place.</p>
-            </div>
+          {alex ? (
             <Link
-              href="/dashboard/integrations"
-              aria-label="Manage connected apps"
+              href={`/dashboard/agents/${alex.id}`}
+              className="alex-glass-link"
+              aria-label={`Open ${alex.name}'s profile`}
             >
-              <ArrowRight size={16} />
+              <ArrowRight size={17} />
             </Link>
-          </div>
-        </section>
-        {!!attention.length && (
-          <section className="au-review">
-            <header>
-              <h2>Ready for your attention</h2>
-              <span>{attention.length}</span>
-            </header>
-            {workRows(attention, "")}
-          </section>
-        )}
-        <section className="au-work">
-          <header>
-            <h2>Work in motion</h2>
-            <span>{!loading && active.length ? active.length : ""}</span>
-          </header>
-          {workRows(
-            active,
-            "Nothing in the queue. Give your team a goal above to get things moving.",
+          ) : (
+            owner && (
+              <button className="button" onClick={onCreate}>
+                Add employee
+              </button>
+            )
           )}
-          {worker === false && (
-            <p className="au-empty">
-              The background worker is unavailable. Queued work is saved.
-            </p>
-          )}
-        </section>
-        <section className="au-work">
-          <header>
-            <h2>Recently finished</h2>
-            <Link href="/dashboard/workflows">
-              View results <ArrowRight size={14} />
-            </Link>
-          </header>
-          {workRows(
-            completed,
-            "Completed work will appear here, ready to open and use.",
-          )}
-        </section>
-      </div>
-      <footer className="au-home-footer">
-        <Link href="/dashboard/chat">
-          <MessageSquare size={16} />
-          Open a conversation
-        </Link>
-        {owner && (
-          <Link href="/dashboard/billing">
-            Billing & usage <ArrowRight size={14} />
+        </div>
+      </section>
+      <section
+        className="reference-summaries"
+        aria-label="Workspace work summary"
+      >
+        {[
+          ["Active work", active.length, "In progress", "active"],
+          ["Needs attention", attention.length, "Requires review", "review"],
+          ["Completed", completed.length, "Finished work", "completed"],
+        ].map(([label, count, caption, filter]) => (
+          <Link
+            className="reference-stat"
+            href={`/dashboard/workflows?status=${filter}`}
+            key={label}
+          >
+            <span>
+              <span className="reference-stat-icon">
+                {filter === "completed" ? (
+                  <CheckCircle2 size={18} />
+                ) : (
+                  <Clock3 size={18} />
+                )}
+              </span>
+              {label}
+            </span>
+            <strong>{loading ? "..." : count}</strong>
+            <small>{caption}</small>
           </Link>
+        ))}
+        <div className="reference-continue">
+          <h2>
+            {attention.length
+              ? "Ready for review"
+              : active.length
+                ? "Continue working"
+                : "Your next step"}
+          </h2>
+          {loading ? (
+            <p>Checking your team's work...</p>
+          ) : nextWork ? (
+            <Link href={`/dashboard/workflows?job=${nextWork.id}`}>
+              <p>{jobTitle(nextWork.objective)}</p>
+              <span>
+                {nextWork.status.replaceAll("_", " ")} <ArrowRight size={16} />
+              </span>
+            </Link>
+          ) : (
+            <>
+              <p>
+                Give Alex a goal. Work will appear here as it moves forward.
+              </p>
+              <Link href="/dashboard/chat">
+                Start a conversation <ArrowRight size={16} />
+              </Link>
+            </>
+          )}
+        </div>
+      </section>
+      <div className="reference-home-foot">
+        <Link href="/dashboard/agents">
+          {agents.length} {agents.length === 1 ? "employee" : "employees"}
+        </Link>
+        <Link href="/dashboard/integrations">
+          <Plug size={15} />
+          {loading
+            ? "Checking connections..."
+            : `${apps.length} connected apps`}
+        </Link>
+        {worker === false && (
+          <span role="status">Background worker unavailable</span>
         )}
-      </footer>
+      </div>
     </div>
   );
-}
-function ArrowUpRightIcon() {
-  return <ArrowRight size={17} />;
 }

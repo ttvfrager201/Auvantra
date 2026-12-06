@@ -1,23 +1,134 @@
 "use client";
 import { useState } from "react";
 import {
-  CheckCircle2,
-  ExternalLink,
-  FileText,
-  Mail,
-  ListTodo,
-  Database,
   Activity,
   AlertCircle,
+  ArrowUpRight,
+  CheckCircle2,
+  ChevronRight,
+  Clock3,
+  Database,
+  FileText,
+  ListTodo,
+  Mail,
+  Plug,
+  ShieldAlert,
 } from "lucide-react";
 import {
   normalizedResultSchema,
   cleanNormalizedResult,
+  fieldLabel,
   isTechnicalResultField,
   safeExternalUrl,
   type ResultItem,
 } from "@/lib/tool-result";
 import { chatReceiptSchema, type ChatReceipt } from "@/lib/chat-apps";
+
+function formatToolkitName(slug: string): string {
+  const known: Record<string, string> = {
+    gmail: "Gmail",
+    googledrive: "Google Drive",
+    google_drive: "Google Drive",
+    googlecalendar: "Google Calendar",
+    google_calendar: "Google Calendar",
+    zoho_books: "Zoho Books",
+    zoho_crm: "Zoho CRM",
+    monday: "Monday.com",
+    slack: "Slack",
+    notion: "Notion",
+    github: "GitHub",
+    hubspot: "HubSpot",
+    stripe: "Stripe",
+  };
+  const key = slug.toLowerCase().trim();
+  if (known[key]) return known[key];
+  return slug
+    .replace(/[_-]+/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function formatActionName(name: string, tool: string, toolkit: string): string {
+  const raw = (name || tool || "").trim();
+  if (!raw) return "Action";
+  if (/\s/.test(raw) && /[a-z]/.test(raw)) return raw;
+  const prefix = toolkit.toUpperCase().replace(/[^A-Z0-9]/g, "_");
+  let stripped = raw.toUpperCase();
+  if (prefix && stripped.startsWith(`${prefix}_`)) {
+    stripped = stripped.slice(prefix.length + 1);
+  }
+  const words = stripped
+    .toLowerCase()
+    .split(/[_-]+/)
+    .filter(Boolean);
+  if (!words.length) return raw;
+  words[0] = words[0][0].toUpperCase() + words[0].slice(1);
+  return words.join(" ");
+}
+
+function formatReceiptTime(at: string): string {
+  try {
+    const date = new Date(at);
+    if (Number.isNaN(date.getTime())) return at;
+    return new Intl.DateTimeFormat(undefined, {
+      hour: "numeric",
+      minute: "2-digit",
+    }).format(date);
+  } catch {
+    return at;
+  }
+}
+
+function formatMessageTime(at: string): string {
+  try {
+    const date = new Date(at);
+    if (Number.isNaN(date.getTime())) return at;
+    return new Intl.DateTimeFormat(undefined, {
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    }).format(date);
+  } catch {
+    return at;
+  }
+}
+
+function formatHumanKey(key: string): string {
+  const label = fieldLabel(key).trim();
+  if (!label) return key;
+  return label[0].toUpperCase() + label.slice(1);
+}
+
+function statusTone(
+  value: string,
+): "positive" | "warning" | "danger" | "neutral" {
+  const v = value.trim().toLowerCase();
+  if (["paid", "completed", "approved", "done", "active", "connected", "sent"].includes(v))
+    return "positive";
+  if (["overdue", "failed", "rejected", "declined", "void", "cancelled", "expired"].includes(v))
+    return "danger";
+  if (["open", "pending", "partially paid", "awaiting approval", "in progress", "draft", "unread"].includes(v))
+    return "warning";
+  return "neutral";
+}
+
+function parseApprovalArgs(raw: string): [string, string][] {
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+      return [];
+    return Object.entries(parsed)
+      .filter(([, value]) => value !== undefined && value !== null && value !== "")
+      .map(([key, value]) => [
+        formatHumanKey(key),
+        typeof value === "object"
+          ? "Structured details included"
+          : String(value),
+      ]);
+  } catch {
+    return [];
+  }
+}
 
 function RecordCard({ item }: { item: ResultItem }) {
   const Icon = {
@@ -94,25 +205,38 @@ function RecordCard({ item }: { item: ResultItem }) {
       return field;
     })
     .filter((field) => field !== null);
+
   return (
-    <div className="result-card">
-      <span className="result-icon">
-        <Icon size={17} />
-      </span>
-      <div className="result-card-content">
-        <div className="result-card-title">
+    <div className="result-card exec-record-row">
+      <div className="exec-record-top">
+        <span className="exec-record-lead">
+          <Icon size={15} className="exec-record-icon" aria-hidden="true" />
           {href ? (
-            <a href={href} target="_blank" rel="noopener noreferrer">
-              {item.title}
-              <ExternalLink size={12} />
+            <a
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="exec-record-link"
+            >
+              <span>{item.title}</span>
+              <ArrowUpRight size={13} />
             </a>
           ) : (
-            item.title
+            <span className="exec-record-title">{item.title}</span>
           )}
-          {item.status && <span className="result-badge">{item.status}</span>}
-        </div>
-        {item.description && <p>{item.description}</p>}
-        <dl>
+        </span>
+        {item.status && (
+          <span className={`exec-status-flag is-${statusTone(item.status)}`}>
+            <i aria-hidden="true" />
+            {item.status}
+          </span>
+        )}
+      </div>
+      {item.description && (
+        <p className="exec-record-desc">{item.description}</p>
+      )}
+      {fields.length > 0 && (
+        <dl className="exec-meta-strip">
           {fields.map((f, i) => (
             <div key={i}>
               <dt>{f.label}</dt>
@@ -120,11 +244,12 @@ function RecordCard({ item }: { item: ResultItem }) {
             </div>
           ))}
         </dl>
-      </div>
+      )}
     </div>
   );
 }
 export const ResourceCard = RecordCard;
+
 export function MessageCard({
   item,
   onReply,
@@ -137,97 +262,123 @@ export function MessageCard({
   const [draft, setDraft] = useState("");
   const email = item.email;
   if (!email) return <RecordCard item={item} />;
+  const senderLabel = email.senderName || email.senderEmail || "Sender";
+  const senderInitial = senderLabel.trim().slice(0, 1).toUpperCase() || "M";
+  const mailHref = item.url ? safeExternalUrl(item.url) : undefined;
+
   return (
-    <article className="result-card email-card">
-      <span className="result-icon">
-        <Mail size={17} />
-      </span>
-      <div className="result-card-content">
-        <div className="result-card-title">
-          {item.title}
-          {email.unread === true && (
-            <span className="result-badge">Unread</span>
+    <article
+      className={`result-card email-card exec-email-row ${
+        expanded || drafting ? "is-expanded" : ""
+      }`}
+    >
+      <div className="exec-email-meta">
+        <div className="exec-email-sender">
+          <span className="exec-sender-badge" aria-hidden="true">
+            {senderInitial}
+          </span>
+          <strong>{email.senderName || email.senderEmail}</strong>
+          {email.senderName && email.senderEmail && (
+            <span className="exec-email-address">{email.senderEmail}</span>
           )}
         </div>
-        <div className="email-sender">
-          {email.senderName}
-          {email.senderEmail && (
-            <span>
-              {email.senderName ? ` <${email.senderEmail}>` : email.senderEmail}
+        <div className="exec-email-right">
+          {email.unread === true && (
+            <span className="exec-status-flag is-warning">
+              <i aria-hidden="true" />
+              Unread
             </span>
           )}
+          {email.receivedAt && (
+            <time dateTime={email.receivedAt} suppressHydrationWarning>
+              {formatMessageTime(email.receivedAt)}
+            </time>
+          )}
         </div>
-        {email.receivedAt && (
-          <time dateTime={email.receivedAt} suppressHydrationWarning>
-            {new Date(email.receivedAt).toLocaleString()}
-          </time>
-        )}
-        <p className={expanded ? "email-body" : "email-preview"}>
-          {expanded
-            ? email.body || "Full message content was not returned."
-            : email.preview || "No preview available."}
-        </p>
-        <div className="email-actions">
+      </div>
+
+      <h4 className="exec-email-subject">{item.title}</h4>
+
+      <p className={expanded ? "exec-email-body" : "exec-email-preview"}>
+        {expanded
+          ? email.body || "Full message content was not returned."
+          : email.preview || "No preview available."}
+      </p>
+
+      <div className="email-actions exec-email-actions">
+        <button
+          type="button"
+          className="exec-ghost-pill"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? "Hide full message" : "Read email"}
+        </button>
+        {onReply && email.messageId && email.senderEmail && (
           <button
             type="button"
-            aria-expanded={expanded}
-            onClick={() => setExpanded(!expanded)}
+            className="exec-ghost-pill is-accent"
+            onClick={() => setDrafting(!drafting)}
           >
-            {expanded ? "Collapse" : "Read email"}
+            {drafting ? "Cancel reply" : "Reply"}
           </button>
-          {item.url && (
-            <a
-              href={safeExternalUrl(item.url)}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Open in Gmail <ExternalLink size={12} />
-            </a>
-          )}
-          {onReply && email.messageId && email.senderEmail && (
-            <button type="button" onClick={() => setDrafting(!drafting)}>
-              Reply
-            </button>
-          )}
-        </div>
-        {drafting && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (draft.trim()) {
-                onReply?.(
-                  `Prepare a reply using the connected Gmail tools to message ${email.messageId}${email.threadId ? ` in thread ${email.threadId}` : ""}, addressed to ${email.senderEmail}. Reply body: ${draft.trim()}\nVerify tool capability and permissions. Require the approval card before sending; do not claim it was sent before execution.`,
-                );
-                setDrafting(false);
-              }
-            }}
+        )}
+        {mailHref && (
+          <a
+            className="exec-inline-link"
+            href={mailHref}
+            target="_blank"
+            rel="noopener noreferrer"
           >
-            <label>
-              Reply to {email.senderEmail}
-              <textarea
-                required
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                maxLength={6000}
-              />
-            </label>
-            <button type="submit">Review reply</button>
-            <small>
-              Gmail permissions are checked before sending. Confirm the exact
-              reply in the approval card.
-            </small>
-          </form>
+            <span>Open in Gmail</span>
+            <ArrowUpRight size={12} />
+          </a>
         )}
       </div>
+
+      {drafting && (
+        <form
+          className="email-reply-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (draft.trim()) {
+              onReply?.(
+                `Prepare a reply using the connected Gmail tools to message ${email.messageId}${email.threadId ? ` in thread ${email.threadId}` : ""}, addressed to ${email.senderEmail}. Reply body: ${draft.trim()}\nVerify tool capability and permissions. Require the approval card before sending; do not claim it was sent before execution.`,
+              );
+              setDrafting(false);
+            }
+          }}
+        >
+          <label>
+            <span>Reply to {email.senderEmail}</span>
+            <textarea
+              required
+              placeholder="Write your reply draft…"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              maxLength={6000}
+            />
+          </label>
+          <div className="email-reply-footer">
+            <small>
+              Requires your confirmation in an approval card before sending.
+            </small>
+            <button type="submit" className="exec-approve-primary">
+              Review reply
+            </button>
+          </div>
+        </form>
+      )}
     </article>
   );
 }
 export const TaskCard = RecordCard;
+
 export function MetricCard({ item }: { item: ResultItem }) {
   return (
-    <div className="result-metrics">
+    <div className="result-metrics exec-metric-strip">
       {item.fields.map((f, i) => (
-        <div key={i}>
+        <div key={i} className="exec-metric-cell">
           <span>{f.label}</span>
           <strong>{f.value}</strong>
         </div>
@@ -235,6 +386,7 @@ export function MetricCard({ item }: { item: ResultItem }) {
     </div>
   );
 }
+
 export function DataTable({ items }: { items: ResultItem[] }) {
   const columns = [
     ...new Set(items.flatMap((i) => i.fields.map((f) => f.label))),
@@ -257,11 +409,25 @@ export function DataTable({ items }: { items: ResultItem[] }) {
         <tbody>
           {items.map((item, i) => (
             <tr key={i}>
-              {columns.map((c) => (
-                <td key={c}>
-                  {item.fields.find((f) => f.label === c)?.value ?? "—"}
-                </td>
-              ))}
+              {columns.map((c) => {
+                const value = item.fields.find((f) => f.label === c)?.value ?? "—";
+                const tone =
+                  c.toLowerCase().includes("status") || c.toLowerCase().includes("state")
+                    ? statusTone(value)
+                    : "neutral";
+                return (
+                  <td key={c}>
+                    {tone !== "neutral" && value !== "—" ? (
+                      <span className={`exec-status-flag is-${tone}`}>
+                        <i aria-hidden="true" />
+                        {value}
+                      </span>
+                    ) : (
+                      value
+                    )}
+                  </td>
+                );
+              })}
             </tr>
           ))}
         </tbody>
@@ -269,24 +435,39 @@ export function DataTable({ items }: { items: ResultItem[] }) {
     </div>
   );
 }
+
 export function ActionResult({ receipt }: { receipt: ChatReceipt }) {
+  const pendingApproval = !!receipt.approval;
   return (
     <div
-      className={`result-action ${receipt.successful ? "success" : "failure"}`}
+      className={`result-action ${
+        pendingApproval
+          ? "pending"
+          : receipt.successful
+            ? "success"
+            : "failure"
+      }`}
       role="status"
     >
-      {receipt.successful ? (
-        <CheckCircle2 size={15} />
+      {pendingApproval ? (
+        <Clock3 size={13} />
+      ) : receipt.successful ? (
+        <CheckCircle2 size={13} />
       ) : (
-        <AlertCircle size={15} />
+        <AlertCircle size={13} />
       )}
       <span>
-        {receipt.successful ? "Completed" : "Not completed"}
-        {receipt.error ? ` · ${receipt.error}` : ""}
+        {pendingApproval
+          ? "Awaiting approval"
+          : receipt.successful
+            ? "Completed"
+            : "Not completed"}
+        {!pendingApproval && receipt.error ? ` · ${receipt.error}` : ""}
       </span>
     </div>
   );
 }
+
 export function UniversalToolResult({
   receipt: original,
   onReply,
@@ -297,6 +478,9 @@ export function UniversalToolResult({
   const [replacement, setReplacement] = useState<ChatReceipt | null>(null);
   const [approving, setApproving] = useState(false);
   const [error, setError] = useState("");
+  const [expanded, setExpanded] = useState(false);
+  const [showTech, setShowTech] = useState(false);
+
   const receipt = replacement || original;
   async function approve(mode: "once" | "allow" = "once") {
     if (!receipt.approval || approving) return;
@@ -318,12 +502,11 @@ export function UniversalToolResult({
       setApproving(false);
     }
   }
-  const [expanded, setExpanded] = useState(false);
+
   const parsed = normalizedResultSchema.safeParse(receipt.result);
   const result = parsed.success
     ? { ...parsed, data: cleanNormalizedResult(parsed.data) }
     : parsed;
-  // Also clean receipts saved before transport metadata was filtered server-side.
   const items = (result.success && receipt.successful ? result.data.items : [])
     .map((item) => ({
       ...item,
@@ -340,98 +523,185 @@ export function UniversalToolResult({
         item.url ||
         item.kind !== "record",
     );
-  const visible = expanded ? items : items.slice(0, 5);
+  const visible = expanded ? items : items.slice(0, 6);
   const tabular =
     visible.length > 1 &&
     visible.every((i) => i.kind === "record" && i.title === "Result" && !i.url);
+  const toolkitName = formatToolkitName(receipt.toolkit);
+  const actionTitle = formatActionName(receipt.name, receipt.tool, receipt.toolkit);
+  const approvalArgs = receipt.approval
+    ? parseApprovalArgs(receipt.approval.arguments)
+    : [];
+  const hasLogo = !!receipt.logo && receipt.logo.startsWith("https://");
+  const notice = result.success ? result.data.notice : "";
+  const hasFooter = !!notice || items.length > 6;
+
   return (
     <section
-      className="universal-result"
+      className={`universal-result exec-receipt ${
+        receipt.approval
+          ? "is-approval"
+          : receipt.successful
+            ? "is-success"
+            : "is-failure"
+      }`}
       aria-label={`${receipt.toolkit} results`}
     >
-      <ActionResult receipt={receipt} />
+      <header className="exec-receipt-head">
+        <span className="exec-inline-app" aria-hidden="true">
+          {hasLogo ? (
+            <img
+              src={receipt.logo}
+              alt=""
+              loading="lazy"
+              onError={(e) => {
+                e.currentTarget.style.display = "none";
+              }}
+            />
+          ) : (
+            <Plug size={14} />
+          )}
+        </span>
+        <div className="exec-receipt-title">
+          <strong>{actionTitle}</strong>
+          <span>{toolkitName}</span>
+        </div>
+        <div className="exec-receipt-right">
+          <ActionResult receipt={receipt} />
+          <time
+            className="exec-receipt-time"
+            dateTime={receipt.at}
+            suppressHydrationWarning
+          >
+            {formatReceiptTime(receipt.at)}
+          </time>
+          <button
+            type="button"
+            className="exec-details-btn"
+            aria-expanded={showTech}
+            onClick={() => setShowTech((v) => !v)}
+          >
+            <span>Details</span>
+            <ChevronRight
+              size={12}
+              className={showTech ? "is-open" : ""}
+              aria-hidden="true"
+            />
+          </button>
+        </div>
+      </header>
+
       {receipt.approval && (
         <div className="result-approval">
-          <strong>Review action · {receipt.toolkit}</strong>
-          <p>{receipt.name}</p>
-          <dl>
-            {Object.entries(JSON.parse(receipt.approval.arguments)).map(
-              ([key, value]) => (
-                <div key={key}>
-                  <dt>{key}</dt>
-                  <dd>
-                    {typeof value === "object"
-                      ? "Additional parameters included"
-                      : String(value)}
-                  </dd>
+          <div className="exec-approval-head">
+            <ShieldAlert size={16} />
+            <div>
+              <strong>Review before running in {toolkitName}</strong>
+              <p>Alex prepared this action and paused for your confirmation.</p>
+            </div>
+          </div>
+          {approvalArgs.length > 0 && (
+            <dl className="exec-approval-params">
+              {approvalArgs.map(([label, value]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
                 </div>
-              ),
-            )}
-          </dl>
-          <details>
-            <summary>Review all action parameters</summary>
+              ))}
+            </dl>
+          )}
+          <details className="exec-raw-params">
+            <summary>
+              <ChevronRight size={13} className="exec-disclosure-arrow" />
+              <span>Review all action parameters</span>
+            </summary>
             <pre>{receipt.approval.arguments}</pre>
           </details>
-          <button
-            type="button"
-            disabled={approving}
-            onClick={() => void approve()}
-          >
-            {approving ? "Executing approved action…" : "Approve once"}
-          </button>
-          <button
-            type="button"
-            disabled={approving}
-            onClick={() => void approve("allow")}
-          >
-            Approve & always allow this integration
-          </button>
+          <div className="exec-approval-actions">
+            <button
+              type="button"
+              className="exec-approve-primary"
+              disabled={approving}
+              onClick={() => void approve()}
+            >
+              {approving ? "Executing approved action…" : "Approve once"}
+            </button>
+            <button
+              type="button"
+              className="exec-approve-secondary"
+              disabled={approving}
+              onClick={() => void approve("allow")}
+            >
+              Approve &amp; always allow this integration
+            </button>
+          </div>
           <small>
-            Always allow applies to this account and AI employee. Change it in
-            Integrations. Approval expires after 10 minutes.
+            Always allow applies to this account and AI employee. Approval
+            expires after 10 minutes.
           </small>
         </div>
       )}
-      {error && <p role="alert">{error}</p>}
-      {tabular ? (
-        <DataTable items={visible} />
-      ) : (
-        <div className="result-list">
-          {visible.map((item, i) =>
-            item.kind === "metric" ? (
-              <MetricCard key={i} item={item} />
-            ) : item.email ? (
-              <MessageCard key={i} item={item} onReply={onReply} />
-            ) : (
-              <RecordCard key={i} item={item} />
-            ),
+
+      {error && (
+        <p className="exec-receipt-alert" role="alert">
+          {error}
+        </p>
+      )}
+
+      {(tabular || visible.length > 0) && (
+        <div className="exec-receipt-body">
+          {tabular ? (
+            <DataTable items={visible} />
+          ) : (
+            <div
+              className={`result-list ${visible.length > 1 ? "is-multi" : ""}`}
+            >
+              {visible.map((item, i) =>
+                item.kind === "metric" ? (
+                  <MetricCard key={i} item={item} />
+                ) : item.email ? (
+                  <MessageCard key={i} item={item} onReply={onReply} />
+                ) : (
+                  <RecordCard key={i} item={item} />
+                ),
+              )}
+            </div>
           )}
         </div>
       )}
-      {items.length > 5 && (
-        <button
-          type="button"
-          className="result-show-more"
-          onClick={() => setExpanded(!expanded)}
-        >
-          {expanded ? "Show less" : `Show all ${items.length} results`}
-        </button>
+
+      {hasFooter && (
+        <footer className="exec-receipt-foot">
+          {notice ? <p className="exec-foot-notice">{notice}</p> : <span />}
+          {items.length > 6 && (
+            <button
+              type="button"
+              className="exec-ghost-pill"
+              onClick={() => setExpanded(!expanded)}
+            >
+              {expanded ? "Show fewer" : `Show all ${items.length} results`}
+            </button>
+          )}
+        </footer>
       )}
-      <details>
-        <summary>Technical details</summary>
-        <dl>
-          <div>
-            <dt>App</dt>
-            <dd>{receipt.toolkit}</dd>
-          </div>
-          <div>
-            <dt>Checked at</dt>
-            <dd>{receipt.at}</dd>
-          </div>
-        </dl>
-      </details>
-      {result.success && result.data.notice && (
-        <p className="result-notice">{result.data.notice}</p>
+
+      {showTech && (
+        <div className="exec-tech-drawer">
+          <dl>
+            <div>
+              <dt>App</dt>
+              <dd>{receipt.toolkit}</dd>
+            </div>
+            <div>
+              <dt>Action</dt>
+              <dd>{receipt.tool}</dd>
+            </div>
+            <div>
+              <dt>Checked at</dt>
+              <dd>{receipt.at}</dd>
+            </div>
+          </dl>
+        </div>
       )}
     </section>
   );

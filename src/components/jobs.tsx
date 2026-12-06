@@ -69,6 +69,7 @@ export function Jobs({
 }) {
   const usage = useWorkspaceUsage();
   const [workFilter, setWorkFilter] = useState("all");
+  const [inboxPage, setInboxPage] = useState(0);
   const [workQuery, setWorkQuery] = useState("");
   const [workSort, setWorkSort] = useState("recent");
   const [objective, setObjective] = useState("");
@@ -109,6 +110,11 @@ export function Jobs({
   useEffect(() => {
     const jobId = new URLSearchParams(window.location.search).get("job");
     if (jobId) setSelected(jobId);
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("new") === "1") setComposeOpen(true);
+    const status = params.get("status");
+    if (status && ["active", "review", "completed"].includes(status))
+      setWorkFilter(status);
     let draft: string | null = null;
     try {
       draft = sessionStorage.getItem("auvantra:first-job-draft");
@@ -239,7 +245,8 @@ export function Jobs({
         ? a.created_at.localeCompare(b.created_at)
         : b.updated_at.localeCompare(a.updated_at),
     );
-  const run = snapshot.jobs.find((j) => j.id === selected) || snapshot.jobs[0];
+  useEffect(() => setInboxPage(0), [workQuery, workFilter, workSort]);
+  const run = snapshot.jobs.find((j) => j.id === selected);
   const campaignPreview = useMemo(
     () =>
       run && leadCampaignObjective(run.objective)
@@ -395,12 +402,12 @@ export function Jobs({
           <Sparkles />
         </span>
         <div>
-          <h1>Work &amp; Activity</h1>
+          <h1>Track and review work</h1>
           <p>
             Follow each assignment from the original request through its result.
           </p>
         </div>
-        {run && (
+        {
           <button
             className="jobs-new-button"
             aria-expanded={composeOpen}
@@ -408,7 +415,7 @@ export function Jobs({
           >
             {composeOpen ? "Close composer" : "New job"}
           </button>
-        )}
+        }
       </header>
       {snapshot.worker?.available === false &&
         snapshot.jobs.some(
@@ -426,11 +433,17 @@ export function Jobs({
           {error}
         </p>
       )}
-      {(!run || composeOpen) && (
+      {composeOpen && (
         <section
           className="jobs-panel jobs-composer"
           aria-label="Start an AI job"
         >
+          <div className="jobs-compose-heading">
+            <h2>Give your employee a goal</h2>
+            <button className="button" onClick={() => setComposeOpen(false)}>
+              Cancel
+            </button>
+          </div>
           <label htmlFor="job-objective">What should get done?</label>
           <textarea
             id="job-objective"
@@ -659,7 +672,11 @@ export function Jobs({
           </div>
         </section>
       )}
-      <div className="au-work-filters" aria-label="Find work">
+      <div
+        className="au-work-filters"
+        aria-label="Find work"
+        hidden={!!run || composeOpen}
+      >
         <input
           aria-label="Search jobs"
           placeholder="Find a task or outcome..."
@@ -689,9 +706,9 @@ export function Jobs({
         </select>
       </div>
       <section className="jobs-workspace">
-        <aside className="jobs-list">
+        <aside className="jobs-list" hidden={!!run || composeOpen}>
           <div className="jobs-list-heading">
-            <h2>Your jobs</h2>
+            <h2>Work inbox</h2>
             {!!notifications?.unread.length && (
               <button
                 className="jobs-mark-read"
@@ -702,19 +719,30 @@ export function Jobs({
             )}
           </div>
           {!snapshot.jobs.length && (
-            <p className="jobs-muted">
-              Your first job starts with an objective.
-            </p>
+            <div className="reference-job-empty">
+              <h2>Good work starts with a clear goal.</h2>
+              <p>
+                Give Alex a task. Follow the progress and review the result
+                here.
+              </p>
+              <button
+                className="button primary"
+                onClick={() => setComposeOpen(true)}
+              >
+                Create your first job
+              </button>
+            </div>
           )}
           {!!snapshot.jobs.length && !visibleJobs.length && (
             <p className="jobs-muted">
               No matching work. Try another search or status.
             </p>
           )}
-          {visibleJobs.map((job) => (
+          {visibleJobs.slice(inboxPage * 4, inboxPage * 4 + 4).map((job) => (
             <button
               key={job.id}
               className={job.id === run?.id ? "selected" : ""}
+              data-status={job.status}
               onClick={() => {
                 setSelected(job.id);
                 setEditing(false);
@@ -743,15 +771,41 @@ export function Jobs({
                   />
                 )}
               </span>
+              <p className="inbox-employee">
+                {agents.find((a) => a.id === job.employee_id)?.name ||
+                  "Your employee"}
+              </p>
               <small>
                 {statusLabels[statusFor(job)] || words(job.status)} ·{" "}
                 {job.mode === "review" ? "Review" : "Autopilot"}
               </small>
             </button>
           ))}
+          {visibleJobs.length > 4 && (
+            <div className="market-pagination">
+              <button
+                disabled={!inboxPage}
+                onClick={() => setInboxPage((v) => v - 1)}
+              >
+                Previous
+              </button>
+              <span>
+                Page {inboxPage + 1} of {Math.ceil(visibleJobs.length / 4)}
+              </span>
+              <button
+                disabled={(inboxPage + 1) * 4 >= visibleJobs.length}
+                onClick={() => setInboxPage((v) => v + 1)}
+              >
+                Next
+              </button>
+            </div>
+          )}
         </aside>
         {run && (
           <section className="jobs-panel jobs-activity">
+            <button className="button" onClick={() => setSelected("")}>
+              Back to work inbox
+            </button>
             <div className="jobs-activity-heading">
               <h2>
                 {agents.find((a) => a.id === run.employee_id)?.name ||

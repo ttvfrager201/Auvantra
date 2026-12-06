@@ -33,7 +33,7 @@ type Catalog = {
   permissions: { accountId: string; agentId: string; mode: ApprovalMode }[];
   confirmedSlug?: string | null;
 };
-const PAGE_SIZE = 40;
+const PAGE_SIZE = 5;
 const modes: { value: ApprovalMode; label: string; description: string }[] = [
   {
     value: "read",
@@ -104,7 +104,7 @@ export function Integrations() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("All");
   const [view, setView] = useState<"connected" | "discover" | "permissions">(
-    "connected",
+    "discover",
   );
   const [visible, setVisible] = useState(PAGE_SIZE);
   const [connecting, setConnecting] = useState("");
@@ -192,14 +192,20 @@ export function Integrations() {
   );
   const filtered = useMemo(() => {
     const term = query.toLowerCase().trim();
-    return (data?.apps || []).filter(
-      (app) =>
-        (category === "All" || app.categories.includes(category)) &&
-        (!term ||
-          `${app.name} ${app.slug} ${app.description}`
-            .toLowerCase()
-            .includes(term)),
-    );
+    return [...(data?.apps || [])]
+      .sort(
+        (a, b) =>
+          Number(data?.connected.includes(b.slug)) -
+          Number(data?.connected.includes(a.slug)),
+      )
+      .filter(
+        (app) =>
+          (category === "All" || app.categories.includes(category)) &&
+          (!term ||
+            `${app.name} ${app.slug} ${app.description}`
+              .toLowerCase()
+              .includes(term)),
+      );
   }, [data, query, category]);
   async function connect(slug: string) {
     setConnecting(slug);
@@ -308,8 +314,8 @@ export function Integrations() {
     >
       <header className="integrations-heading">
         <div>
-          <h1 id="integrations-title">Connected apps</h1>
-          <p>Manage your connected apps and AI permissions.</p>
+          <h1 id="integrations-title">Your tools, in one place.</h1>
+          <p>Connect the apps your AI team uses to get work done.</p>
         </div>
         <span className="integrations-marketplace">Marketplace</span>
       </header>
@@ -412,6 +418,23 @@ export function Integrations() {
           </select>
         </div>
       )}
+      {view === "discover" && (
+        <div className="market-categories" aria-label="Browse app categories">
+          {categories.slice(0, 7).map((item) => (
+            <button
+              key={item}
+              aria-pressed={category === item}
+              onClick={() => {
+                setCategory(item);
+                setVisible(PAGE_SIZE);
+              }}
+            >
+              <Blocks size={18} />
+              {item === "All" ? "All applications" : item}
+            </button>
+          ))}
+        </div>
+      )}
       <div
         className="integrations-catalog"
         ref={catalogRef}
@@ -452,7 +475,7 @@ export function Integrations() {
         ) : view === "discover" ? (
           <>
             <div className="integrations-grid">
-              {filtered.slice(0, visible).map((app) => {
+              {filtered.slice(visible - PAGE_SIZE, visible).map((app) => {
                 const account = data?.accounts.find(
                   (account) => account.slug === app.slug,
                 );
@@ -462,7 +485,14 @@ export function Integrations() {
                       <AppIcon app={app} slug={app.slug} />
                       <div>
                         <h3>{app.name}</h3>
-                        <p title={app.description}>{app.description}</p>
+                        {app.description.length > 140 ? (
+                          <details className="app-description">
+                            <summary>About {app.name}</summary>
+                            <p>{app.description}</p>
+                          </details>
+                        ) : (
+                          <p>{app.description}</p>
+                        )}
                       </div>
                     </div>
                     <button
@@ -501,15 +531,27 @@ export function Integrations() {
                 <p>Try another search or category.</p>
               </div>
             )}
-            {visible < filtered.length && (
-              <button
-                className="integrations-more"
-                type="button"
-                onClick={() => setVisible((count) => count + PAGE_SIZE)}
-              >
-                Show more · {(filtered.length - visible).toLocaleString()}{" "}
-                remaining
-              </button>
+            {filtered.length > PAGE_SIZE && (
+              <div className="market-pagination">
+                <button
+                  disabled={visible <= PAGE_SIZE}
+                  onClick={() =>
+                    setVisible((v) => Math.max(PAGE_SIZE, v - PAGE_SIZE))
+                  }
+                >
+                  Previous
+                </button>
+                <span>
+                  Page {Math.ceil(visible / PAGE_SIZE)} of{" "}
+                  {Math.ceil(filtered.length / PAGE_SIZE)}
+                </span>
+                <button
+                  disabled={visible >= filtered.length}
+                  onClick={() => setVisible((v) => v + PAGE_SIZE)}
+                >
+                  Next
+                </button>
+              </div>
             )}
           </>
         ) : data && data.accounts.length > 0 ? (
