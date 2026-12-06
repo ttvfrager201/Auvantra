@@ -6,8 +6,12 @@
 /* ---- Atmospheric Studio Canvas (Automations Route Only) ---- */
 .agentos.aurora:has(.wf-page) {
   color-scheme: light;
+  height: auto !important;
+  min-height: 100dvh;
+  overflow-x: clip !important;
+  overflow-y: visible !important;
   padding-top: 10px !important;
-  padding-bottom: 10px !important;
+  padding-bottom: 24px !important;
   background:
     radial-gradient(ellipse 54% 44% at 14% 12%, rgba(190, 224, 206, 0.52), transparent 64%),
     radial-gradient(ellipse 44% 40% at 88% 16%, rgba(235, 222, 196, 0.44), transparent 60%),
@@ -23,7 +27,7 @@
 .agentos.aurora[data-theme="dark"]:has(.wf-page) {
   color-scheme: dark;
   padding-top: 10px !important;
-  padding-bottom: 10px !important;
+  padding-bottom: 24px !important;
   background:
     radial-gradient(ellipse 50% 42% at 14% 12%, rgba(36, 86, 66, 0.28), transparent 64%),
     radial-gradient(ellipse 46% 38% at 88% 18%, rgba(56, 72, 102, 0.22), transparent 60%),
@@ -54,6 +58,9 @@
   --wf-info-bg: rgba(26, 98, 152, 0.1);
   --wf-info-fg: #155384;
 
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: visible !important;
   background: transparent !important;
   border: 0 !important;
   border-radius: 0 !important;
@@ -269,6 +276,11 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  width: auto !important;
+  overflow: visible !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
   gap: 5px;
   margin: 0 !important;
 }

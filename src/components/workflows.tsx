@@ -136,6 +136,7 @@ export function Workflows({
   const [stage, setStage] = useState(0);
   useEffect(() => {
     document.querySelector(".ao-content")?.scrollTo({ top: 0 });
+    window.scrollTo({ top: 0 });
   }, [stage]);
   const [manualEditing, setManualEditing] = useState(false);
   const [selectedRunId, setSelectedRunId] = useState<string>();
