@@ -17,6 +17,7 @@ import "@/components/workspace-renewal.css";
 import "./talk-to-alex.css";
 import "./employees.css";
 import "./automations.css";
+import "./connected-apps.css";
 
 export default function DashboardLayout({
   children,

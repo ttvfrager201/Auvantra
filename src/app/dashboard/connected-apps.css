@@ -1,0 +1,777 @@
+/* ==========================================================================
+   Connected Apps Marketplace & Permissions Studio
+   Cohesive frosted-glass architecture matching Workspace, Alex, Employees & Automations
+   ========================================================================== */
+
+/* ---- Atmospheric Canvas & Natural Document Scroll ---- */
+.agentos.aurora:has(.integrations-page) {
+  color-scheme: light;
+  height: auto !important;
+  min-height: 100dvh;
+  overflow-x: clip !important;
+  overflow-y: visible !important;
+  padding-top: 10px !important;
+  padding-bottom: 28px !important;
+  background:
+    radial-gradient(ellipse 54% 44% at 14% 12%, rgba(190, 224, 206, 0.52), transparent 64%),
+    radial-gradient(ellipse 44% 40% at 88% 16%, rgba(235, 222, 196, 0.44), transparent 60%),
+    radial-gradient(ellipse 48% 38% at 56% 92%, rgba(206, 225, 232, 0.42), transparent 62%),
+    #f1f2ee !important;
+}
+
+.agentos.aurora:has(.integrations-page) > header {
+  margin-bottom: 10px !important;
+  padding-block: 7px;
+}
+
+.agentos.aurora[data-theme="dark"]:has(.integrations-page) {
+  color-scheme: dark;
+  padding-top: 10px !important;
+  padding-bottom: 28px !important;
+  background:
+    radial-gradient(ellipse 50% 42% at 14% 12%, rgba(36, 86, 66, 0.28), transparent 64%),
+    radial-gradient(ellipse 46% 38% at 88% 18%, rgba(56, 72, 102, 0.22), transparent 60%),
+    radial-gradient(ellipse 42% 36% at 52% 94%, rgba(42, 68, 56, 0.18), transparent 62%),
+    #11151a !important;
+}
+
+.aurora.agentos .ao-content:has(.integrations-page) {
+  --cap-glass: rgba(255, 255, 255, 0.74);
+  --cap-glass-strong: rgba(255, 255, 255, 0.92);
+  --cap-border: rgba(24, 52, 38, 0.088);
+  --cap-border-strong: rgba(24, 52, 38, 0.16);
+  --cap-rim: rgba(255, 255, 255, 0.88);
+  --cap-shadow:
+    0 20px 50px -18px rgba(18, 44, 30, 0.1),
+    0 4px 14px -4px rgba(18, 44, 30, 0.04);
+  --cap-shadow-soft: 0 10px 26px -14px rgba(18, 44, 30, 0.08);
+  --cap-subtle: rgba(24, 52, 38, 0.045);
+  --cap-subtle-hover: rgba(24, 52, 38, 0.08);
+  --cap-ok-bg: rgba(24, 128, 76, 0.1);
+  --cap-ok-fg: #14633a;
+
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+.aurora.agentos[data-theme="dark"] .ao-content:has(.integrations-page) {
+  --cap-glass: rgba(26, 31, 38, 0.76);
+  --cap-glass-strong: rgba(34, 40, 48, 0.92);
+  --cap-border: rgba(255, 255, 255, 0.09);
+  --cap-border-strong: rgba(255, 255, 255, 0.17);
+  --cap-rim: rgba(255, 255, 255, 0.07);
+  --cap-shadow:
+    0 22px 54px -16px rgba(0, 0, 0, 0.6),
+    0 4px 16px -4px rgba(0, 0, 0, 0.35);
+  --cap-shadow-soft: 0 12px 30px -14px rgba(0, 0, 0, 0.45);
+  --cap-subtle: rgba(255, 255, 255, 0.055);
+  --cap-subtle-hover: rgba(255, 255, 255, 0.095);
+  --cap-ok-bg: rgba(74, 200, 134, 0.14);
+  --cap-ok-fg: #8fe3b2;
+}
+
+.aurora.agentos .main-content:has(.integrations-page) {
+  max-width: 1560px !important;
+  width: 100%;
+  margin: 0 auto !important;
+  padding: 8px 2px 32px !important;
+}
+
+.aurora.agentos .integrations-page {
+  width: 100%;
+  max-width: none !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  color: var(--ui-ink);
+}
+
+/* ---- Page Header & Status Badges ---- */
+.aurora.agentos .integrations-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin: 0 0 14px !important;
+  padding: 6px 4px 0 !important;
+  border: 0 !important;
+}
+
+.aurora.agentos .integrations-heading h1 {
+  margin: 0 !important;
+  font-size: clamp(24px, 2.5vw, 31px) !important;
+  font-weight: 460 !important;
+  letter-spacing: -0.036em !important;
+  line-height: 1.15 !important;
+  color: var(--ui-ink);
+}
+
+.aurora.agentos .integrations-heading p {
+  margin: 5px 0 0 !important;
+  font-size: 13.5px !important;
+  color: var(--ui-muted);
+}
+
+.integrations-heading-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.integrations-connected-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--cap-glass);
+  border: 1px solid var(--cap-border);
+  font-size: 12px;
+  color: var(--ui-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.integrations-connected-count strong {
+  color: var(--ui-ink);
+  font-weight: 600;
+}
+
+.integrations-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #22a06b;
+  box-shadow: 0 0 0 3px rgba(34, 160, 107, 0.16);
+}
+
+.aurora.agentos .integrations-marketplace {
+  padding: 6px 12px !important;
+  border-radius: 999px !important;
+  background: var(--cap-subtle) !important;
+  border: 1px solid var(--cap-border);
+  color: var(--ui-muted) !important;
+  font-size: 12px !important;
+  font-weight: 540 !important;
+}
+
+.integrations-plan-banner {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0 0 14px !important;
+  padding: 8px 14px;
+  border-radius: 13px;
+  background: var(--cap-glass);
+  border: 1px solid var(--cap-border);
+  font-size: 12.5px;
+  color: var(--ui-muted);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.integrations-plan-banner a {
+  color: var(--ui-accent);
+  font-weight: 580;
+  text-decoration: none;
+}
+
+.integrations-plan-banner a:hover {
+  text-decoration: underline;
+}
+
+/* ---- Segmented View Switcher (High Contrast in Light & Dark) ---- */
+.aurora.agentos .integrations-views {
+  display: inline-flex !important;
+  flex-wrap: wrap;
+  gap: 5px !important;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 16px !important;
+  padding: 5px !important;
+  border-radius: 15px !important;
+  background: var(--cap-glass) !important;
+  border: 1px solid var(--cap-border) !important;
+  box-shadow: inset 0 1px 0 var(--cap-rim), var(--cap-shadow-soft);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+}
+
+.aurora.agentos .integrations-views button {
+  min-height: 33px !important;
+  padding: 6px 14px !important;
+  border-radius: 11px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--ui-muted) !important;
+  font-size: 13px !important;
+  font-weight: 530 !important;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.aurora.agentos .integrations-views button:hover {
+  background: var(--cap-subtle) !important;
+  color: var(--ui-ink) !important;
+}
+
+.aurora.agentos .integrations-views button[aria-pressed="true"] {
+  background: var(--ui-accent) !important;
+  border-color: rgba(23, 76, 53, 0.25) !important;
+  color: var(--ui-on-accent) !important;
+  font-weight: 580 !important;
+  box-shadow: 0 4px 12px -4px rgba(23, 76, 53, 0.35) !important;
+}
+
+/* ---- Alerts & Feedback Strips ---- */
+.aurora.agentos .integrations-success,
+.aurora.agentos .integrations-confirming,
+.aurora.agentos .integrations-notice,
+.aurora.agentos .integrations-error {
+  border-radius: 15px !important;
+  background: var(--cap-glass-strong);
+  border: 1px solid var(--cap-border);
+  padding: 11px 15px;
+  margin-bottom: 14px;
+  font-size: 13px;
+}
+
+/* ---- Frosted Search + Category Dock ---- */
+.aurora.agentos .integrations-discover-toolbar {
+  display: flex !important;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  margin: 0 0 14px !important;
+  padding: 9px 12px !important;
+  border-radius: 18px !important;
+  background: var(--cap-glass) !important;
+  border: 1px solid var(--cap-border) !important;
+  box-shadow: inset 0 1px 0 var(--cap-rim), var(--cap-shadow-soft);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+}
+
+.aurora.agentos .integrations-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 1 1 320px;
+  min-width: 0;
+  margin: 0 !important;
+  padding: 0 12px !important;
+  min-height: 38px;
+  border-radius: 12px !important;
+  background: var(--cap-subtle) !important;
+  border: 1px solid transparent !important;
+  color: var(--ui-muted);
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.aurora.agentos .integrations-search:focus-within {
+  background: var(--cap-glass-strong) !important;
+  border-color: var(--ui-accent) !important;
+}
+
+.aurora.agentos .integrations-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  padding: 7px 0 !important;
+  font-size: 13.5px !important;
+  color: var(--ui-ink) !important;
+}
+
+.aurora.agentos .integrations-search input:focus {
+  outline: none !important;
+}
+
+.aurora.agentos .integrations-category-select {
+  min-width: 210px;
+  width: auto !important;
+  min-height: 38px;
+  border-radius: 12px !important;
+  border: 1px solid var(--cap-border) !important;
+  background: var(--cap-glass-strong) !important;
+  color: var(--ui-ink) !important;
+  padding: 7px 12px !important;
+  font-size: 13px !important;
+  font-weight: 520;
+  cursor: pointer;
+}
+
+/* ---- Category Pills (Clean Title Case + Contextual Icons) ---- */
+.aurora.agentos .market-categories {
+  display: flex !important;
+  flex-wrap: wrap;
+  gap: 8px !important;
+  margin: 0 0 20px !important;
+}
+
+.aurora.agentos .market-categories button {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 13px !important;
+  border-radius: 12px !important;
+  border: 1px solid var(--cap-border) !important;
+  background: var(--cap-glass) !important;
+  color: var(--ui-muted) !important;
+  font-size: 12.5px !important;
+  font-weight: 530 !important;
+  box-shadow: inset 0 1px 0 var(--cap-rim);
+  cursor: pointer;
+  transition:
+    transform 150ms ease,
+    border-color 150ms ease,
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.aurora.agentos .market-categories button svg {
+  flex-shrink: 0;
+  color: var(--ui-muted);
+  transition: color 150ms ease;
+}
+
+.aurora.agentos .market-categories button:hover {
+  transform: translateY(-1px);
+  background: var(--cap-glass-strong) !important;
+  border-color: var(--cap-border-strong) !important;
+  color: var(--ui-ink) !important;
+}
+
+.aurora.agentos .market-categories button[aria-pressed="true"] {
+  background: var(--cap-glass-strong) !important;
+  border-color: color-mix(in srgb, var(--ui-accent) 44%, transparent) !important;
+  color: var(--ui-ink) !important;
+  font-weight: 590 !important;
+  box-shadow:
+    inset 0 1px 0 var(--cap-rim),
+    0 4px 12px -6px rgba(23, 76, 53, 0.2) !important;
+}
+
+.aurora.agentos .market-categories button[aria-pressed="true"] svg {
+  color: var(--ui-accent);
+}
+
+/* ---- Catalog Section Header ---- */
+.aurora.agentos .integrations-catalog {
+  overflow: visible !important;
+  height: auto !important;
+  max-height: none !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  outline: none;
+}
+
+.aurora.agentos .integrations-list-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 2px 14px !important;
+}
+
+.aurora.agentos .integrations-list-heading h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 580;
+  letter-spacing: -0.02em;
+  color: var(--ui-ink);
+}
+
+.aurora.agentos .integrations-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--cap-border);
+  background: var(--cap-glass);
+  color: var(--ui-muted);
+  font-size: 12px;
+  font-weight: 530;
+  cursor: pointer;
+}
+
+.aurora.agentos .integrations-refresh:hover:not(:disabled) {
+  background: var(--cap-glass-strong);
+  color: var(--ui-ink);
+  border-color: var(--cap-border-strong);
+}
+
+/* ---- 5-Card Architectural App Grid (Zero Orphan Cards on Desktop) ---- */
+.aurora.agentos .integrations-grid {
+  display: grid !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  gap: 14px !important;
+}
+
+.aurora.agentos .integration-card {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  text-align: left !important;
+  min-width: 0;
+  min-height: 222px !important;
+  padding: 18px !important;
+  gap: 12px !important;
+  border-radius: 20px !important;
+  background: var(--cap-glass) !important;
+  border: 1px solid var(--cap-border) !important;
+  box-shadow: inset 0 1px 0 var(--cap-rim), var(--cap-shadow-soft);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  transition:
+    transform 170ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 170ms ease,
+    background-color 170ms ease,
+    box-shadow 170ms ease;
+}
+
+.aurora.agentos .integration-card:hover {
+  transform: translateY(-2px);
+  background: var(--cap-glass-strong) !important;
+  border-color: var(--cap-border-strong) !important;
+  box-shadow: inset 0 1px 0 var(--cap-rim), var(--cap-shadow);
+}
+
+.aurora.agentos .integration-card.is-connected {
+  border-color: color-mix(in srgb, var(--ui-accent) 34%, transparent) !important;
+  background: var(--cap-glass-strong) !important;
+}
+
+.integration-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.aurora.agentos .integration-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px !important;
+  height: 44px !important;
+  flex-shrink: 0;
+  border-radius: 13px !important;
+  background: #ffffff !important;
+  border: 1px solid var(--cap-border);
+  color: var(--ui-accent);
+  box-shadow: 0 3px 10px -4px rgba(18, 44, 30, 0.14);
+}
+
+.aurora.agentos[data-theme="dark"] .integration-icon {
+  background: rgba(255, 255, 255, 0.92) !important;
+  color: #174c35;
+}
+
+.aurora.agentos .integration-icon img {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  border-radius: 5px;
+}
+
+.integration-category-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--cap-subtle);
+  border: 1px solid var(--cap-border);
+  color: var(--ui-muted);
+  font-size: 10.5px;
+  font-weight: 540;
+  max-width: 120px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aurora.agentos .integration-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--cap-ok-bg) !important;
+  border: 1px solid color-mix(in srgb, var(--cap-ok-fg) 22%, transparent);
+  color: var(--cap-ok-fg) !important;
+  font-size: 11px;
+  font-weight: 560;
+  white-space: nowrap;
+}
+
+.aurora.agentos .integration-card-info {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 5px !important;
+  min-width: 0;
+}
+
+.aurora.agentos .integration-card-info h3 {
+  margin: 0;
+  font-size: 15.5px !important;
+  font-weight: 590 !important;
+  letter-spacing: -0.02em;
+  color: var(--ui-ink);
+  line-height: 1.25;
+}
+
+.aurora.agentos .integration-card-info .integration-card-desc {
+  margin: 0 !important;
+  font-size: 12.5px !important;
+  line-height: 1.5 !important;
+  color: var(--ui-muted);
+  display: -webkit-box !important;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden !important;
+  text-overflow: ellipsis;
+  min-height: 37px;
+  white-space: normal !important;
+}
+
+.aurora.agentos .integration-card > button {
+  margin-top: auto !important;
+  align-self: stretch !important;
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 14px !important;
+  border-radius: 11px !important;
+  font-size: 13px !important;
+  font-weight: 560 !important;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, filter 150ms ease;
+}
+
+.aurora.agentos .integration-card > button.is-connect-btn {
+  background: var(--cap-subtle) !important;
+  border: 1px solid var(--cap-border) !important;
+  color: var(--ui-ink) !important;
+}
+
+.aurora.agentos .integration-card > button.is-connect-btn:hover:not(:disabled) {
+  background: var(--ui-accent) !important;
+  border-color: var(--ui-accent) !important;
+  color: var(--ui-on-accent) !important;
+}
+
+.aurora.agentos .integration-card > button.is-connected-btn {
+  background: var(--cap-subtle) !important;
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 28%, transparent) !important;
+  color: var(--ui-ink) !important;
+}
+
+.aurora.agentos .integration-card > button.is-connected-btn:hover:not(:disabled) {
+  background: var(--cap-subtle-hover) !important;
+  border-color: var(--ui-accent) !important;
+}
+
+/* ---- Pagination ---- */
+.aurora.agentos .market-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 22px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-muted);
+}
+
+.aurora.agentos .market-pagination button {
+  min-height: 34px;
+  padding: 6px 14px;
+  border-radius: 11px;
+  border: 1px solid var(--cap-border);
+  background: var(--cap-glass);
+  color: var(--ui-ink);
+  font-size: 12.5px;
+  font-weight: 540;
+  cursor: pointer;
+}
+
+.aurora.agentos .market-pagination button:hover:not(:disabled) {
+  background: var(--cap-glass-strong);
+  border-color: var(--cap-border-strong);
+}
+
+/* ---- Connected Apps & Permissions List Rows ---- */
+.aurora.agentos .integrations-permissions-intro {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 14px;
+  padding: 11px 15px;
+  border-radius: 14px;
+  background: var(--cap-glass);
+  border: 1px solid var(--cap-border);
+  font-size: 13px;
+  color: var(--ui-muted);
+}
+
+.aurora.agentos .integration-account-list {
+  display: grid;
+  gap: 10px;
+}
+
+.aurora.agentos .integration-connected-row {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 16px 20px !important;
+  border-radius: 18px !important;
+  background: var(--cap-glass) !important;
+  border: 1px solid var(--cap-border) !important;
+  box-shadow: inset 0 1px 0 var(--cap-rim), var(--cap-shadow-soft);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+}
+
+.aurora.agentos .integration-connected-row .integration-card-info {
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 14px !important;
+}
+
+.aurora.agentos .integration-connected-row .integration-card-info p {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--ui-muted);
+}
+
+.aurora.agentos .integration-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.aurora.agentos .integration-row-actions > button {
+  min-height: 34px;
+  padding: 6px 14px;
+  border-radius: 11px;
+  border: 1px solid var(--cap-border);
+  background: var(--cap-glass-strong);
+  color: var(--ui-ink);
+  font-size: 12.5px;
+  font-weight: 560;
+  cursor: pointer;
+}
+
+.aurora.agentos .integration-row-actions > button:hover {
+  border-color: var(--ui-accent);
+}
+
+/* ---- Empty States & Manage Dialog ---- */
+.aurora.agentos .integrations-empty {
+  max-width: 560px;
+  margin: 28px auto;
+  padding: 36px 28px;
+  border-radius: 24px;
+  background: var(--cap-glass);
+  border: 1px solid var(--cap-border);
+  box-shadow: inset 0 1px 0 var(--cap-rim), var(--cap-shadow);
+  text-align: center;
+}
+
+.aurora.agentos .integrations-empty button {
+  margin-top: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 18px;
+  border-radius: 12px;
+  border: 1px solid rgba(23, 76, 53, 0.24);
+  background: var(--ui-accent);
+  color: var(--ui-on-accent);
+  font-size: 13px;
+  font-weight: 570;
+  cursor: pointer;
+}
+
+.aurora.agentos .integration-manage-dialog {
+  background: color-mix(in srgb, var(--ui-surface) 92%, transparent) !important;
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  border: 1px solid var(--cap-border-strong) !important;
+  border-radius: 24px !important;
+}
+
+.integration-agent-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 560;
+}
+
+.aurora.agentos .integration-dialog-footer .integration-save {
+  background: var(--ui-accent) !important;
+  border: 1px solid rgba(23, 76, 53, 0.24) !important;
+  color: var(--ui-on-accent) !important;
+  border-radius: 12px !important;
+  font-weight: 570;
+}
+
+.aurora.agentos .integration-dialog-footer .integration-save:disabled {
+  background: var(--cap-subtle) !important;
+  border-color: var(--cap-border) !important;
+  color: var(--ui-muted) !important;
+  opacity: 0.72;
+}
+
+.aurora.agentos .integration-dialog-footer .integration-disconnect {
+  border-radius: 12px !important;
+}
+
+/* ---- Responsive Breakpoints ---- */
+@media (max-width: 1220px) {
+  .aurora.agentos .integrations-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 820px) {
+  .aurora.agentos .integrations-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 560px) {
+  .aurora.agentos .main-content:has(.integrations-page) {
+    padding: 4px 2px 24px !important;
+  }
+  .aurora.agentos .integrations-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .aurora.agentos .integrations-category-select {
+    width: 100% !important;
+  }
+  .aurora.agentos .integrations-views {
+    width: 100%;
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .aurora.agentos .integrations-views button {
+    padding: 7px 6px !important;
+    font-size: 12px !important;
+    text-align: center;
+  }
+}

@@ -127,7 +127,9 @@ css +=
   "\n" +
   readFileSync("src/app/dashboard/employees.css", "utf8") +
   "\n" +
-  readFileSync("src/app/dashboard/automations.css", "utf8");
+  readFileSync("src/app/dashboard/automations.css", "utf8") +
+  "\n" +
+  readFileSync("src/app/dashboard/connected-apps.css", "utf8");
 writeFileSync(out + "/qa.css", css);
 let storedWorkflow;
 const proposed = {

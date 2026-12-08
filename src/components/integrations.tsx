@@ -4,22 +4,27 @@ import * as Dialog from "@radix-ui/react-dialog";
 import {
   ArrowRight,
   Blocks,
-  Bot,
+  Calculator,
   CalendarDays,
   Check,
+  FileText,
   GitFork,
   HardDrive,
   Loader2,
   Mail,
+  Megaphone,
+  MessageSquare,
   Plug,
   RefreshCw,
   Search,
   ShieldCheck,
+  Sparkles,
   Unplug,
   X,
 } from "lucide-react";
 import type { IntegrationApp } from "@/lib/integrations";
 import type { ApprovalMode } from "@/lib/integration-permissions";
+import { AlexAvatar } from "./alex-avatar";
 
 type Account = { id: string; slug: string; status: string; label?: string };
 type Catalog = {
@@ -56,6 +61,57 @@ const modes: { value: ApprovalMode; label: string; description: string }[] = [
     description: "Cannot read data or make changes.",
   },
 ];
+const CATEGORY_ACRONYMS = new Set([
+  "ai",
+  "crm",
+  "erp",
+  "hr",
+  "api",
+  "sql",
+  "cms",
+  "sms",
+  "seo",
+  "lms",
+  "bi",
+  "it",
+  "b2b",
+  "ui",
+  "ux",
+  "iot",
+  "ml",
+  "hris",
+  "pos",
+]);
+
+function formatCategoryLabel(raw: string): string {
+  if (!raw || raw === "All") return "All";
+  return raw
+    .trim()
+    .replace(/[_-]+/g, " ")
+    .split(/\s+/)
+    .map((word) => {
+      const lower = word.toLowerCase();
+      if (CATEGORY_ACRONYMS.has(lower)) return lower.toUpperCase();
+      if (word === "&") return "&";
+      return lower.charAt(0).toUpperCase() + lower.slice(1);
+    })
+    .join(" ");
+}
+
+function CategoryIcon({ category }: { category: string }) {
+  const key = category.toLowerCase();
+  if (/^ai\b|agent|assistant|chatbot/.test(key)) return <Sparkles size={15} />;
+  if (/account|finance|billing|payment|payroll/.test(key))
+    return <Calculator size={15} />;
+  if (/ads|marketing|growth|analytics/.test(key))
+    return <Megaphone size={15} />;
+  if (/communicat|chat|messag|email|support/.test(key))
+    return <MessageSquare size={15} />;
+  if (/content|doc|file|productiv|note|task/.test(key))
+    return <FileText size={15} />;
+  return <Blocks size={15} />;
+}
+
 function AppIcon({ app, slug }: { app?: IntegrationApp; slug: string }) {
   const identity = `${slug} ${app?.name || ""}`.toLowerCase();
   const Icon = /gmail|email|outlook/.test(identity)
@@ -186,7 +242,9 @@ export function Integrations() {
   const categories = useMemo(
     () => [
       "All",
-      ...[...new Set(data?.apps.flatMap((app) => app.categories) || [])].sort(),
+      ...[
+        ...new Set(data?.apps.flatMap((app) => app.categories || []) || []),
+      ].sort(),
     ],
     [data],
   );
@@ -200,9 +258,10 @@ export function Integrations() {
       )
       .filter(
         (app) =>
-          (category === "All" || app.categories.includes(category)) &&
+          (category === "All" ||
+            (app.categories || []).includes(category)) &&
           (!term ||
-            `${app.name} ${app.slug} ${app.description}`
+            `${app.name} ${app.slug} ${app.description || ""}`
               .toLowerCase()
               .includes(term)),
       );
@@ -317,13 +376,23 @@ export function Integrations() {
           <h1 id="integrations-title">Your tools, in one place.</h1>
           <p>Connect the apps your AI team uses to get work done.</p>
         </div>
-        <span className="integrations-marketplace">Marketplace</span>
+        <div className="integrations-heading-meta">
+          {data?.connected.length ? (
+            <span className="integrations-connected-count">
+              <span className="integrations-live-dot" aria-hidden="true" />
+              <strong>{data.connected.length}</strong> connected
+            </span>
+          ) : null}
+          <span className="integrations-marketplace">App directory</span>
+        </div>
       </header>
       {data?.plan === "free" && (
-        <p role="status">
-          Free: {data.connected.length} / {data.applicationLimit} connected app.
-          You can explore every integration. Disconnect an app to switch, or{" "}
-          <a href="/dashboard/billing">upgrade for more connections</a>.
+        <p className="integrations-plan-banner" role="status">
+          <span>
+            Free plan: {data.connected.length} / {data.applicationLimit} connected
+            app. Disconnect an app to switch, or{" "}
+            <a href="/dashboard/billing">upgrade for more connections</a>.
+          </span>
         </p>
       )}
       <nav className="integrations-views" aria-label="Integration views">
@@ -412,7 +481,7 @@ export function Integrations() {
           >
             {categories.map((item) => (
               <option key={item} value={item}>
-                {item === "All" ? "All categories" : item}
+                {item === "All" ? "All categories" : formatCategoryLabel(item)}
               </option>
             ))}
           </select>
@@ -429,8 +498,8 @@ export function Integrations() {
                 setVisible(PAGE_SIZE);
               }}
             >
-              <Blocks size={18} />
-              {item === "All" ? "All applications" : item}
+              <CategoryIcon category={item} />
+              {item === "All" ? "All applications" : formatCategoryLabel(item)}
             </button>
           ))}
         </div>
@@ -479,24 +548,40 @@ export function Integrations() {
                 const account = data?.accounts.find(
                   (account) => account.slug === app.slug,
                 );
+                const primaryCategory = app.categories?.[0]
+                  ? formatCategoryLabel(app.categories[0])
+                  : "";
                 return (
-                  <article className="integration-card" key={app.slug}>
-                    <div className="integration-card-info">
+                  <article
+                    className={`integration-card ${account ? "is-connected" : ""}`}
+                    key={app.slug}
+                  >
+                    <div className="integration-card-top">
                       <AppIcon app={app} slug={app.slug} />
-                      <div>
-                        <h3>{app.name}</h3>
-                        {app.description.length > 140 ? (
-                          <details className="app-description">
-                            <summary>About {app.name}</summary>
-                            <p>{app.description}</p>
-                          </details>
-                        ) : (
-                          <p>{app.description}</p>
-                        )}
-                      </div>
+                      {account ? (
+                        <span className="integration-status">
+                          <Check size={11} />
+                          Connected
+                        </span>
+                      ) : primaryCategory ? (
+                        <span className="integration-category-pill">
+                          {primaryCategory}
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="integration-card-info">
+                      <h3>{app.name}</h3>
+                      <p
+                        className="integration-card-desc"
+                        title={app.description}
+                      >
+                        {app.description ||
+                          `Connect ${app.name} to use with your AI team.`}
+                      </p>
                     </div>
                     <button
                       type="button"
+                      className={account ? "is-connected-btn" : "is-connect-btn"}
                       disabled={
                         (!account && app.noAuth) || !!connecting || managing
                       }
@@ -679,8 +764,8 @@ export function Integrations() {
                     className="integration-agent-card"
                     disabled={managing}
                   >
-                    <legend>
-                      <Bot size={13} />
+                    <legend className="integration-agent-legend">
+                      <AlexAvatar size={18} name={agent.name} />
                       {agent.name}
                     </legend>
                     {modes.map((mode) => (
