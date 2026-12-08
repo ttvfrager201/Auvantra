@@ -97,7 +97,7 @@ export function AuthForm({
           ) : (
             <form onSubmit={submit} className={styles.form}>
               {signup && (
-                <>
+                <div className={styles.nameRow}>
                   <label>
                     Your name
                     <input
@@ -120,7 +120,7 @@ export function AuthForm({
                       autoComplete="organization"
                     />
                   </label>
-                </>
+                </div>
               )}
               <label>
                 Email
