@@ -1,7 +1,9 @@
+import { validateToolArguments } from "../../workflows/tool-contract";
 import { requiresSensitiveConfirmation } from "../../tool-risk";
 import { actionHash } from "../dispatch";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { afterOccurrence } from "../ownership";
 import { scheduleSchema, nextSchedule } from "../../workflows/schema";
 import { deterministicIntent, enforcePolicy } from "../../intent-policy";
 import { cleanData } from "../alex/context";
@@ -42,10 +44,10 @@ export interface Spec {
   estimatedMicros: number | null;
   legacy?: Json;
 }
-export async function settings(db: Queries, org: string) {
+export async function settings(db: Queries, org: string, draining = false) {
   const [row] = await db.query<{ limits: unknown }>(
-    "select limits from public.rt_automation_flags where org_id=$1 and enabled",
-    [org],
+    "select limits from public.rt_automation_flags where org_id=$1 and enabled and ($2 or not exists(select 1 from public.rt_rollout where org_id=$1 and (halted or not automations)))",
+    [org, draining],
   );
   return row ? LimitsSchema.parse(row.limits) : null;
 }
@@ -137,6 +139,7 @@ export function compile(
   };
 }
 export interface Version {
+  source_key?: string;
   created_at?: Date | number;
   id: string;
   workflow_id: string;
@@ -155,7 +158,7 @@ export async function version(
   lock = false,
 ) {
   const [v] = await tx.query<Version>(
-    `select v.*,w.lifecycle,w.agent_id,w.current_version,w.pending_version from public.rt_workflow_versions v join public.rt_workflows w on (w.org_id,w.id)=(v.org_id,v.workflow_id) where v.org_id=$1 and w.owner_id=$2 and w.owner_id=public.rt_subject($1) and v.id=$3 ` +
+    `select v.*,w.source_key,w.lifecycle,w.agent_id,w.current_version,w.pending_version from public.rt_workflow_versions v join public.rt_workflows w on (w.org_id,w.id)=(v.org_id,v.workflow_id) where v.org_id=$1 and w.owner_id=$2 and w.owner_id=public.rt_subject($1) and v.id=$3 ` +
       (lock ? "for update of w" : ""),
     [o.org, o.user, id],
   );
@@ -316,11 +319,30 @@ export async function activate(
       "update public.rt_workflows set lifecycle='active' where org_id=$1 and id=$2",
       [o.org, v.workflow_id],
     );
-    if (v.spec.trigger.kind === "schedule")
+    if (v.spec.trigger.kind === "schedule") {
+      const schedule = v.spec.trigger.schedule;
+      let next = nextSchedule(schedule, now);
+      if (v.source_key?.startsWith("import/") && schedule.kind === "interval") {
+        const [source] = await tx.query<{ anchor: string | number | null }>(
+          `select i.details->'data'->'next_at' anchor from public.rt_automation_imports m join public.rt_automation_imports i on i.org_id=m.org_id and i.owner_id=m.owner_id and m.source='version/'||i.source and m.source_key=i.source_key where m.org_id=$1 and m.owner_id=$2 and m.details->>'version'=$3`,
+          [o.org, o.user, id],
+        );
+        if (source) {
+          const anchor =
+            typeof source.anchor === "number"
+              ? source.anchor
+              : Date.parse(source.anchor ?? "");
+          if (!Number.isFinite(anchor))
+            throw new Error("Review the imported interval schedule anchor");
+          next =
+            anchor >= now ? anchor : afterOccurrence(schedule, anchor, now);
+        }
+      }
       await tx.query(
         "update public.rt_triggers set next_fire_at=$3 where org_id=$1 and workflow_version_id=$2",
-        [o.org, id, new Date(nextSchedule(v.spec.trigger.schedule, now))],
+        [o.org, id, new Date(next)],
       );
+    }
   });
 }
 export async function suspend(
@@ -345,7 +367,14 @@ export async function suspend(
 }
 export const recurringReviewSchema = z.object({
   node: z.string(),
-  actionHash: z.string().length(64),
+  actionHash: z.string().length(64).optional(),
+  constraints: z
+    .strictObject({
+      destinations: z.record(z.string(), z.string().min(1)),
+      operations: z.array(z.record(z.string(), z.json())).min(1).max(32),
+      limit: z.number().int().min(1).max(100),
+    })
+    .optional(),
   expiresAt: z.iso.datetime(),
 });
 function containsBinding(value: Json): boolean {
@@ -371,12 +400,12 @@ export function authorizeRecurring(
       v.lifecycle !== "active" ||
       v.current_version !== id ||
       v.spec_hash !== digest ||
-      n?.kind !== "call" ||
+      !(n?.kind === "call" || (input.constraints && n?.kind === "map")) ||
       n.effect !== "WRITE" ||
       v.spec.legacy ||
-      requiresSensitiveConfirmation(n.action.tool) ||
-      containsBinding(n.action.args) ||
-      actionHash(n.action, n.action.args) !== input.actionHash ||
+      requiresSensitiveConfirmation(
+        (n.kind === "map" ? n.template : n.action).tool,
+      ) ||
       v.spec.plan.nodes.some((p) => p.kind === "approval")
     )
       throw new Error("Review this action on each run");
@@ -386,6 +415,35 @@ export function authorizeRecurring(
       until > Date.now() + 30 * 86400000
     )
       throw new Error("Recurring approval must expire within 30 days");
+    const a = n.kind === "map" ? n.template : n.action;
+    if (input.constraints) {
+      const c = input.constraints,
+        fields = Object.entries(c.destinations);
+      if (input.actionHash || !fields.length)
+        throw new Error(
+          "Explicit destinations and concrete operations required",
+        );
+      const t = catalogTool(await loadCatalog(tx, o.org), a);
+      if (!t || classification(t) !== "WRITE")
+        throw new Error("Unverified tool");
+      const hashes = c.operations.map((args) => {
+        if (
+          containsBinding(args) ||
+          hash(args) !== hash(cleanData(args)) ||
+          fields.some(([k, v]) => !Object.hasOwn(args, k) || args[k] !== v)
+        )
+          throw new Error("Operation outside reviewed destination");
+        validateToolArguments(t.schema, args);
+        return actionHash(a, args);
+      });
+      await tx.query(
+        "insert into public.rt_bound_grants(org_id,version_id,node_id,reviewer,allowed,action_limit,expires_at) values($1,$2,$3,$4,$5,$6,$7)",
+        [o.org, id, n.id, o.user, hashes, c.limit, input.expiresAt],
+      );
+      return;
+    }
+    if (containsBinding(a.args) || actionHash(a, a.args) !== input.actionHash)
+      throw new Error("Review this operation");
     await tx.query(
       "insert into public.rt_recurring_approvals(org_id,version_id,node_id,action_hash,reviewer,expires_at) values($1,$2,$3,$4,$5,$6) on conflict do nothing",
       [o.org, id, n.id, input.actionHash, o.user, input.expiresAt],

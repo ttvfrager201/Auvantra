@@ -1,3 +1,4 @@
+import { afterOccurrence } from "../runtime/ownership";
 import { deterministicIntent, enforcePolicy } from "../intent-policy";
 import type { ExecutionDiagnostic } from "../execution-diagnostic";
 import { randomUUID, createHash } from "node:crypto";
@@ -247,14 +248,18 @@ export class WorkflowStore {
       .prepare("SELECT * FROM wf_runs WHERE workflow_id=? AND request_key=?")
       .get(w.id, key) as Run;
   }
-  schedule() {
+  dueSchedules() {
+    return this.database
+      .prepare(
+        "SELECT w.*,v.definition FROM wf_definitions w JOIN wf_versions v ON v.workflow_id=w.id AND v.version=w.version WHERE status='active' AND next_at<=? LIMIT 100",
+      )
+      .all(this.now()) as Workflow[];
+  }
+  schedule(eligible?: Map<string, boolean>) {
     this.atomic(() => {
-      const rows = this.database
-        .prepare(
-          "SELECT w.*,v.definition FROM wf_definitions w JOIN wf_versions v ON v.workflow_id=w.id AND v.version=w.version WHERE status='active' AND next_at<=? LIMIT 100",
-        )
-        .all(this.now()) as Workflow[];
-      for (const w of rows) {
+      for (const w of this.dueSchedules()) {
+        const occurrence = w.id + "/" + w.next_at;
+        if (eligible && !eligible.has(occurrence)) continue;
         const policy = deterministicIntent(w.definition);
         if (policy && policy.category === "BLOCKED") {
           this.database
@@ -269,11 +274,15 @@ export class WorkflowStore {
             "SELECT 1 FROM wf_runs WHERE workflow_id=? AND status IN ('queued','running','waiting_approval') LIMIT 1",
           )
           .get(w.id);
-        if (!pending) this.enqueueInside(w, "schedule:" + w.next_at);
+        if (!pending && (!eligible || eligible.get(occurrence)))
+          this.enqueueInside(w, "schedule:" + w.next_at);
         const d = definitionSchema.parse(JSON.parse(w.definition));
         this.database
           .prepare("UPDATE wf_definitions SET next_at=? WHERE id=?")
-          .run(nextSchedule(d.schedule!, this.now()), w.id);
+          .run(
+            afterOccurrence(d.schedule!, Number(w.next_at), this.now()),
+            w.id,
+          );
       }
     });
   }

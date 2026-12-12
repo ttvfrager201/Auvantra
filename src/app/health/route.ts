@@ -1,3 +1,5 @@
+import { statSync } from "node:fs";
+import path from "node:path";
 import { backendOrigin, runtimeRole } from "@/lib/deployment";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,6 +17,21 @@ export async function GET() {
     } else {
       const { workflowStore, workerDatabase } =
         await import("@/lib/workflows/services");
+      if (process.env.AUVANTRA_RUNTIME_WORKERS === "1") {
+        for (const name of ["chat", "automation"]) {
+          if (
+            Date.now() -
+              statSync(
+                path.join(
+                  process.env.AGENTOS_DATA_DIR!,
+                  "runtime-" + name + ".heartbeat",
+                ),
+              ).mtimeMs >
+            180000
+          )
+            throw new Error("Runtime worker unavailable");
+        }
+      }
       const store = workflowStore();
       if (!store.health().available) throw new Error("Worker unavailable");
       const queues = store.database

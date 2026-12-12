@@ -1,3 +1,8 @@
+import { after } from "next/server";
+import { shadowPlan } from "@/lib/runtime/shadow";
+import { liveServices } from "@/lib/runtime/alex/live";
+import { chatKey, routeOwner } from "@/lib/runtime/ownership";
+import { memberDb } from "@/lib/runtime/member-db";
 import {
   enabled,
   postTurn,
@@ -214,7 +219,15 @@ export async function POST(req: Request) {
     await workspaceEntitlement(workerDatabase(), user);
     bindModelScope(user, input.requestId);
     rateLimit("gemini-chat:" + user.id, 5);
-    if (await enabled(db, user.orgId))
+    if (
+      (await routeOwner(
+        memberDb(user.id),
+        user.orgId,
+        chatKey(user.id, input.conversationId, input.requestId),
+        (await enabled(db, user.orgId)) ? "runtime" : "legacy",
+        { conversation: input.conversationId, request: input.requestId },
+      )) === "runtime"
+    )
       return await postTurn(req, user, db, input);
     const intent = await classifyIntent(input.input, signal);
     if (
@@ -292,6 +305,36 @@ export async function POST(req: Request) {
         "A response is already in progress. Please wait before retrying.",
         409,
       );
+    const shadowDb = memberDb(user.id);
+    const [shadow] = await shadowDb.query(
+      "select org_id from public.rt_rollout where org_id=$1 and shadow and not halted and shadow_cap>0",
+      [user.orgId],
+    );
+    if (shadow)
+      after(async () => {
+        try {
+          await shadowPlan(
+            shadowDb,
+            {
+              org: user.orgId,
+              user: user.id,
+              agent: input.agentId,
+              conversation: input.conversationId,
+              request: input.requestId,
+              objective: input.input,
+            },
+            async (l) => {
+              const services = await liveServices(shadowDb, l, false, true);
+              return {
+                authority: await services.authority(user.orgId),
+                transport: services.gateway!,
+              };
+            },
+          );
+        } catch {
+          console.error("Shadow evaluation unavailable");
+        }
+      });
     const turn = registerChatTurn({
       orgId: user.orgId,
       userId: user.id,

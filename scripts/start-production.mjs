@@ -1,5 +1,11 @@
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, accessSync, constants } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  accessSync,
+  constants,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 
 // Keep both processes in one Railway service so their SQLite transactions share a volume.
@@ -48,6 +54,37 @@ function shutdown(code) {
 }
 for (const signal of ["SIGTERM", "SIGINT"])
   process.on(signal, () => shutdown(0));
+const runtimeWorkers = process.env.AUVANTRA_RUNTIME_WORKERS === "1";
+let topology;
+if (
+  runtimeWorkers ||
+  process.env.AUVANTRA_RUNTIME_ROLE === "backend" ||
+  process.env.RAILWAY_ENVIRONMENT_ID
+) {
+  if (
+    !process.env.RUNTIME_DATABASE_URL ||
+    (runtimeWorkers &&
+      (!process.env.COMPOSIO_WEBHOOK_SECRET || !process.env.OPENROUTER_API_KEY))
+  )
+    throw new Error("Missing runtime worker configuration");
+  const { Client } = await import("pg");
+  topology = new Client({
+    connectionString: process.env.RUNTIME_DATABASE_URL,
+    application_name: "auvantra-volume-owner",
+  });
+  await topology.connect();
+  const {
+    rows: [role],
+  } = await topology.query(
+    "select not rolsuper and not rolbypassrls and not rolinherit and not rolcreaterole and not rolcreatedb and not pg_has_role(current_user,'rt_rollout_operator','MEMBER') and pg_has_role(current_user,'rt_worker','MEMBER') and not pg_has_role(current_user,'service_role','MEMBER') ok from pg_roles where rolname=current_user",
+  );
+  if (!role.ok) throw new Error("Use a dedicated NOINHERIT runtime login");
+  const {
+    rows: [lock],
+  } = await topology.query("select pg_try_advisory_lock(617,7001) held");
+  if (!lock.held) throw new Error("Another service owns the automation volume");
+  topology.on("error", () => shutdown(1));
+}
 for (const [name, args] of [
   ["web", [path.resolve(server)]],
   [
@@ -59,8 +96,32 @@ for (const [name, args] of [
       "scripts/workflow-worker.ts",
     ],
   ],
+  ...(runtimeWorkers
+    ? ["chat", "automation"].map((kind) => [
+        "runtime-" + kind,
+        [
+          "--conditions=react-server",
+          "--import",
+          "tsx",
+          "scripts/runtime-" + kind + "-worker.ts",
+        ],
+      ])
+    : []),
 ]) {
-  const child = run(args);
+  const isRuntime = name.startsWith("runtime-");
+  const child = run(
+    args,
+    isRuntime ? { stdio: ["inherit", "inherit", "inherit", "ipc"] } : {},
+  );
+  if (isRuntime)
+    child.on("message", (message) => {
+      if (message === "poll-ok")
+        writeFileSync(
+          path.join(directory, name + ".heartbeat"),
+          String(Date.now()),
+          { mode: 0o600 },
+        );
+    });
   children.set(name, child);
   child.once("error", () => {
     console.error(`${name} could not start.`);

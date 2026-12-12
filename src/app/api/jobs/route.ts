@@ -1,3 +1,5 @@
+import { registerTrigger } from "@/lib/runtime/ownership";
+import { memberDb as runtimeMemberDb } from "@/lib/runtime/member-db";
 import {
   enabled as automationEnabled,
   listings,
@@ -462,11 +464,27 @@ export async function POST(request: Request) {
               409,
             );
           remoteStarted = true;
-          const trigger = await getComposio().triggers.create(
-            composioUserId(user),
+          const trigger = await registerTrigger(
+            runtimeMemberDb(user.id),
+            user.orgId,
+            "legacy",
+            account.accountId,
             type.slug,
-            { connectedAccountId: account.accountId, triggerConfig: config },
-            { signal: AbortSignal.timeout(15000) },
+            () =>
+              getComposio()
+                .getClient()
+                .withOptions({ maxRetries: 0 })
+                .triggerInstances.upsert(
+                  type.slug,
+                  {
+                    connected_account_id: account.accountId,
+                    user_id: composioUserId(user),
+                    trigger_config: config ?? {},
+                  },
+                  { signal: AbortSignal.timeout(15000) },
+                )
+                .then((r) => ({ triggerId: r.trigger_id })),
+            (r) => !!r.triggerId,
           );
           const { data: activated, error } = await client
             .from("ai_jobs")

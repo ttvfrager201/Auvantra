@@ -1,3 +1,5 @@
+import { guardedDispatch } from "../runtime/ownership";
+import { memberDb } from "../runtime/member-db";
 import { discoverBatchCapability } from "../batch/capabilities";
 import { needsToolApproval } from "../tool-approval";
 import { employeeRequest } from "../employee-intent";
@@ -8,7 +10,6 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   discoverAuthorizedTools,
-
   workflowServices,
 } from "../workflows/services";
 import { rankAppTools } from "../app-tool-result";
@@ -16,7 +17,6 @@ import { rankAppTools } from "../app-tool-result";
 import { executeInOrder } from "../execution-order";
 import type { WorkflowServices } from "../workflows/engine";
 export function autonomousServices(database: SupabaseClient): WorkflowServices {
-
   const base = workflowServices(database);
   return {
     ...base,
@@ -84,9 +84,9 @@ export function autonomousServices(database: SupabaseClient): WorkflowServices {
           true,
         );
     },
-    async execute(user, action, signal) {
+    async execute(user, action, signal, executionKey) {
       if (action.toolkit !== "agentos")
-        return base.execute(user, action, signal);
+        return base.execute(user, action, signal, executionKey);
       const input = verifyInternalEmployeeAction(
         user,
         action.accountId,
@@ -102,14 +102,19 @@ export function autonomousServices(database: SupabaseClient): WorkflowServices {
           false,
           true,
         );
-      const { data, error } = await database.rpc(
-        "create_agents_batch_for_owner",
-        {
-          p_organization_id: user.orgId,
-          p_actor_id: user.id,
-          p_names: input.names,
-          p_request_key: `job:${input.requestKey}`,
-        },
+      const { data, error } = await guardedDispatch(
+        memberDb(user.id),
+        user.orgId,
+        { engine: "legacy", key: executionKey, write: true },
+        action,
+        async () =>
+          await database.rpc("create_agents_batch_for_owner", {
+            p_organization_id: user.orgId,
+            p_actor_id: user.id,
+            p_names: input.names,
+            p_request_key: `job:${input.requestKey}`,
+          }),
+        (r) => !r.error && Array.isArray(r.data),
       );
       if (error) agentError(error);
       return {

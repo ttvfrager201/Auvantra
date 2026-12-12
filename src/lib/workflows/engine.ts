@@ -1,3 +1,4 @@
+import { workflowKey } from "../runtime/ownership";
 import { bindModelScope } from "../model-context";
 import { reusableRead, readReuseContext } from "../jobs/read-reuse";
 import { IntentPolicyError } from "../intent-policy";
@@ -109,10 +110,35 @@ export interface WorkflowServices {
     definition?: Definition,
     authorization?: { jobScoped: true },
   ): Promise<void>;
-  execute(user: Viewer, action: Action, signal: AbortSignal): Promise<unknown>;
+  ownsExecution?(org: string, user: string, key: string): Promise<boolean>;
+  ownsSchedule?(
+    org: string,
+    user: string,
+    source: string,
+    key: string,
+  ): Promise<boolean>;
+  execute(
+    user: Viewer,
+    action: Action,
+    signal: AbortSignal,
+    executionKey: string,
+  ): Promise<unknown>;
 }
 export async function tick(store: WorkflowStore, services: WorkflowServices) {
-  store.schedule();
+  if (services.ownsSchedule) {
+    const eligible = new Map<string, boolean>();
+    for (const w of store.dueSchedules())
+      eligible.set(
+        w.id + "/" + w.next_at,
+        await services.ownsSchedule(
+          w.org_id,
+          w.user_id,
+          "import/wf_versions/" + w.id,
+          workflowKey(w.id, "schedule:" + w.next_at),
+        ),
+      );
+    store.schedule(eligible);
+  } else store.schedule();
   const run = store.claim();
   if (!run) return false;
   const started = Date.now();
@@ -120,6 +146,15 @@ export async function tick(store: WorkflowStore, services: WorkflowServices) {
   let action: Action | undefined;
   try {
     const user = await services.identity(run);
+    if (
+      services.ownsExecution &&
+      !(await services.ownsExecution(
+        run.org_id,
+        run.user_id,
+        workflowKey(run.workflow_id, run.request_key),
+      ))
+    )
+      throw new WorkflowFault("Occurrence is owned by Runtime v2", false, true);
     bindModelScope(user, run.id);
     // Saved workflow executions are metered by their durable logical request
     // key. Retries, approvals, and recovery therefore reuse the same ledger row.
@@ -490,7 +525,12 @@ export async function tick(store: WorkflowStore, services: WorkflowServices) {
     store.dispatch(run, action);
     dispatched = true;
     await services.meter?.(user, "tool_calls", `${run.id}:tool:${run.cursor}`);
-    const output = await services.execute(user, action, operationSignal());
+    const output = await services.execute(
+      user,
+      action,
+      operationSignal(),
+      workflowKey(run.workflow_id, run.request_key),
+    );
     store.complete(run, output);
   } catch (error) {
     const provider = classifyGeminiFailure(error);

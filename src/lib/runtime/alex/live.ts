@@ -1,3 +1,4 @@
+import { LimitsSchema } from "../plan";
 import { connectedIntegrations } from "../../integrations";
 import { getComposio } from "../../composio";
 import { permissionMode } from "../../integration-permissions";
@@ -74,24 +75,37 @@ export async function liveServices(
   db: Db,
   l: Lease,
   automation = false,
+  shadow = false,
 ): Promise<Services> {
   const [r] = await db.query<{
     user_id: string;
     agent_id: string;
     conversation_id: string;
+    key: string;
     objective: string;
   }>(
-    "select user_id,agent_id,conversation_id,objective from public.rt_runs where org_id=$1 and id=$2 and user_id=public.rt_subject($1)",
+    "select user_id,agent_id,conversation_id,objective,coalesce(migration_key,request_key) key from public.rt_runs where org_id=$1 and id=$2 and user_id=public.rt_subject($1)",
     [l.org_id, l.id],
   );
   if (!r) throw new Error("Turn unavailable");
   const billing = workerDatabase(),
     config = automation
       ? await import("../automations/compiler").then(async (m) => {
-          const limits = await m.settings(db, l.org_id);
+          const limits = await m.settings(db, l.org_id, true);
           return limits ? { limits } : null;
         })
-      : await flag(db, l.org_id);
+      : shadow
+        ? {
+            limits: LimitsSchema.parse(
+              (
+                await db.query(
+                  "select limits from public.rt_chat_flags where org_id=$1",
+                  [l.org_id],
+                )
+              )[0]?.limits,
+            ),
+          }
+        : await flag(db, l.org_id);
   if (!config) throw new Error("Runtime disabled");
   const viewer: Viewer = {
     id: r.user_id,
@@ -255,7 +269,7 @@ export async function liveServices(
       });
     },
     provider: {
-      async execute(c) {
+      async execute(c, effectIdentity) {
         const accountId = c.account!,
           args = c.args as Record<string, Json>,
           write = c.mode === "write";
@@ -353,6 +367,7 @@ export async function liveServices(
                 },
                 args,
               ),
+              effectIdentity,
             ))
           )
             throw new ToolError(403, true);
@@ -361,6 +376,13 @@ export async function liveServices(
           viewer,
           { accountId, args, tool: c.tool, version: c.version },
           c.signal ?? AbortSignal.timeout(30000),
+          {
+            engine: "runtime",
+            key: r.key,
+            write,
+            lease: l,
+            itemKey: effectIdentity,
+          },
         ).catch((error: unknown) => {
           const status =
             typeof error === "object" && error !== null && "status" in error

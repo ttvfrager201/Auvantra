@@ -1,7 +1,13 @@
+import {
+  occurrenceKey,
+  owner,
+  scheduleOwner,
+  afterOccurrence,
+} from "../ownership";
 import { workCreditPolicy } from "../../work-credit-policy";
 import type { Db, Queries } from "../db";
 import { hash, type Json } from "../effects";
-import { nextSchedule } from "../../workflows/schema";
+
 import {
   contractDigest,
   compile,
@@ -25,6 +31,7 @@ async function enqueue(
   key: string,
   kind: "event" | "scheduled" | "task",
   trigger: string | null,
+  occurrence: string,
 ) {
   if (
     v.lifecycle !== "active" ||
@@ -32,9 +39,17 @@ async function enqueue(
     !(await settings(tx, o.org))
   )
     throw new Error("Workflow inactive");
+  const [f] = await tx.query<{ automations: boolean }>(
+    "select automations from public.rt_rollout where org_id=$1",
+    [o.org],
+  );
+  if (f && !f.automations) throw new Error("New automations paused");
+  const executionKey = occurrenceKey(v.source_key ?? v.workflow_id, occurrence);
+  if ((await owner(tx, o.org, executionKey, "runtime")) !== "runtime")
+    throw new Error("Occurrence belongs to legacy execution");
   const [row] = await tx.query<{ id: string }>(
-    `insert into public.rt_runs(org_id,user_id,agent_id,kind,workflow_version_id,trigger_id,request_key,objective,budget,private_chat)
- select $1,$2,$3,$4,$5,$6,$7,$8,$9,true where $2=public.rt_subject($1) and exists(select 1 from public.rt_workflow_reviews where org_id=$1 and version_id=$5 and reviewer=$2 and spec_hash=$10)
+    `insert into public.rt_runs(org_id,user_id,agent_id,kind,workflow_version_id,trigger_id,request_key,objective,budget,private_chat,migration_key)
+ select $1,$2,$3,$4,$5,$6,$7,$8,$9,true,$11 where $2=public.rt_subject($1) and exists(select 1 from public.rt_workflow_reviews where org_id=$1 and version_id=$5 and reviewer=$2 and spec_hash=$10)
  on conflict(org_id,request_key) do nothing returning id`,
     [
       o.org,
@@ -47,12 +62,13 @@ async function enqueue(
       v.spec.plan.objective,
       JSON.stringify(v.spec.plan.limits),
       v.spec_hash,
+      executionKey,
     ],
   );
   if (row) {
     const policy = workCreditPolicy();
     const [budget] = await tx.query<{ ok: boolean }>(
-      `select (b.budgets->>'orgPeriodMicros')::bigint>coalesce((select sum(coalesce(actual_micros,upper_micros)) from public.rt_spend_attempts a where a.org_id=b.org_id and a.period_start>=public.rt_period(b.org_id)),0) ok from public.rt_routing_policy b where org_id=$1 order by version desc limit 1`,
+      `select (b.budgets->>'orgPeriodMicros')::bigint>coalesce((select sum(coalesce(actual_micros,upper_micros)) from public.rt_spend_attempts a where a.org_id=b.org_id and not a.sponsored and a.period_start>=public.rt_period(b.org_id)),0) ok from public.rt_routing_policy b where org_id=$1 order by version desc limit 1`,
       [o.org],
     );
     const [allowance] = budget?.ok
@@ -102,6 +118,11 @@ export function manualRun(db: Db, o: Owner, id: string, key: string) {
       hash(["manual", o.user, id, key]),
       "task",
       null,
+      key.startsWith("run/")
+        ? "manual:" + key.slice(4)
+        : key.startsWith("test/")
+          ? "test:" + key.slice(5)
+          : key,
     ),
   );
 }
@@ -139,6 +160,7 @@ async function occurrence(
     hash(["trigger", t.id, fire]),
     kind,
     t.id,
+    (kind === "event" ? "event:" : "schedule:") + fire,
   );
   await tx.query(
     "update public.rt_trigger_events set run_id=$3 where org_id=$1 and id=$2",
@@ -148,7 +170,7 @@ async function occurrence(
 }
 export function scheduleDue(db: Db, o: Owner, id: string, now = new Date()) {
   return db.transaction(async (tx) => {
-    if (!(await settings(tx, o.org))) return null;
+    if (!(await settings(tx, o.org, true))) return null;
     const [t] = await tx.query<Occurrence>(
       `select t.* from public.rt_triggers t join public.rt_workflows w on (w.org_id,w.current_version)=(t.org_id,t.workflow_version_id)
    where t.org_id=$1 and t.id=$2 and w.owner_id=$3 and w.owner_id=public.rt_subject($1) and w.lifecycle='active' and t.kind='schedule' and t.next_fire_at<=$4 for update of w,t skip locked`,
@@ -157,6 +179,36 @@ export function scheduleDue(db: Db, o: Owner, id: string, now = new Date()) {
     if (!t?.next_fire_at) return null;
     const v = await version(tx, o, t.workflow_version_id);
     if (v.spec.trigger.kind !== "schedule") throw new Error("Invalid trigger");
+    const source = v.source_key ?? v.workflow_id,
+      fire = new Date(t.next_fire_at).toISOString();
+    const chosen = await scheduleOwner(
+      tx,
+      o.org,
+      occurrenceKey(source, "schedule:" + fire),
+      "runtime",
+      source.startsWith("import/"),
+    );
+    const [rollout] = await tx.query<{ automations: boolean }>(
+      "select automations from public.rt_rollout where org_id=$1",
+      [o.org],
+    );
+    if (chosen !== "runtime" || (rollout && !rollout.automations)) {
+      await tx.query(
+        "update public.rt_triggers set next_fire_at=$3 where org_id=$1 and id=$2",
+        [
+          o.org,
+          id,
+          new Date(
+            afterOccurrence(
+              v.spec.trigger.schedule,
+              new Date(t.next_fire_at).getTime(),
+              now.getTime(),
+            ),
+          ),
+        ],
+      );
+      return null;
+    }
     const [busy] = await tx.query(
       "select id from public.rt_runs where org_id=$1 and workflow_version_id in (select id from public.rt_workflow_versions where org_id=$1 and workflow_id=$2) and status in ('queued','running','blocked','waiting_reconnection') limit 1",
       [o.org, v.workflow_id],
@@ -188,7 +240,13 @@ export function scheduleDue(db: Db, o: Owner, id: string, now = new Date()) {
       [
         o.org,
         id,
-        new Date(nextSchedule(v.spec.trigger.schedule, now.getTime())),
+        new Date(
+          afterOccurrence(
+            v.spec.trigger.schedule,
+            new Date(t.next_fire_at).getTime(),
+            now.getTime(),
+          ),
+        ),
       ],
     );
     return run;
@@ -231,12 +289,20 @@ export async function acceptEvent(
       trigger.eventType !== event.type
     )
       throw new Error("Event binding mismatch");
-    if (
-      v.lifecycle !== "active" ||
-      v.current_version !== v.id ||
-      !(await settings(tx, o.org))
-    )
+    if (v.lifecycle !== "active" || v.current_version !== v.id) return null;
+    if (!(await settings(tx, o.org))) {
+      await tx.query(
+        "insert into public.rt_trigger_events(org_id,workflow_id,trigger_id,fire_key,payload,held) values($1,$2,$3,$4,$5,true) on conflict do nothing",
+        [
+          o.org,
+          v.workflow_id,
+          t.id,
+          event.key,
+          JSON.stringify(cleanData(event.payload as Json)),
+        ],
+      );
       return null;
+    }
     return occurrence(
       tx,
       o,
@@ -246,6 +312,37 @@ export async function acceptEvent(
       "event",
       cleanData(event.payload as Json),
     );
+  });
+}
+export function resumeHeldEvent(db: Db, o: Owner, event: string) {
+  return db.transaction(async (tx) => {
+    if (!(await settings(tx, o.org))) return null;
+    const [e] = await tx.query<{
+      id: string;
+      trigger_id: string;
+      workflow_version_id: string;
+      fire_key: string;
+    }>(
+      "select e.id,e.trigger_id,t.workflow_version_id,e.fire_key from public.rt_trigger_events e join public.rt_triggers t on (t.org_id,t.id)=(e.org_id,e.trigger_id) where e.org_id=$1 and e.id=$2 and e.held for update of e skip locked",
+      [o.org, event],
+    );
+    if (!e) return null;
+    const v = await version(tx, o, e.workflow_version_id, true);
+    if (v.lifecycle !== "active" || v.current_version !== v.id) return null;
+    const run = await enqueue(
+      tx,
+      o,
+      v,
+      hash(["trigger", e.trigger_id, e.fire_key]),
+      "event",
+      e.trigger_id,
+      "event:" + e.fire_key,
+    );
+    await tx.query(
+      "update public.rt_trigger_events set run_id=$3,held=false where org_id=$1 and id=$2",
+      [o.org, event, run],
+    );
+    return run;
   });
 }
 export async function runTick(db: Db, l: Lease, services: Services) {
@@ -268,7 +365,7 @@ export async function runTick(db: Db, l: Lease, services: Services) {
       "select version_id from public.rt_workflow_reviews where org_id=$1 and version_id=$2 and reviewer=$3 and spec_hash=$4",
       [l.org_id, v.id, r.user_id, v.spec_hash],
     );
-    const limits = await settings(db, l.org_id);
+    const limits = await settings(db, l.org_id, true);
     if (!limits || !approved.length) throw new Error("permission");
     const bounded: Services = {
       ...services,

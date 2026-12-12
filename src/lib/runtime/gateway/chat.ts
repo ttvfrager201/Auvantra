@@ -104,16 +104,24 @@ async function attempt(
   if (a.state === "released") throw new ProviderFault("cancelled", true);
   if (a.state !== "reserved") throw new OutcomeUnknown();
   const permission = await fenced(b.db, b.lease, async (tx) => {
-    if (!b.signal?.aborted)
-      return (await dispatchMark(tx, a)) ? "send" : "uncertain";
+    let stoppedByBudget = false;
+    if (!b.signal?.aborted) {
+      try {
+        return (await dispatchMark(tx, a)) ? "send" : "uncertain";
+      } catch (e) {
+        if (!(e instanceof BudgetExhausted)) throw e;
+        stoppedByBudget = true;
+      }
+    }
     const released = await tx.query(
       "update public.rt_spend_attempts set state='released',actual_micros=0 where org_id=$1 and id=$2 and state='reserved' returning id",
       [a.org_id, a.id],
     );
     if (!released.length) return "uncertain";
     await tx.query("select public.rt_credit($1,$2,0)", [a.org_id, a.id]);
-    return "cancelled";
+    return stoppedByBudget ? "budget" : "cancelled";
   });
+  if (permission === "budget") throw new BudgetExhausted();
   if (permission === "cancelled") throw new ProviderFault("cancelled", true);
   if (permission !== "send") throw new OutcomeUnknown();
   const timer = AbortSignal.timeout(p.config.timeoutMs);

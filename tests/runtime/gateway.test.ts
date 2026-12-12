@@ -558,3 +558,28 @@ test("An unpriced capacity failure holds its budget before any same-tier fallbac
   );
   assert.deepEqual(hold, { actual_micros: null, held: 10 });
 });
+test("Emergency stop after reservation prevents dispatch and releases unused work credits", async (t) => {
+  const b = await setup(t);
+  let reserved = false;
+  const db: Db = {
+    query: b.db.query,
+    transaction: async (work) => {
+      const result = await b.db.transaction(work);
+      if (!reserved) {
+        reserved = true;
+        await b.db.query(
+          "insert into public.rt_rollout(org_id,halted) values($1,true)",
+          [orgA],
+        );
+      }
+      return result;
+    },
+  };
+  await assert.rejects(chat({ ...b, db }, request));
+  assert.equal(b.calls.length, 0);
+  const [hold] = await b.db.query(
+    "select a.state,r.actual::int actual from public.rt_spend_attempts a join public.usage_reservations r on r.idempotency_key='runtime/'||a.id",
+  );
+  assert.deepEqual(hold, { state: "released", actual: 0 });
+  assert.equal((await ledger(b.db)).length, 0);
+});

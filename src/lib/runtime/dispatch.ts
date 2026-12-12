@@ -45,12 +45,14 @@ export async function currentApproval(
   lease: Lease,
   node: string,
   key: string,
+  effectIdentity?: string,
 ) {
   const rows = await tx.query(
     `select a.id from public.rt_approvals a join public.rt_runs r on (r.org_id,r.id)=(a.org_id,a.run_id)
     where a.org_id=$1 and a.run_id=$2 and a.node_id=$3 and a.action_hash=$4 and a.status='approved'
-    and a.decided_by=a.requested_for and a.requested_for=r.user_id and a.expires_at>clock_timestamp()`,
-    [lease.org_id, lease.id, node, key],
+    and a.decided_by=a.requested_for and a.requested_for=r.user_id and a.expires_at>clock_timestamp()
+    union all select u.effect_id from public.rt_bound_uses u join public.rt_effects e on (e.org_id,e.id)=(u.org_id,u.effect_id) join public.rt_bound_grants g on (g.org_id,g.version_id,g.node_id)=(u.org_id,u.version_id,u.node_id) where u.org_id=$1 and e.run_id=$2 and u.node_id=$3 and u.action_hash=$4 and (e.id::text=$5 or e.idempotency_key=$5) and g.expires_at>clock_timestamp()`,
+    [lease.org_id, lease.id, node, key, effectIdentity ?? null],
   );
   return rows.length > 0;
 }
@@ -275,9 +277,26 @@ export async function dispatch(
           }
           validateToolArguments(fresh.schema, args);
           services.checkAction?.(a, args, write);
+          if (write && !services.needsApproval?.(a)) {
+            // The run and effect are fenced. Serialize all consumers of the version grant.
+            const [g] = await tx.query<{ version_id: string }>(
+              "select g.version_id from public.rt_bound_grants g join public.rt_runs r on (r.org_id,r.workflow_version_id)=(g.org_id,g.version_id) join public.rt_workflows w on (w.org_id,w.current_version)=(g.org_id,g.version_id) where g.org_id=$1 and r.id=$2 and g.node_id=$3 and g.reviewer=r.user_id and w.lifecycle='active' and $4=any(g.allowed) and g.expires_at>clock_timestamp()",
+              [lease.org_id, lease.id, node.id, key],
+            );
+            if (g) {
+              await tx.query(
+                "select pg_advisory_xact_lock(hashtextextended($1,678))",
+                [g.version_id + node.id],
+              );
+              await tx.query(
+                "insert into public.rt_bound_uses(org_id,effect_id,version_id,node_id,action_hash) select g.org_id,$2,g.version_id,g.node_id,$5 from public.rt_bound_grants g where g.org_id=$1 and g.version_id=$3 and g.node_id=$4 and g.expires_at>clock_timestamp() and g.action_limit>(select count(*) from public.rt_bound_uses u where (u.org_id,u.version_id,u.node_id)=(g.org_id,g.version_id,g.node_id)) on conflict do nothing",
+                [lease.org_id, effectId, g.version_id, node.id, key],
+              );
+            }
+          }
           if (
             (write || services.needsApproval?.(a)) &&
-            !(await currentApproval(tx, lease, node.id, key))
+            !(await currentApproval(tx, lease, node.id, key, effectId))
           )
             throw new Pause("approval");
           // Serialize reservation, not provider I/O. The durable dispatched row is

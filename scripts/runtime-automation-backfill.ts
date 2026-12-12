@@ -9,6 +9,8 @@ import type { Json } from "../src/lib/runtime/effects";
 async function main() {
   const args = process.argv.slice(2),
     apply = args.includes("--apply");
+  const verify = args.includes("--verify");
+  if (apply && verify) throw Error("Verify is read-only");
   const option = (name: string) => {
     const i = args.indexOf(name);
     if (i < 0 || !args[i + 1]) throw new Error("Required " + name);
@@ -314,10 +316,21 @@ async function main() {
       sources,
       grants,
       apply,
+      verify,
     );
+    const attributable = sources.filter(
+      (s) =>
+        s.effect &&
+        !s.definition &&
+        (s.source === "app_tool_executions" || s.effect.tool === "unrecorded"),
+    ).length;
     console.log(
       JSON.stringify({
-        mode: apply ? "apply" : "dry-run",
+        mode: apply ? "apply" : verify ? "verify" : "dry-run",
+        effectsRequiringIdentityReview: attributable,
+        unattributedDeliveries: has("wf_events")
+          ? Number(sqlite.prepare("select count(*) n from wf_events").get()?.n)
+          : 0,
         counts: rows.reduce<Record<string, number>>((counts, r) => {
           counts[r.disposition] = (counts[r.disposition] ?? 0) + 1;
           return counts;

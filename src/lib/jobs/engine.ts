@@ -1,3 +1,4 @@
+import { jobKey } from "../runtime/ownership";
 import { bindModelScope } from "../model-context";
 import { reusableRead, readReuseContext } from "./read-reuse";
 import { operationLabel } from "./approval-rules";
@@ -185,6 +186,11 @@ export async function tickJob(
   try {
     const user = await services.identity(identityRun(job));
     actor = user;
+    if (
+      services.ownsExecution &&
+      !(await services.ownsExecution(user.orgId, user.id, jobKey(job)))
+    )
+      throw new WorkflowFault("Occurrence belongs to Runtime v2", false, true);
     bindModelScope(user, job.id);
     const approvalScope = (await store.approvalScope?.(job)) || null;
     const grant =
@@ -981,7 +987,7 @@ export async function tickJob(
       sourceKey: action.write ? mailRecord(action) : undefined,
     });
     dispatched = true;
-    const rawOutput = await services.execute(user, action, signal);
+    const rawOutput = await services.execute(user, action, signal, jobKey(job));
     const output =
       action.toolkit === "gmail" && !action.write
         ? normalizeGmailRead(rawOutput)

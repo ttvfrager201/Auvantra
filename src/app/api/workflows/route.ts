@@ -1,3 +1,5 @@
+import { registerTrigger } from "@/lib/runtime/ownership";
+import { memberDb as runtimeMemberDb } from "@/lib/runtime/member-db";
 import { PlanSchema } from "@/lib/runtime/plan";
 import {
   recurringReviewSchema,
@@ -398,11 +400,27 @@ export async function POST(req: Request) {
       });
       let result;
       try {
-        result = await getComposio().triggers.create(
-          composioUserId(user),
+        result = await registerTrigger(
+          runtimeMemberDb(user.id),
+          user.orgId,
+          "legacy",
+          a.id,
           body.slug,
-          { connectedAccountId: a.id, triggerConfig: body.config },
-          { signal: AbortSignal.timeout(20000) },
+          () =>
+            getComposio()
+              .getClient()
+              .withOptions({ maxRetries: 0 })
+              .triggerInstances.upsert(
+                body.slug,
+                {
+                  connected_account_id: a.id,
+                  user_id: composioUserId(user),
+                  trigger_config: body.config ?? {},
+                },
+                { signal: AbortSignal.timeout(20000) },
+              )
+              .then((r) => ({ triggerId: r.trigger_id })),
+          (r) => !!r.triggerId,
         );
         store.database
           .prepare(

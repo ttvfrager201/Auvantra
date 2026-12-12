@@ -1,3 +1,4 @@
+import { registerTrigger } from "../ownership";
 import { randomUUID } from "node:crypto";
 import type { Db } from "../db";
 import { hash } from "../effects";
@@ -19,6 +20,7 @@ export async function registerSource(
     limits = await settings(db, o.org);
   if (!limits || v.spec.trigger.kind !== "event")
     throw new Error("Event source unavailable");
+  const trigger = v.spec.trigger;
   const identity = hash(["register", o.user, id, v.spec_hash]);
   const [run] = await db.query<{ id: string }>(
     "insert into public.rt_runs(org_id,user_id,agent_id,kind,private_chat,request_key,budget) select $1,$2,$3,'task',true,$4,$5 where public.rt_subject($1)=$2 on conflict(org_id,request_key) do update set request_key=excluded.request_key returning id",
@@ -111,7 +113,21 @@ export async function registerSource(
       accountToolkit
     )
       throw new Error("Event account mismatch");
-    const result = await attempt("trigger-register", provider.register, true);
+    const result = await attempt(
+      "trigger-register",
+      () =>
+        registerTrigger(
+          db,
+          o.org,
+          "runtime",
+          trigger.account,
+          trigger.eventType,
+          () => provider.register(),
+          (id) => !!id,
+          l,
+        ),
+      true,
+    );
     await release(db, l, "completed");
     return result;
   } catch (error) {

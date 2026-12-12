@@ -1,3 +1,4 @@
+import { workflowKey, jobKey, owner } from "../ownership";
 import { randomUUID } from "node:crypto";
 import { hash, type Json } from "../effects";
 import { cleanData } from "../alex/context";
@@ -26,6 +27,7 @@ export async function backfill(
   sources: Source[],
   auth: Authority,
   apply = false,
+  verify = false,
 ) {
   if (
     auth.org !== o.org ||
@@ -52,8 +54,68 @@ export async function backfill(
     }
     const prepared = spec;
     const digest = hash(JSON.parse(JSON.stringify(s)));
+    const data = s.details as Record<string, Json>;
+    const executionKey =
+      s.source === "wf_runs"
+        ? workflowKey(String(data.workflow_id), String(data.request_key))
+        : s.source === "ai_jobs"
+          ? jobKey({
+              id: String(data.id),
+              parent_id: data.parent_id ? String(data.parent_id) : null,
+              request_key: String(data.request_key),
+            })
+          : null;
+    if (verify) {
+      if (executionKey) {
+        const [pin] = await db.query(
+          "select engine from public.rt_execution_owners where org_id=$1 and user_id=$2 and execution_key=$3",
+          [o.org, o.user, executionKey],
+        );
+        if (pin?.engine !== "legacy")
+          throw new Error("Historical ownership mismatch");
+      }
+      const [r] = await db.query<{
+        digest: string;
+        details: { disposition: string };
+      }>(
+        "select digest,details from public.rt_automation_imports where org_id=$1 and owner_id=$2 and source=$3 and source_key=$4",
+        [o.org, o.user, s.source, s.key],
+      );
+      if (r?.digest !== digest || r.details.disposition !== disposition)
+        throw new Error("Import identity, content or disposition mismatch");
+      if (s.effect) {
+        const [e] = await db.query<{ status: string; receipt: boolean }>(
+          "select e.status,exists(select 1 from public.rt_receipts r where (r.org_id,r.effect_id)=(e.org_id,e.id)) receipt from public.rt_effects e where e.org_id=$1 and e.idempotency_key=$2",
+          [o.org, hash(["history", o.org, o.user, s.source, s.key])],
+        );
+        if (
+          e?.status !== s.effect.status ||
+          e.receipt !== (s.effect.status === "succeeded")
+        )
+          throw new Error("Historical evidence mismatch");
+      }
+      if (prepared) {
+        const [v] = await db.query(
+          "select v.id from public.rt_automation_imports i join public.rt_workflow_versions v on v.org_id=i.org_id and v.id::text=i.details->>'version' join public.rt_workflows w on (w.org_id,w.id)=(v.org_id,v.workflow_id) where i.org_id=$1 and w.owner_id=$2 and i.source=$3 and i.source_key=$4 and v.spec_hash=$5",
+          [
+            o.org,
+            o.user,
+            "version/" + s.source,
+            s.key,
+            hash(prepared as unknown as Json),
+          ],
+        );
+        if (!v)
+          throw new Error("Workflow owner or compiled definition mismatch");
+      }
+    }
     if (apply)
       await db.transaction(async (tx) => {
+        if (
+          executionKey &&
+          (await owner(tx, o.org, executionKey, "legacy")) !== "legacy"
+        )
+          throw new Error("Historical execution ownership conflict");
         const [r] = await tx.query(
           `insert into public.rt_automation_imports(org_id,owner_id,source,source_key,digest,details)
  select $1,$2,$3,$4,$5,$6 where public.rt_subject($1)=$2 on conflict do nothing returning digest`,

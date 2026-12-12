@@ -1,3 +1,10 @@
+import {
+  routeOwner,
+  chatKey,
+  guardedDispatch,
+} from "../../src/lib/runtime/ownership";
+import { shadowPlan } from "../../src/lib/runtime/shadow";
+import { evalOptions } from "../../src/lib/runtime/eval-options";
 import { authorizeRecurring } from "../../src/lib/runtime/automations/compiler";
 import { actionHash } from "../../src/lib/runtime/dispatch";
 import test, { type TestContext } from "node:test";
@@ -21,6 +28,7 @@ import {
   scheduleDue,
   runTick,
   acceptEvent,
+  resumeHeldEvent,
 } from "../../src/lib/runtime/automations/runs";
 import { cardDefinition } from "../../src/lib/runtime/automations/legacy";
 import {
@@ -823,4 +831,218 @@ test("Explicit recurring approval runs exact literal writes twice and does not a
   );
   assert.equal(new Set(f.calls.map((c) => c.key)).size, 2);
   assert.equal(f.models(), 0);
+});
+test("Scoped recurring writes require an approved destination, concrete arguments and remaining uses", async (t) => {
+  const f = await setup(t),
+    v = await f.active(
+      f.spec(
+        plan([
+          call("read"),
+          call("create", true, ["read"], { $ref: "read.value" }),
+        ]),
+      ),
+    );
+  const review = {
+    node: "create",
+    expiresAt: new Date(Date.now() + 3600000).toISOString(),
+    constraints: {
+      destinations: { value: "verified" },
+      operations: [{ value: "other" }],
+      limit: 1,
+    },
+  };
+  await assert.rejects(
+    authorizeRecurring(f.db, f.o, v.id, v.spec_hash, review),
+    /outside reviewed destination/,
+  );
+  review.constraints.operations = [{ value: "verified" }];
+  await authorizeRecurring(f.db, f.o, v.id, v.spec_hash, review);
+  assert.equal(
+    await f.drain(await manualRun(f.db, f.o, v.id, "first")),
+    "completed",
+  );
+  assert.equal(
+    await f.drain(await manualRun(f.db, f.o, v.id, "next")),
+    "blocked",
+  );
+  assert.equal(f.calls.filter((c) => c.tool === "CREATE").length, 1);
+  assert.equal(
+    (await f.db.query("select action_hash from public.rt_bound_uses")).length,
+    1,
+  );
+});
+test("Shadow planning meters its own budget, redacts outputs and cannot dispatch effects", async (t) => {
+  const f = await setup(t),
+    i = {
+      ...f.o,
+      conversation: randomUUID(),
+      request: randomUUID(),
+      objective: "Read the records",
+    };
+  const boundary = async () => ({
+    authority: f.auth,
+    transport: {
+      ...f.services.gateway!,
+      async generate(
+        g: Parameters<NonNullable<typeof f.services.gateway>["generate"]>[0],
+      ) {
+        const a = await f.services.gateway!.generate(
+          g,
+          new AbortController().signal,
+        );
+        a.text = JSON.stringify({
+          ...plan([call("read")]),
+          intent: "ordinary",
+        });
+        return a;
+      },
+    },
+  });
+  await shadowPlan(f.db, i, boundary);
+  assert.equal(f.models(), 0);
+  const policy = structuredClone(fakePolicy);
+  for (const m of [...policy.tiers.haiku, ...policy.tiers.sonnet]) {
+    m.contextTokens = 250000;
+    m.ceiling.request = 2;
+  }
+  await f.db.query(
+    "insert into public.rt_routing_policy(org_id,version,policy,budgets) values($1,2,$2,$3)",
+    [orgA, JSON.stringify(policy), JSON.stringify(fakeBudgets)],
+  );
+  await f.db.query(
+    "insert into public.rt_rollout(org_id,shadow,shadow_cap) values($1,true,100000)",
+    [orgA],
+  );
+  await shadowPlan(f.db, i, boundary);
+  await shadowPlan(f.db, i, boundary);
+  assert.equal(f.models(), 1);
+  assert.equal(f.calls.length, 0);
+  const [e] = await f.db.query<{
+    run_id: string;
+    valid: boolean;
+    capabilities: string[];
+  }>("select * from public.rt_evaluations");
+  assert.equal(e.valid, true);
+  assert.deepEqual(e.capabilities, ["GET"]);
+  assert.equal(
+    (await f.db.query("select id from public.usage_reservations")).length,
+    0,
+  );
+  const [a] = await f.db.query(
+    "select sponsored,outcome ? 'answer' stored from public.rt_spend_attempts",
+  );
+  assert.equal(a.sponsored, true);
+  assert.equal(a.stored, false);
+  await assert.rejects(
+    f.db.query(
+      "insert into public.rt_effects(org_id,run_id,node_id,toolkit,tool,tool_version,effect,args_hash,idempotency_key,status) values($1,$2,'planner','fake','send','1','write','args','shadow','planned')",
+      [orgA, e.run_id],
+    ),
+    /cannot execute business effects/,
+  );
+  await f.db.query(
+    "update public.rt_rollout set shadow_cap=1 where org_id=$1",
+    [orgA],
+  );
+  await shadowPlan(f.db, { ...i, request: randomUUID() }, boundary);
+  assert.equal(f.models(), 1);
+});
+test("Live evaluation requires explicit authorization and a positive integer hard cap", () => {
+  for (const args of [
+    [],
+    ["--cap-micros", "1"],
+    ["--authorize-live-model", "--cap-micros", "0"],
+    ["--authorize-live-model", "--cap-micros", "1.5"],
+    ["--authorize-live-model", "--cap-micros", "9007199254740992"],
+  ])
+    assert.throws(() => evalOptions(args));
+  assert.equal(evalOptions(["--authorize-live-model", "--cap-micros", "1"]), 1);
+});
+test("Disabled flags preserve legacy ingress and rollback keeps the execution owner and uncertain-write tombstone", async (t) => {
+  const f = await setup(t),
+    key = chatKey(userA, randomUUID(), randomUUID());
+  assert.equal(await routeOwner(f.db, orgA, key, "legacy"), "legacy");
+  await f.db.query(
+    "insert into public.rt_rollout(org_id,chat) values($1,true)",
+    [orgA],
+  );
+  const newKey = chatKey(userA, randomUUID(), randomUUID());
+  assert.equal(await routeOwner(f.db, orgA, newKey, "legacy"), "runtime");
+  let calls = 0;
+  const action = { tool: "create", accountId: "bound", args: { name: "item" } };
+  await assert.rejects(
+    guardedDispatch(
+      f.db,
+      orgA,
+      { engine: "runtime", key: newKey, write: true },
+      action,
+      async () => {
+        calls++;
+        throw Error("connection lost");
+      },
+      () => false,
+    ),
+  );
+  await f.db.query("update public.rt_rollout set chat=false where org_id=$1", [
+    orgA,
+  ]);
+  assert.equal(await routeOwner(f.db, orgA, newKey, "legacy"), "runtime");
+  for (const engine of ["legacy", "runtime"] as const)
+    await assert.rejects(
+      guardedDispatch(
+        f.db,
+        orgA,
+        { engine, key: newKey, write: true },
+        action,
+        async () => {
+          calls++;
+          return true;
+        },
+        Boolean,
+      ),
+    );
+  assert.equal(calls, 1);
+  assert.equal(
+    (await f.db.query("select status from public.rt_external_writes"))[0]
+      .status,
+    "unknown",
+  );
+});
+test("A signed delivery held during rollback resumes once through its original workflow version", async (t) => {
+  const f = await setup(t),
+    v = await f.active(f.spec(undefined, event)),
+    [tr] = await f.db.query<{ id: string }>(
+      "select id from public.rt_triggers where workflow_version_id=$1",
+      [v.id],
+    );
+  await f.db.query(
+    "insert into public.rt_rollout(org_id,automations) values($1,false)",
+    [orgA],
+  );
+  const delivery = {
+    instance: "provider-instance",
+    account: "acct",
+    providerUser: "agentos:" + orgA + ":" + userA,
+    type: "APP_DELIVERY",
+    key: "signed-id",
+    payload: { value: "first" },
+  };
+  for (const payload of [{ value: "first" }, { value: "duplicate" }])
+    assert.equal(
+      await acceptEvent(f.db, f.o, tr.id, { ...delivery, payload }),
+      null,
+    );
+  const [held] = await f.db.query<{ id: string; payload: { value: string } }>(
+    "select id,payload from public.rt_trigger_events where held",
+  );
+  assert.equal(held.payload.value, "first");
+  assert.equal(await resumeHeldEvent(f.db, f.o, held.id), null);
+  await f.db.query(
+    "update public.rt_rollout set automations=true where org_id=$1",
+    [orgA],
+  );
+  const id = await resumeHeldEvent(f.db, f.o, held.id);
+  assert.ok(id);
+  assert.equal(await resumeHeldEvent(f.db, f.o, held.id), null);
+  assert.equal(await f.drain(id), "completed");
 });

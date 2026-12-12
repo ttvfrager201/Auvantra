@@ -5,8 +5,18 @@ import { memberDb } from "../src/lib/runtime/alex/http";
 import { liveServices } from "../src/lib/runtime/alex/live";
 import { claimTurn } from "../src/lib/runtime/alex/turns";
 import { heartbeat, lockLease } from "../src/lib/runtime/store";
-import { runTick, scheduleDue } from "../src/lib/runtime/automations/runs";
+import {
+  runTick,
+  scheduleDue,
+  resumeHeldEvent,
+} from "../src/lib/runtime/automations/runs";
 async function main() {
+  if (
+    (process.env.NODE_ENV === "production" ||
+      process.env.RAILWAY_ENVIRONMENT_ID) &&
+    !process.send
+  )
+    throw new Error("Start the worker through the shared-volume supervisor");
   const directory = workerDatabase(),
     worker = randomUUID();
   let stopped = false;
@@ -20,6 +30,7 @@ async function main() {
       await delay(2000);
       continue;
     }
+    process.send?.("poll-ok");
     for (const j of data as {
       org_id: string;
       user_id: string;
@@ -29,6 +40,23 @@ async function main() {
       if (stopped) break;
       try {
         const db = memberDb(j.user_id);
+        if (
+          (
+            await db.query(
+              "select org_id from public.rt_rollout where org_id=$1 and halted",
+              [j.org_id],
+            )
+          ).length
+        )
+          continue;
+        if (j.kind === "held-event") {
+          await resumeHeldEvent(
+            db,
+            { org: j.org_id, user: j.user_id, agent: "" },
+            j.id,
+          );
+          continue;
+        }
         if (j.kind === "schedule") {
           await scheduleDue(
             db,
@@ -42,9 +70,11 @@ async function main() {
         let lost = false;
         const timer = setInterval(
           () =>
-            void heartbeat(db, l).catch(() => {
-              lost = true;
-            }),
+            void heartbeat(db, l)
+              .then(() => process.send?.("poll-ok"))
+              .catch(() => {
+                lost = true;
+              }),
           10000,
         );
         try {

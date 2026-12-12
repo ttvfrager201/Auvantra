@@ -105,8 +105,8 @@ export async function reserve(
   const [room] = await tx.query<{ ok: boolean; period: string; plan: string }>(
     `
     with period as (select public.rt_period($1) as start),
-    spend as (select run_id,period_start,coalesce(actual_micros,upper_micros) amount from public.rt_spend_attempts where org_id=$1
-      union all select run_id,created_at::date,cost_micros from public.rt_usage_ledger where org_id=$1 and event_kind='legacy')
+    spend as (select run_id,period_start,coalesce(actual_micros,upper_micros) amount from public.rt_spend_attempts a where org_id=$1 and a.sponsored=(exists(select 1 from public.rt_evaluations e where e.org_id=$1 and e.run_id=$2))
+      union all select run_id,created_at::date,cost_micros from public.rt_usage_ledger where org_id=$1 and event_kind='legacy' and not exists(select 1 from public.rt_evaluations e where e.org_id=$1 and e.run_id=$2))
     select period.start::text period,(public.ai_current_plan($1)).id plan,
       $3::bigint+coalesce(sum(amount) filter(where spend.run_id=$2),0)<=least($4::bigint,
         coalesce((r.plan->'limits'->>'costMicros')::bigint,$4),coalesce((r.budget->>'costMicros')::bigint,$4))
@@ -212,6 +212,19 @@ async function ledger(tx: Queries, a: Attempt, event: string, o?: Observation) {
 }
 // A committed dispatch mark grants exactly one caller permission to perform I/O.
 export async function dispatchMark(tx: Queries, a: Attempt) {
+  await tx.query(
+    "select pg_advisory_xact_lock_shared(hashtextextended($1,617))",
+    [a.org_id],
+  );
+  const [f] = await tx.query<{
+    halted: boolean;
+    shadow: boolean;
+    sponsored: boolean;
+  }>(
+    "select f.halted,f.shadow,exists(select 1 from public.rt_evaluations e where e.org_id=f.org_id and e.run_id=$2) sponsored from public.rt_rollout f where f.org_id=$1",
+    [a.org_id, a.run_id],
+  );
+  if (f?.halted || (f?.sponsored && !f.shadow)) throw new BudgetExhausted();
   const rows = await tx.query(
     "update public.rt_spend_attempts set state='dispatched' where org_id=$1 and id=$2 and state='reserved' returning id",
     [a.org_id, a.id],

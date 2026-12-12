@@ -67,6 +67,8 @@
     "runtime:automation-backfill": "node --import tsx scripts/runtime-automation-backfill.ts",
     "runtime:chat-worker": "node --conditions=react-server --import tsx scripts/runtime-chat-worker.ts",
     "test:runtime:golden": "node --import tsx --test tests/runtime/alex-golden.test.ts",
+    "runtime:report": "tsx scripts/runtime-report.ts",
+    "runtime:eval:live": "node --import tsx scripts/runtime-live-eval.ts",
     "runtime:margin": "tsx src/lib/runtime/gateway/cli.ts margin",
     "test:runtime:openrouter": "tsx src/lib/runtime/gateway/cli.ts contract",
     "test:runtime:rls": "node --import tsx --test tests/runtime/integration/*.test.ts",

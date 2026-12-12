@@ -1,7 +1,8 @@
-import { Pool } from "pg";
+import { memberDb } from "../member-db";
+export { memberDb } from "../member-db";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Viewer } from "../../types";
-import { pgDb } from "../db";
+
 import { approveAction } from "../dispatch";
 import { assertEmployeeAccess } from "../../billing";
 import { workerDatabase } from "../../workflows/services";
@@ -16,17 +17,7 @@ import {
   type Input,
 } from "./turns";
 import type { Owner } from "./context";
-let pool: Pool | undefined;
-export function memberDb(member: string) {
-  if (!process.env.RUNTIME_DATABASE_URL)
-    throw new Error("Runtime database unavailable");
-  pool ??= new Pool({
-    connectionString: process.env.RUNTIME_DATABASE_URL,
-    max: 12,
-    connectionTimeoutMillis: 5000,
-  });
-  return pgDb(pool, member);
-}
+
 export async function enabled(db: SupabaseClient, org: string) {
   const r = await db
     .from("rt_chat_flags")

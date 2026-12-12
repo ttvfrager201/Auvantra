@@ -72,6 +72,13 @@ export async function workflowCommand(v: Viewer, raw: unknown) {
     .parse(raw);
   const db = memberDb(v.id),
     o = owner(v);
+  const [rollout] = await db.query<{ automations: boolean; halted: boolean }>(
+    "select automations,halted from public.rt_rollout where org_id=$1",
+    [v.orgId],
+  );
+  if (rollout?.halted) throw new AppError("Executions are paused", 503);
+  if (rollout && !rollout.automations && !cmd.id && !cmd.workflowId)
+    return null;
   const find = async (id: string | undefined) =>
     id
       ? (
@@ -296,6 +303,12 @@ export async function jobCommand(
   const db = memberDb(v.id),
     o = owner(v);
   if (cmd.action === "start" && cmd.input) {
+    const [r] = await db.query<{ automations: boolean; halted: boolean }>(
+      "select automations,halted from public.rt_rollout where org_id=$1",
+      [v.orgId],
+    );
+    if (r?.halted) throw new AppError("Executions are paused", 503);
+    if (r && !r.automations) return null;
     const i = cmd.input,
       ent = await workspaceEntitlement(workerDatabase(), v);
     await assertEmployeeAccess(workerDatabase(), v, i.employeeId);

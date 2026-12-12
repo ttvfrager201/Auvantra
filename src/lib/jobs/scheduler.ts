@@ -1,8 +1,14 @@
+import {
+  scheduleOwner,
+  occurrenceKey,
+  afterOccurrence,
+} from "../runtime/ownership";
+import { memberDb } from "../runtime/member-db";
 import { bindModelScope } from "../model-context";
 import { requireSafeIntent } from "../intent-gate";
 import { IntentPolicyError } from "../intent-policy";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { nextSchedule, scheduleSchema } from "../workflows/schema";
+import { scheduleSchema } from "../workflows/schema";
 import { stateError } from "./store";
 import { gmailEvent } from "./gmail-source";
 import type { Job } from "./schema";
@@ -16,6 +22,39 @@ export async function scheduleJobs(client: SupabaseClient) {
     .limit(20);
   if (error) throw stateError(error);
   for (const root of data || []) {
+    const db = memberDb(root.user_id),
+      source = "import/ai_jobs/" + root.id;
+    const [mapped] = await db.query(
+      "select id from public.rt_workflows where org_id=$1 and source_key=$2 and lifecycle='active'",
+      [root.organization_id, source],
+    );
+    if (
+      (await scheduleOwner(
+        db,
+        root.organization_id,
+        occurrenceKey(
+          source,
+          "schedule:" + new Date(root.next_at).toISOString(),
+        ),
+        "legacy",
+        !!mapped,
+      )) !== "legacy"
+    ) {
+      const next = new Date(
+        afterOccurrence(
+          scheduleSchema.parse(root.schedule),
+          Date.parse(root.next_at),
+          Date.now(),
+        ),
+      ).toISOString();
+      const updated = await client
+        .from("ai_jobs")
+        .update({ next_at: next })
+        .eq("id", root.id)
+        .eq("next_at", root.next_at);
+      if (updated.error) throw stateError(updated.error);
+      continue;
+    }
     try {
       bindModelScope(
         {
@@ -40,7 +79,11 @@ export async function scheduleJobs(client: SupabaseClient) {
       continue;
     }
     const next = new Date(
-      nextSchedule(scheduleSchema.parse(root.schedule), Date.now()),
+      afterOccurrence(
+        scheduleSchema.parse(root.schedule),
+        Date.parse(root.next_at),
+        Date.now(),
+      ),
     ).toISOString();
     const { error } = await client.rpc("ai_job_schedule", {
       p_id: root.id,

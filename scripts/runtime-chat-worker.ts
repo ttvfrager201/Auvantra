@@ -7,6 +7,12 @@ import { interactiveTick } from "../src/lib/runtime/alex/agent";
 import { liveServices } from "../src/lib/runtime/alex/live";
 import { heartbeat, lockLease } from "../src/lib/runtime/store";
 async function main() {
+  if (
+    (process.env.NODE_ENV === "production" ||
+      process.env.RAILWAY_ENVIRONMENT_ID) &&
+    !process.send
+  )
+    throw new Error("Start the worker through the shared-volume supervisor");
   const scheduler = workerDatabase(),
     worker = randomUUID();
   let stopped = false;
@@ -16,27 +22,45 @@ async function main() {
   process.on("SIGINT", () => {
     stopped = true;
   });
+  let nextShadowCleanup = 0;
   while (!stopped) {
+    if (Date.now() >= nextShadowCleanup) {
+      const r = await scheduler.rpc("rt_reap_shadow");
+      if (r.error) console.error("Shadow recovery deferred.");
+      nextShadowCleanup = Date.now() + 30000;
+    }
     const result = await scheduler.rpc("rt_chat_jobs");
     if (result.error) {
       await delay(2000);
       continue;
     }
+    process.send?.("poll-ok");
     for (const job of result.data as {
       org_id: string;
       user_id: string;
       id: string;
     }[]) {
       if (stopped) break;
-      const db = memberDb(job.user_id),
-        l = await claimTurn(db, job.org_id, job.id, worker);
+      const db = memberDb(job.user_id);
+      if (
+        (
+          await db.query(
+            "select org_id from public.rt_rollout where org_id=$1 and halted",
+            [job.org_id],
+          )
+        ).length
+      )
+        continue;
+      const l = await claimTurn(db, job.org_id, job.id, worker);
       if (!l) continue;
       let lost = false;
       const timer = setInterval(
         () =>
-          void heartbeat(db, l).catch(() => {
-            lost = true;
-          }),
+          void heartbeat(db, l)
+            .then(() => process.send?.("poll-ok"))
+            .catch(() => {
+              lost = true;
+            }),
         10000,
       );
       try {

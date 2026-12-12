@@ -1,3 +1,5 @@
+import { scheduleOwner, owner } from "../runtime/ownership";
+import { memberDb } from "../runtime/member-db";
 import { dispatchIntegrationAction } from "../integration-execution";
 import { executeInOrder } from "../execution-order";
 import { toolCapability } from "../tool-capability";
@@ -297,6 +299,19 @@ export function workflowServices(database: SupabaseClient): WorkflowServices {
   const modelReservations = new Map<string, string>();
   const executionLeases = new Map<string, string>();
   return {
+    async ownsExecution(org, user, key) {
+      return (await owner(memberDb(user), org, key, "legacy")) === "legacy";
+    },
+    async ownsSchedule(org, user, source, key) {
+      const db = memberDb(user);
+      const [mapped] = await db.query(
+        "select id from public.rt_workflows where org_id=$1 and source_key=$2 and lifecycle='active'",
+        [org, source],
+      );
+      return (
+        (await scheduleOwner(db, org, key, "legacy", !!mapped)) === "legacy"
+      );
+    },
     async releaseExecution(run) {
       const token = executionLeases.get(run.id);
       if (!token) return;
@@ -1017,7 +1032,7 @@ export function workflowServices(database: SupabaseClient): WorkflowServices {
         expires: Date.now() + 300000,
       });
     },
-    async execute(user, action, signal) {
+    async execute(user, action, signal, executionKey) {
       await assertApplicationAccess(database, user, action.toolkit);
       const resolution = await resolveAndBindAccountIdentifiers({
         toolkit: action.toolkit,
@@ -1041,11 +1056,11 @@ export function workflowServices(database: SupabaseClient): WorkflowServices {
         action.write,
       );
       const providerStarted = Date.now();
-      const result = await dispatchIntegrationAction(
-        user,
-        action,
-        signal,
-      ).catch((error: unknown) => {
+      const result = await dispatchIntegrationAction(user, action, signal, {
+        engine: "legacy",
+        key: executionKey,
+        write: action.write,
+      }).catch((error: unknown) => {
         const diagnostic = executionDiagnostic(error, action);
         const message =
           diagnostic.kind === "reconnection"

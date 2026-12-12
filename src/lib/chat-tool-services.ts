@@ -1,3 +1,4 @@
+import { chatKey } from "./runtime/ownership";
 import { dispatchIntegrationAction } from "./integration-execution";
 import { toolCapability } from "./tool-capability";
 import { createInternalEmployees } from "./internal-employees";
@@ -85,66 +86,71 @@ export function chatToolServices(
   };
   let authorized:
     | Promise<{
-      connected: string[];
-      expired: string[];
-      scope: string;
-      authConfigs: Record<string, string[]>;
-      permissionModes: Record<string, import("./integration-permissions").ApprovalMode>;
-    }>
+        connected: string[];
+        expired: string[];
+        scope: string;
+        authConfigs: Record<string, string[]>;
+        permissionModes: Record<
+          string,
+          import("./integration-permissions").ApprovalMode
+        >;
+      }>
     | undefined;
   const authorization = () =>
-  (authorized ??= (async () => {
-    const live = await measure("connection_lookup", () =>
-      connectedIntegrations(viewer),
-    );
-    const database = execution?.database || (await createClient());
-    const conversation = turn
-      ? await database
-        .from("chat_conversations")
-        .select("agent_id")
-        .eq("id", turn.conversationId)
-        .eq("user_id", viewer.id)
-        .eq("organization_id", viewer.orgId)
-        .single()
-      : undefined;
-    if (turn && (conversation?.error || !conversation?.data))
-      throw new Error(
-        "Could not verify the current conversation authorization.",
+    (authorized ??= (async () => {
+      const live = await measure("connection_lookup", () =>
+        connectedIntegrations(viewer),
       );
-    const employee = conversation?.data?.agent_id;
-    const rows = permissionRows(db(), viewer);
-    const permissionModes: Record<string, import("./integration-permissions").ApprovalMode> = {};
-    for (const account of live.accounts) {
-      permissionModes[account.slug] = employee
-        ? permissionMode(db(), viewer, account.id, employee)
-        : "allow";
-    }
-    const accounts = live.accounts.filter(
-      (a) =>
-        !employee || permissionModes[a.slug] !== "block",
-    );
-    const identity = stableToolKey([viewer.orgId, viewer.id, employee]);
-    const scope = chatToolCache.scope(
-      identity,
-      stableToolKey({
-        accounts: live.accounts.sort((a, b) => a.id.localeCompare(b.id)),
-        permissions: rows.sort((a, b) =>
-          stableToolKey(a).localeCompare(stableToolKey(b)),
-        ),
-      }),
-    );
-    const authConfigs: Record<string, string[]> = {};
-    for (const account of accounts)
-      if (account.authConfigId)
-        (authConfigs[account.slug] ??= []).push(account.authConfigId);
-    return {
-      connected: [...new Set(accounts.map((a) => a.slug))],
-      expired: live.expired || [],
-      scope,
-      authConfigs,
-      permissionModes,
-    };
-  })());
+      const database = execution?.database || (await createClient());
+      const conversation = turn
+        ? await database
+            .from("chat_conversations")
+            .select("agent_id")
+            .eq("id", turn.conversationId)
+            .eq("user_id", viewer.id)
+            .eq("organization_id", viewer.orgId)
+            .single()
+        : undefined;
+      if (turn && (conversation?.error || !conversation?.data))
+        throw new Error(
+          "Could not verify the current conversation authorization.",
+        );
+      const employee = conversation?.data?.agent_id;
+      const rows = permissionRows(db(), viewer);
+      const permissionModes: Record<
+        string,
+        import("./integration-permissions").ApprovalMode
+      > = {};
+      for (const account of live.accounts) {
+        permissionModes[account.slug] = employee
+          ? permissionMode(db(), viewer, account.id, employee)
+          : "allow";
+      }
+      const accounts = live.accounts.filter(
+        (a) => !employee || permissionModes[a.slug] !== "block",
+      );
+      const identity = stableToolKey([viewer.orgId, viewer.id, employee]);
+      const scope = chatToolCache.scope(
+        identity,
+        stableToolKey({
+          accounts: live.accounts.sort((a, b) => a.id.localeCompare(b.id)),
+          permissions: rows.sort((a, b) =>
+            stableToolKey(a).localeCompare(stableToolKey(b)),
+          ),
+        }),
+      );
+      const authConfigs: Record<string, string[]> = {};
+      for (const account of accounts)
+        if (account.authConfigId)
+          (authConfigs[account.slug] ??= []).push(account.authConfigId);
+      return {
+        connected: [...new Set(accounts.map((a) => a.slug))],
+        expired: live.expired || [],
+        scope,
+        authConfigs,
+        permissionModes,
+      };
+    })());
   let objective = "";
   const metadataDefinitions = new Map<
     string,
@@ -311,7 +317,9 @@ export function chatToolServices(
 
                 // If still no read candidates, retrieve the connected toolkit's available catalog directly
                 // (up to catalogLimit = 1000, without query restriction!)
-                if (!candidateDefs.some((t) => t.capability?.effect === "READ")) {
+                if (
+                  !candidateDefs.some((t) => t.capability?.effect === "READ")
+                ) {
                   const directCatalog = await authorizedCatalog(
                     {
                       scope: auth.scope,
@@ -401,7 +409,7 @@ export function chatToolServices(
     if (!definitions.length && failures.length)
       throw new Error(
         "Authorized tool discovery failed: " +
-        executionDiagnostic(failures[0]).message,
+          executionDiagnostic(failures[0]).message,
       );
     definitions.forEach((d) => metadataDefinitions.set(d.slug, d));
     return rankAppTools(definitions, query)
@@ -435,7 +443,10 @@ export function chatToolServices(
           );
         } catch (error) {
           const diag = executionDiagnostic(error);
-          if (diag.kind === "missing_information" || /not found|404/i.test(diag.message)) {
+          if (
+            diag.kind === "missing_information" ||
+            /not found|404/i.test(diag.message)
+          ) {
             throw new Error(
               `Tool "${slug}" is not present in the provider catalog.`,
             );
@@ -600,9 +611,9 @@ export function chatToolServices(
     workflow: (input) =>
       execution?.readOnly
         ? Promise.resolve({
-          error:
-            "Background chat continuation supports reads only. Request changes in chat for review.",
-        })
+            error:
+              "Background chat continuation supports reads only. Request changes in chat for review.",
+          })
         : chatWorkflow(viewer, turn, input, signal),
     catalog: integrationCatalog,
     connected: async () => (await authorization()).connected,
@@ -669,7 +680,7 @@ export function chatToolServices(
         currentTool.version !== tool.version ||
         currentTool.toolkit?.slug !== tool.toolkit ||
         schemaFingerprint(currentTool.inputParameters) !==
-        schemaFingerprint(tool.inputParameters)
+          schemaFingerprint(tool.inputParameters)
       ) {
         const auth = await authorization();
         chatToolCache.invalidate(auth.scope, "schema:" + tool.slug);
@@ -909,6 +920,11 @@ export function chatToolServices(
                 args,
               },
               signal,
+              {
+                engine: "legacy",
+                key: chatKey(viewer.id, turn.conversationId, turn.requestId),
+                write,
+              },
             ),
           );
           if (write && confirmedToolResult(result)) {
@@ -953,8 +969,15 @@ export function chatToolServices(
             evidenceAction,
             { successful: confirmedToolResult(result), data: result.data },
           );
-          if (!confirmedToolResult(result) && isOrganizationRejectionError(result.error, result.data)) {
-            const rejectedOrgId = extractRejectedOrganizationId(args, result.error, result.data);
+          if (
+            !confirmedToolResult(result) &&
+            isOrganizationRejectionError(result.error, result.data)
+          ) {
+            const rejectedOrgId = extractRejectedOrganizationId(
+              args,
+              result.error,
+              result.data,
+            );
             if (rejectedOrgId) {
               recordIdentifierRejection(
                 tool.toolkit,
@@ -968,7 +991,9 @@ export function chatToolServices(
           }
           return {
             capability,
-            ...(resolution.diagnostic ? { identifierDiagnostics: resolution.diagnostic } : {}),
+            ...(resolution.diagnostic
+              ? { identifierDiagnostics: resolution.diagnostic }
+              : {}),
             ...toolResultPayload({
               data: result.data,
               successful: confirmedToolResult(result),
@@ -979,12 +1004,12 @@ export function chatToolServices(
             }),
             ...(!confirmedToolResult(result)
               ? {
-                diagnostic: executionDiagnostic(result, {
-                  tool: tool.slug,
-                  accountId: active[0].id,
-                  args,
-                }),
-              }
+                  diagnostic: executionDiagnostic(result, {
+                    tool: tool.slug,
+                    accountId: active[0].id,
+                    args,
+                  }),
+                }
               : {}),
             accountId: active[0].id,
             observation: observeToolResult(result.data),

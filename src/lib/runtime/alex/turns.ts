@@ -199,6 +199,7 @@ export function stream(
     encoder = new TextEncoder();
   const sse = request.headers.get("accept")?.includes("text/event-stream");
   let cursor = after;
+  let observed = false;
   return new Response(
     new ReadableStream<Uint8Array>({
       async pull(out) {
@@ -216,6 +217,13 @@ export function stream(
                       : data + "\n",
                   ),
                 );
+                if (!observed) {
+                  observed = true;
+                  await db.query(
+                    "update public.rt_runs set first_stream_at=clock_timestamp() where org_id=$1 and id=$2 and user_id=$3 and first_stream_at is null",
+                    [o.org, id, o.user],
+                  );
+                }
                 if (row.data.type === "done") {
                   out.close();
                   return;

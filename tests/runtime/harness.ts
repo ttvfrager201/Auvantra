@@ -1,7 +1,7 @@
 import { fakePolicy, fakeBudgets } from "./fixtures/gateway";
 import { PGlite } from "@electric-sql/pglite";
 import { readFile } from "node:fs/promises";
-import type { TestContext } from "node:test";
+
 import { pgliteDb } from "../../src/lib/runtime/db";
 import type { Queries } from "../../src/lib/runtime/db";
 
@@ -41,8 +41,11 @@ export const foundation = `
   create table public.credit_balances(organization_id uuid primary key,period_start date,available bigint,reserved bigint,consumed bigint,allowance bigint,updated_at timestamptz);
   create table auth.users(id uuid primary key);
 `;
-export async function harness(t: TestContext) {
-  const lite = new PGlite();
+export async function harness(
+  t: { after: (cleanup: () => Promise<void>) => void },
+  directory?: string,
+) {
+  const lite = new PGlite(directory);
   t.after(() => lite.close());
   await lite.exec(foundation);
   const billing = await readFile(
@@ -99,6 +102,15 @@ export async function harness(t: TestContext) {
     await readFile(
       new URL(
         "../../supabase/migrations/202612120007_runtime_v2_automations.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
+  await lite.exec(
+    await readFile(
+      new URL(
+        "../../supabase/migrations/202612120008_runtime_v2_rollout.sql",
         import.meta.url,
       ),
       "utf8",

@@ -71,6 +71,19 @@ export async function POST(req: Request) {
         target.id,
         event,
       );
+      if (!run) {
+        const [held] = await memberDb(target.user_id).query(
+          "select id from public.rt_trigger_events where org_id=$1 and trigger_id=$2 and fire_key=$3 and held",
+          [target.org_id, target.id, event.key],
+        );
+        if (held)
+          return Response.json({
+            jobs: 0,
+            duplicate: false,
+            queued: 0,
+            held: true,
+          });
+      }
       return Response.json({ jobs: 0, duplicate: !run, queued: run ? 1 : 0 });
     }
     const jobs = await jobEvent(
