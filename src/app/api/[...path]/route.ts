@@ -1,3 +1,4 @@
+import { bindModelScope } from "@/lib/model-context";
 import {
   DEFAULT_EMPLOYEE_TOOL_LIMIT,
   MAX_EMPLOYEE_TOOL_LIMIT,
@@ -183,6 +184,7 @@ async function handle(
       return NextResponse.json({ ok: true });
     }
     const user = await requireViewer();
+    bindModelScope(user);
     await loadWorkspace(user);
     if (method !== "GET") rateLimit("mutate:" + user.id, 60);
     if (path === "workspace" && method === "GET") {

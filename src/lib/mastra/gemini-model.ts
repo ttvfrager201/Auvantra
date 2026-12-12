@@ -4,12 +4,8 @@ import type {
   LanguageModelV2Content,
   LanguageModelV2StreamPart,
 } from "@ai-sdk/provider";
-import type {
-  Content,
-  Part,
-  GenerateContentResponseUsageMetadata,
-} from "@google/genai";
-import type { GeminiClient } from "../gemini-routing";
+import type { Content, Part, ModelUsage } from "../model-protocol";
+import type { ModelClient } from "../model-protocol";
 import { executionDiagnostic } from "../execution-diagnostic";
 
 function cleanJsonSchemaForGemini(schema: unknown): Record<string, unknown> {
@@ -32,15 +28,13 @@ function cleanJsonSchemaForGemini(schema: unknown): Record<string, unknown> {
 /** Mastra model protocol backed exclusively by the application's managed Gemini client.
  * No API key, provider registry, or second retry/quota layer is used here. */
 export function managedGeminiModel(options: {
-  client: GeminiClient;
+  client: ModelClient;
   model: string;
+  advanced?: () => boolean;
   signal: AbortSignal;
   before: (contents: Content[]) => Promise<void>;
   failed: () => Promise<void>;
-  used: (
-    usage: GenerateContentResponseUsageMetadata,
-    model: string,
-  ) => Promise<void>;
+  used: (usage: ModelUsage, model: string) => Promise<void>;
 }): LanguageModelV2 {
   const generate = async (input: LanguageModelV2CallOptions) => {
     const contents: Content[] = [];
@@ -120,7 +114,10 @@ export function managedGeminiModel(options: {
     let response;
     try {
       response = await options.client.models.generateContent({
-        model: options.model,
+        model:
+          options.advanced?.() && options.client.advancedModel
+            ? options.client.advancedModel
+            : options.model,
         contents,
         config: {
           systemInstruction: instructions.join("\n"),
@@ -159,7 +156,10 @@ export function managedGeminiModel(options: {
       response.usageMetadata || {},
       response.modelVersion || options.model,
     );
-    const truncated = response.candidates?.[0]?.finishReason === "MAX_TOKENS";
+    const finish = response.candidates?.[0]?.finishReason;
+    if (finish && !["STOP", "MAX_TOKENS"].includes(finish))
+      throw new Error("The provider did not confirm a complete proposal.");
+    const truncated = finish === "MAX_TOKENS";
     if (truncated)
       throw new Error(
         "Gemini returned a truncated proposal; no tools from that proposal were executed.",
@@ -195,7 +195,7 @@ export function managedGeminiModel(options: {
   };
   return {
     specificationVersion: "v2",
-    provider: "auvantra-managed-google",
+    provider: "auvantra-model-gateway",
     modelId: options.model,
     supportedUrls: {},
     doGenerate: generate,

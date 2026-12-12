@@ -60,6 +60,7 @@
     "dev": "next dev --hostname 0.0.0.0",
     "build": "next build --webpack",
     "start": "next start --hostname 0.0.0.0",
+    "test": "node --conditions=react-server --import tsx --test tests/*.test.ts",
     "test:runtime": "node --import tsx --test tests/runtime/*.test.ts",
     "test:runtime:rls": "node --import tsx --test tests/runtime/integration/*.test.ts",
     "typecheck": "tsc --noEmit",

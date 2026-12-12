@@ -6,11 +6,18 @@ export const stepSchema = z.object({
   toolkit: slug,
   tool: slug.optional(),
   instruction: z.string().trim().min(3).max(4000),
+  compiled: z
+    .object({
+      version: z.string().min(1),
+      schemaFingerprint: z.string().min(1),
+    })
+    .optional(),
   arguments: z.record(z.string(), z.unknown()).default({}),
   approval: z.boolean().default(false),
   processing: z
     .object({
       operation: z.enum([
+        "map",
         "select",
         "filter",
         "compare",
@@ -90,6 +97,11 @@ export const definitionSchema = z
         externalActions: z.number().int().min(0).max(40).optional(),
       })
       .prefault({}),
+    creationFingerprint: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .optional(),
+    completionCriteria: z.array(z.string().min(1).max(500)).max(20).optional(),
     purpose: z.string().max(4000).default(""),
     originalObjective: z.string().max(4000).default(""),
     instructions: z.array(z.string().max(4000)).max(30).default([]),

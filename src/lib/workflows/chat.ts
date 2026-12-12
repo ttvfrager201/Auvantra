@@ -87,6 +87,8 @@ export async function chatWorkflow(
     employee,
     accounts.items.filter((a) => !a.isDisabled).map((a) => a.toolkit.slug),
     signal,
+    undefined,
+    user,
   );
   definition.accounts = [
     ...new Set(definition.steps.map((s) => s.toolkit)),

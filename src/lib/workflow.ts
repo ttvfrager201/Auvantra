@@ -1,5 +1,5 @@
 import { randomUUID, timingSafeEqual } from "node:crypto";
-import { geminiConfig } from "./gemini";
+import { meteredGeneration, modelGateway } from "./model-gateway";
 import { z } from "zod";
 import { AppError, digest } from "./security";
 import { db, readWorkspace, saveWorkspace, transaction } from "./db";
@@ -141,10 +141,14 @@ export async function draftReply(
   w: Workspace,
   instructions: string,
 ) {
-  if (process.env.ENABLE_GEMINI === "true") {
-    const gemini = await geminiConfig();
+  if (
+    process.env.ENABLE_GEMINI === "true" ||
+    process.env.MODEL_PROVIDER === "openrouter" ||
+    process.env.OPENROUTER_API_KEY
+  ) {
+    const gemini = await modelGateway();
     const ai = gemini.client;
-    const response = await ai.models.generateContent({
+    const response = await meteredGeneration(ai, {
       model: gemini.model,
       contents: JSON.stringify({
         untrustedInquiry: input,

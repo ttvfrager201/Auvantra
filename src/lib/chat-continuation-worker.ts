@@ -1,3 +1,4 @@
+import { bindModelScope } from "./model-context";
 import { recordModelUsage } from "./workspace-usage";
 import { reserveAllowance, settleAllowance } from "./usage-reservations";
 import { persistModelCost } from "./provider-costs";
@@ -12,10 +13,10 @@ import {
 import { generateToolChat } from "./chat-generation";
 import { createChatTools } from "./chat-tools";
 import { chatToolServices } from "./chat-tool-services";
-import { geminiConfig } from "./gemini";
+import { modelGateway } from "./model-gateway";
 import { encodeAssistantContent } from "./chat-apps";
 import { bridgeToolHistory } from "./gemini/context";
-import type { Content } from "@google/genai";
+import type { Content } from "./model-protocol";
 
 async function authorize(database: SupabaseClient, task: ChatContinuation) {
   if (!new ChatContinuationStore(db()).owns(task)) return false;
@@ -74,6 +75,7 @@ export async function tickChatContinuation(database: SupabaseClient) {
       transition("cancelled");
       return true;
     }
+    bindModelScope(task.viewer, task.requestId);
     if (task.exhausted)
       throw new Error(
         task.finalError || "The background check reached its execution limit.",
@@ -105,7 +107,7 @@ export async function tickChatContinuation(database: SupabaseClient) {
       }),
       () => {},
     );
-    const { client, model } = await abortable(geminiConfig(), signal);
+    const { client, model } = await abortable(modelGateway(), signal);
     let modelReservation: string | undefined;
     const result = await generateToolChat({
       executionIdentity: {

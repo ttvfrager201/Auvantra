@@ -40,7 +40,7 @@ export function recoveryHints(
           kind: d.kind,
           strategy: d.retryable
             ? "retry_read"
-            : d.kind === "invalid_arguments"
+            : d.kind === "invalid_arguments" || d.kind === "schema_changed"
               ? "schema_arguments"
               : d.kind === "incomplete_evidence"
                 ? "narrow_or_page"

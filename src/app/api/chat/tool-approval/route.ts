@@ -1,3 +1,4 @@
+import { bindModelScope } from "@/lib/model-context";
 import { schemaFingerprint } from "@/lib/procedure-memory";
 import { db } from "@/lib/db";
 import { savePermission, permissionMode } from "@/lib/integration-permissions";
@@ -64,6 +65,7 @@ export async function POST(req: Request) {
     const content = decodeAssistantContent(saved.data.content);
     if (!content.receipts?.some((r) => r.approval?.token === token))
       throw new Error("This approval is no longer pending.");
+    bindModelScope(viewer, proposal.requestId);
     const services = chatToolServices(
       viewer,
       AbortSignal.timeout(35000),

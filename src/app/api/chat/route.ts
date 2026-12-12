@@ -1,3 +1,4 @@
+import { bindModelScope } from "@/lib/model-context";
 import { assertEmployeeAccess, workspaceEntitlement } from "@/lib/billing";
 import { employeeRequest } from "@/lib/employee-intent";
 import { IntentPolicyError } from "@/lib/intent-policy";
@@ -16,7 +17,7 @@ import { z } from "zod";
 import { requireViewer, AppError, rateLimit } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { persistentChatSchema } from "@/lib/chat-schema";
-import { geminiConfig } from "@/lib/gemini";
+import { modelGateway } from "@/lib/model-gateway";
 import {
   encodeAssistantContent,
   decodeAssistantContent,
@@ -195,6 +196,8 @@ export async function POST(req: Request) {
       await abortable(body(req), signal),
     );
     await workspaceEntitlement(workerDatabase(), user);
+    bindModelScope(user, input.requestId);
+    rateLimit("gemini-chat:" + user.id, 5);
     const intent = await classifyIntent(input.input, signal);
     if (
       intent.category === "BLOCKED" ||
@@ -212,11 +215,11 @@ export async function POST(req: Request) {
     }
     let reportActivity: (text: string) => void = () => {};
     const gemini = await abortable(
-      geminiConfig((text) => reportActivity(text)),
+      modelGateway((text) => reportActivity(text)),
       signal,
     );
     const { client, model } = gemini;
-    rateLimit("gemini-chat:" + user.id, 5);
+
     const a = await db
       .from("agents")
       .select(
