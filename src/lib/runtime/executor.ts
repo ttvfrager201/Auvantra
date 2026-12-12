@@ -72,7 +72,7 @@ export async function admitPlan(
       return [];
     }
     await tx.query(
-      `update public.rt_runs set plan=$3,plan_hash=$4,budget=$5,user_id=coalesce(user_id,public.rt_subject(org_id)),plan_started_at=clock_timestamp()
+      `update public.rt_runs set plan=$3,plan_hash=$4,budget=$5,user_id=coalesce(user_id,public.rt_subject(org_id)),plan_started_at=case when conversation_id is null then clock_timestamp() else created_at end
       where org_id=$1 and id=$2`,
       [
         ...params(lease),
@@ -222,7 +222,13 @@ async function runNode(
       n.timeoutMs,
     );
     if (
-      !(await requestApproval(db, lease, n.target, actionHash(n.action, args)))
+      !(await requestApproval(db, lease, n.target, actionHash(n.action, args), {
+        tool: n.action.tool,
+        toolkit: n.action.toolkit,
+        version: n.action.version,
+        account: n.action.account,
+        args,
+      }))
     )
       throw new Pause("approval");
     return { value: true };
@@ -370,7 +376,7 @@ async function runNode(
   const values = [...groups.values()];
   return { value: n.kind === "group" ? values : values.map((g) => g.items[0]) };
 }
-async function drive(exec: Execution, n: PlanNode) {
+export async function drive(exec: Execution, n: PlanNode) {
   const { db, lease } = exec;
   const started = await fenced(db, lease, async (tx) => {
     const [s] = await tx.query(

@@ -1,3 +1,4 @@
+import { enabled, approveTurn } from "@/lib/runtime/alex/http";
 import { bindModelScope } from "@/lib/model-context";
 import { schemaFingerprint } from "@/lib/procedure-memory";
 import { db } from "@/lib/db";
@@ -33,6 +34,11 @@ export async function POST(req: Request) {
       })
       .strict()
       .parse(await req.json());
+    if (token.startsWith("rt:")) {
+      if (!(await enabled(await createClient(), viewer.orgId)))
+        throw new Error("Runtime chat unavailable");
+      return Response.json(await approveTurn(viewer, token));
+    }
     const proposal = verifyToolApproval(token, viewer.orgId, viewer.id);
     const database = await createClient();
     const conversation = await database

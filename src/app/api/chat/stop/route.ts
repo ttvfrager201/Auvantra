@@ -1,3 +1,4 @@
+import { enabled, stopTurn } from "@/lib/runtime/alex/http";
 import { db } from "@/lib/db";
 import { ChatContinuationStore } from "@/lib/chat-continuation-store";
 import { requireViewer, AppError } from "@/lib/auth";
@@ -51,6 +52,8 @@ export async function POST(req: Request) {
       .maybeSingle();
     if (!conversation.data || conversation.data.agent_id !== input.agentId)
       throw new AppError("Conversation not found.", 404);
+    if (await enabled(database, viewer.orgId))
+      return Response.json({ stopped: !!(await stopTurn(viewer, input)) });
     new ChatContinuationStore(db()).transition(
       viewer,
       input.conversationId,

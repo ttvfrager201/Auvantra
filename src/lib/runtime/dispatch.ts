@@ -22,6 +22,12 @@ import {
 } from "./validator";
 
 export interface Services {
+  checkAction?(
+    action: Action,
+    args: Record<string, Json>,
+    write: boolean,
+  ): void;
+  needsApproval?(action: Action): boolean;
   provider: ToolProvider;
   authority(org: string): Promise<Authority>;
   resolveIdentifiers: typeof resolveAndBindAccountIdentifiers;
@@ -53,10 +59,25 @@ export async function requestApproval(
   lease: Lease,
   node: string,
   key: string,
+  review?: {
+    tool: string;
+    toolkit: string;
+    account: string;
+    version: string;
+    args: Json;
+  },
 ) {
   return db.transaction(async (tx) => {
     await lockLease(tx, lease);
     if (await currentApproval(tx, lease, node, key)) return true;
+    if (review) {
+      const [oversized] = await tx.query(
+        "select id from public.rt_chat_turns where org_id=$1 and id=$2 and length($3::jsonb::text)>16000",
+        [lease.org_id, lease.id, JSON.stringify(review)],
+      );
+      if (oversized)
+        throw new Error("Approval exceeds the reviewable chat payload");
+    }
     await tx.query(
       `insert into public.rt_approvals(org_id,run_id,node_id,action_hash,requested_for,expires_at)
       select org_id,id,$3,$4,user_id,clock_timestamp()+interval '30 minutes' from public.rt_runs where org_id=$1 and id=$2
@@ -64,6 +85,11 @@ export async function requestApproval(
       and a.node_id=$3 and action_hash=$4 and status='pending' and expires_at>clock_timestamp())`,
       [lease.org_id, lease.id, node, key],
     );
+    if (review)
+      await tx.query(
+        "update public.rt_approvals set review=$5 where org_id=$1 and run_id=$2 and node_id=$3 and action_hash=$4 and status='pending'",
+        [lease.org_id, lease.id, node, key, JSON.stringify(review)],
+      );
     return false;
   });
 }
@@ -183,6 +209,7 @@ export async function dispatch(
     a.resourceKey === undefined ? null : bind(a.resourceKey, ctx),
   ]);
   let timeout = node.timeoutMs;
+  let auth = await services.authority(lease.org_id);
   try {
     const result = await executeEffect(
       db,
@@ -214,12 +241,11 @@ export async function dispatch(
       {
         maxAttempts: node.retry.maxAttempts,
         toolPrice: tool.cost_micros || undefined,
-        runCap: Math.min(
-          plan.limits.costMicros,
-          (await services.authority(lease.org_id)).limits.costMicros,
-        ),
+        runCap: Math.min(plan.limits.costMicros, auth.limits.costMicros),
+        async refreshAuthority() {
+          auth = await services.authority(lease.org_id);
+        },
         async beforeSend(tx, effectId) {
-          const auth = await services.authority(lease.org_id);
           const fresh = catalogTool(await loadCatalog(tx, lease.org_id), a);
           if (
             !fresh ||
@@ -232,8 +258,27 @@ export async function dispatch(
             hash(fresh.schema) !== hash(tool.schema)
           )
             throw new Error("Dispatch permission or contract changed");
+          if (services.checkAction && write) {
+            const duplicate = await tx.query(
+              "select id from public.rt_effects where org_id=$1 and run_id=$2 and id<>$3 and toolkit=$4 and tool=$5 and args_hash=$6 and account_id=$7 and status in ('succeeded','unknown','dispatched')",
+              [
+                lease.org_id,
+                lease.id,
+                effectId,
+                a.toolkit,
+                a.tool,
+                hash(args),
+                a.account,
+              ],
+            );
+            if (duplicate.length) throw new Pause("review");
+          }
           validateToolArguments(fresh.schema, args);
-          if (write && !(await currentApproval(tx, lease, node.id, key)))
+          services.checkAction?.(a, args, write);
+          if (
+            (write || services.needsApproval?.(a)) &&
+            !(await currentApproval(tx, lease, node.id, key))
+          )
             throw new Pause("approval");
           // Serialize reservation, not provider I/O. The durable dispatched row is
           // the capacity reservation; recovery releases it when the lease expires.
@@ -278,9 +323,9 @@ export async function dispatch(
             steps: number;
           }>(
             `select
-        (extract(epoch from clock_timestamp()-r.plan_started_at)*1000)::float8 age,
+        (extract(epoch from clock_timestamp()-(case when r.conversation_id is null then coalesce(r.plan_started_at,r.created_at) else r.created_at end))*1000)::float8 age,
         (extract(epoch from clock_timestamp()-s.started_at)*1000)::float8 step_age,
-        (select count(*)::int from public.rt_steps where org_id=r.org_id and run_id=r.id) steps
+        (select count(*)::int from public.rt_steps where org_id=r.org_id and run_id=r.id and kind<>'controller') steps
         from public.rt_runs r join public.rt_steps s on s.org_id=r.org_id and s.run_id=r.id
         where r.org_id=$1 and r.id=$2 and s.node_id=$3`,
             [lease.org_id, lease.id, node.id],
@@ -303,8 +348,8 @@ export async function dispatch(
             throw new Error("Execution limit exceeded");
           await lockLease(tx, lease);
           await tx.query(
-            "update public.rt_effects set resource_key=$3,independent=$4 where org_id=$1 and id=$2",
-            [lease.org_id, effectId, resource, !!a.independent],
+            "update public.rt_effects set resource_key=$3,independent=$4,account_id=$5 where org_id=$1 and id=$2",
+            [lease.org_id, effectId, resource, !!a.independent, a.account],
           );
         },
       },
@@ -333,7 +378,13 @@ export async function dispatch(
     return value;
   } catch (error) {
     if (error instanceof Pause && error.reason === "approval")
-      await requestApproval(db, lease, node.id, key);
+      await requestApproval(db, lease, node.id, key, {
+        tool: a.tool,
+        toolkit: a.toolkit,
+        account: a.account,
+        version: a.version,
+        args,
+      });
     throw error;
   }
 }

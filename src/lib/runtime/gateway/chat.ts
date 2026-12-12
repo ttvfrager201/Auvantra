@@ -169,10 +169,23 @@ function valid(r: ChatInput, a: Answer) {
   if (!r.schema) return ["stop", "tool_calls"].includes(a.finish);
   if (a.finish !== "stop" || a.toolCalls.length) return false;
   try {
-    validateToolArguments(
-      { type: "object", properties: { value: r.schema }, required: ["value"] },
-      { value: JSON.parse(a.text) },
-    );
+    const value = JSON.parse(a.text);
+    if (
+      r.schema.type === "object" &&
+      value !== null &&
+      typeof value === "object" &&
+      !Array.isArray(value)
+    )
+      validateToolArguments(r.schema, value);
+    else
+      validateToolArguments(
+        {
+          type: "object",
+          properties: { value: r.schema },
+          required: ["value"],
+        },
+        { value },
+      );
     return true;
   } catch {
     return false;

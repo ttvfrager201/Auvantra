@@ -195,3 +195,63 @@ test("independent PostgreSQL sessions contend for the same free-plan capacity", 
     }
   }
 });
+test("members of the same workspace cannot read each other's private chat evidence or memory", async () => {
+  const pool = localPool(),
+    client = await pool.connect();
+  try {
+    await client.query("begin");
+    const { org, user } = await seedOrg(client);
+    const peer = randomUUID(),
+      run = randomUUID();
+    await client.query("insert into auth.users(id) values($1)", [peer]);
+    await client.query(
+      "insert into public.organization_members(organization_id,user_id,role) values($1,$2,'member')",
+      [org, peer],
+    );
+    await client.query(
+      "insert into public.rt_runs(org_id,user_id,id,kind,request_key,private_chat) values($1,$2,$3,'interactive','private',true)",
+      [org, user, run],
+    );
+    await client.query(
+      "insert into public.rt_steps(org_id,run_id,node_id,kind) values($1,$2,'lookup','call')",
+      [org, run],
+    );
+    await client.query(
+      `with effect as (insert into public.rt_effects(org_id,run_id,node_id,toolkit,tool,tool_version,effect,args_hash,idempotency_key,status)
+      values($1,$2,'lookup','fake','find','1','read','args','key','succeeded') returning id)
+      insert into public.rt_receipts(org_id,effect_id,payload_hash,summary) select $1,id,'proof','{}' from effect`,
+      [org, run],
+    );
+    await client.query(
+      "insert into public.rt_events(org_id,run_id,type,data) values($1,$2,'chat','{}')",
+      [org, run],
+    );
+    await client.query(
+      "insert into public.rt_memory_items(org_id,scope,scope_id,text,source_run) values($1,'user',$2,'private',$3)",
+      [org, user, run],
+    );
+    for (const member of [user, peer]) {
+      await identity(client, member);
+      await client.query("set local role authenticated");
+      for (const table of [
+        "rt_runs",
+        "rt_steps",
+        "rt_effects",
+        "rt_receipts",
+        "rt_events",
+        "rt_memory_items",
+      ]) {
+        const result = await client.query(
+          "select id from public." + table + " where org_id=$1",
+          [org],
+        );
+        assert.equal(result.rows.length > 0, member === user, table);
+      }
+      await client.query("reset role");
+    }
+  } finally {
+    await client.query("rollback");
+    client.release();
+    await pool.end();
+  }
+});

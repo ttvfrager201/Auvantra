@@ -424,6 +424,7 @@ export function getHandlerForTool(toolkit: string, toolSlug: string): ToolkitIde
  * 7. Records detailed diagnostics for invalid supplied IDs and verified corrections.
  */
 export async function resolveAndBindAccountIdentifiers(options: {
+  verifiedOrganizations?: AccessibleOrganization[];
   toolkit: string;
   toolSlug: string;
   accountId: string;
@@ -471,7 +472,7 @@ export async function resolveAndBindAccountIdentifiers(options: {
   // 2. Retrieve accessible organizations through authorized connection (e.g. GET /organizations)
   let accessibleOrgs: AccessibleOrganization[] = [];
   try {
-    accessibleOrgs = await handler.retrieveAccessibleOrganizations(accountId, viewer, signal);
+    accessibleOrgs = options.verifiedOrganizations ?? await handler.retrieveAccessibleOrganizations(accountId, viewer, signal);
   } catch {
     // If retrieval fails, proceed with available validation
   }

@@ -158,6 +158,7 @@ export interface DispatchPolicy {
   toolPrice?: number;
   runCap?: number;
   maxAttempts: number;
+  refreshAuthority?(): Promise<void>;
   beforeSend(tx: Queries, effectId: string): Promise<void>;
 }
 
@@ -282,6 +283,7 @@ export async function executeEffect(
   policy?: DispatchPolicy,
 ): Promise<Outcome> {
   for (;;) {
+    await policy?.refreshAuthority?.();
     const dispatch = await beginDispatch(db, lease, call, policy);
     if (!dispatch.send) return dispatch.outcome;
     let evidence: Evidence;

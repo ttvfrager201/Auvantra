@@ -14,6 +14,7 @@ import {
 
 export type Schema = Record<string, Json>;
 export interface CatalogTool {
+  description?: string;
   toolkit: string;
   tool: string;
   version: string;
@@ -27,7 +28,9 @@ export interface CatalogTool {
 export interface Authority {
   org: string;
   scopes: string[];
-  grants: Pick<Action, "toolkit" | "tool" | "account" | "version">[];
+  grants: (Pick<Action, "toolkit" | "tool" | "account" | "version"> & {
+    accountLabel?: string;
+  })[];
   limits: Limits;
 }
 export interface Issue {
@@ -37,7 +40,7 @@ export interface Issue {
 }
 export async function loadCatalog(db: Queries, org: string) {
   return db.query<CatalogTool>(
-    `select c.toolkit,c.tool,c.version,c.schema,c.output_schema,c.effect_hints,c.scope,
+    `select c.description,c.toolkit,c.tool,c.version,c.schema,c.output_schema,c.effect_hints,c.scope,
     c.cost_micros,min(coalesce((p.rate_limits->>'concurrency')::int,1)) over(partition by c.org_id,c.toolkit) as concurrency
     from public.rt_tool_catalog c left join public.rt_tool_policy p on (p.org_id,p.catalog_id)=(c.org_id,c.id) where c.org_id=$1`,
     [org],

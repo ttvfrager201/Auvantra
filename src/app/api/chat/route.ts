@@ -1,3 +1,9 @@
+import {
+  enabled,
+  postTurn,
+  resumeStream,
+  continuation,
+} from "@/lib/runtime/alex/http";
 import { bindModelScope } from "@/lib/model-context";
 import { assertEmployeeAccess, workspaceEntitlement } from "@/lib/billing";
 import { employeeRequest } from "@/lib/employee-intent";
@@ -97,6 +103,14 @@ export async function GET(req: Request) {
     const { user, db } = await context(req);
     const id = new URL(req.url).searchParams.get("conversationId");
     if (id) {
+      const run = new URL(req.url).searchParams.get("runId");
+      if (run && (await enabled(db, user.orgId)))
+        return await resumeStream(
+          req,
+          user,
+          z.uuid().parse(id),
+          z.uuid().parse(run),
+        );
       z.uuid().parse(id);
       const c = await db
         .from("chat_conversations")
@@ -117,8 +131,10 @@ export async function GET(req: Request) {
       check(r.error);
       return Response.json(
         {
-          continuation:
-            new ChatContinuationStore(localDatabase()).status(user, id) || null,
+          continuation: (await enabled(db, user.orgId))
+            ? await continuation(user, id)
+            : new ChatContinuationStore(localDatabase()).status(user, id) ||
+              null,
           messages: (r.data || [])
             .reverse()
             .map((message) =>
@@ -198,6 +214,8 @@ export async function POST(req: Request) {
     await workspaceEntitlement(workerDatabase(), user);
     bindModelScope(user, input.requestId);
     rateLimit("gemini-chat:" + user.id, 5);
+    if (await enabled(db, user.orgId))
+      return await postTurn(req, user, db, input);
     const intent = await classifyIntent(input.input, signal);
     if (
       intent.category === "BLOCKED" ||
