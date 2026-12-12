@@ -1,0 +1,297 @@
+import { createHash } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
+import type { Db, Queries } from "./db";
+import { lockLease, type Lease } from "./store";
+
+export type Json =
+  null | boolean | number | string | Json[] | { [key: string]: Json };
+export type EffectStatus =
+  "planned" | "dispatched" | "succeeded" | "failed" | "unknown" | "not_applied";
+type ErrorClass =
+  "retryable" | "auth_expired" | "validation" | "permission" | "permanent";
+
+export interface ToolCall {
+  node: string;
+  itemKey?: string;
+  toolkit: string;
+  tool: string;
+  version: string;
+  mode: "read" | "write";
+  args: Json;
+}
+export interface Evidence {
+  summary: Json;
+  providerRef?: string;
+  artifactId?: string;
+}
+export interface ToolProvider {
+  execute(call: ToolCall, idempotencyKey: string): Promise<Evidence>;
+}
+
+export class ToolError extends Error {
+  constructor(
+    readonly reason: number | "timeout",
+    readonly definitelyNotApplied = false,
+  ) {
+    super("Tool request failed");
+  }
+  get classification(): ErrorClass {
+    if (
+      this.reason === "timeout" ||
+      this.reason === 429 ||
+      (this.reason >= 500 && this.reason <= 599)
+    )
+      return "retryable";
+    if (this.reason === 401) return "auth_expired";
+    if (this.reason === 403) return "permission";
+    if (this.reason === 400 || this.reason === 422) return "validation";
+    return "permanent";
+  }
+}
+
+function canonical(value: Json): string {
+  if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
+  if (value !== null && typeof value === "object") {
+    return (
+      "{" +
+      Object.keys(value)
+        .sort()
+        .map((key) => JSON.stringify(key) + ":" + canonical(value[key]))
+        .join(",") +
+      "}"
+    );
+  }
+  return JSON.stringify(value);
+}
+function hash(value: Json) {
+  return createHash("sha256").update(canonical(value)).digest("hex");
+}
+
+interface Effect {
+  id: string;
+  status: EffectStatus;
+  attempt: number;
+  args_hash: string;
+  toolkit: string;
+  tool: string;
+  tool_version: string;
+  effect: ToolCall["mode"];
+}
+export interface Receipt {
+  id: string;
+  effect_id: string;
+  payload_hash: string;
+  summary: Json;
+  provider_ref: string | null;
+}
+type Outcome =
+  | { status: "succeeded"; receipt: Receipt }
+  | { status: Exclude<EffectStatus, "succeeded"> };
+
+async function receipt(tx: Queries, org: string, id: string): Promise<Receipt> {
+  const [stored] = await tx.query<Receipt>(
+    "select * from public.rt_receipts where org_id=$1 and effect_id=$2",
+    [org, id],
+  );
+  if (!stored) throw new Error("Succeeded effect is missing its receipt");
+  return stored;
+}
+
+async function saveReceipt(
+  tx: Queries,
+  org: string,
+  id: string,
+  evidence: Evidence,
+): Promise<Receipt> {
+  const [stored] = await tx.query<Receipt>(
+    `insert into public.rt_receipts(org_id,effect_id,payload_hash,summary,artifact_id,provider_ref)
+    values ($1,$2,$3,$4,$5,$6) returning *`,
+    [
+      org,
+      id,
+      hash(evidence.summary),
+      JSON.stringify(evidence.summary),
+      evidence.artifactId ?? null,
+      evidence.providerRef ?? null,
+    ],
+  );
+  await tx.query(
+    "update public.rt_effects set status='succeeded',error_class=null where org_id=$1 and id=$2",
+    [org, id],
+  );
+  return stored;
+}
+
+type Dispatch =
+  | { send: true; id: string; key: string; attempt: number }
+  | { send: false; outcome: Outcome };
+
+// The transaction commits before this function gives the caller permission to send.
+export async function beginDispatch(
+  db: Db,
+  lease: Lease,
+  call: ToolCall,
+): Promise<Dispatch> {
+  const argsHash = hash(call.args);
+  const key = hash([
+    lease.org_id,
+    lease.id,
+    call.node,
+    call.itemKey === undefined ? ["args", argsHash] : ["item", call.itemKey],
+  ]);
+  return db.transaction(async (tx) => {
+    await lockLease(tx, lease);
+    await tx.query(
+      `insert into public.rt_effects(org_id,run_id,node_id,item_key,toolkit,tool,tool_version,effect,args_hash,idempotency_key)
+      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) on conflict (org_id,idempotency_key) do nothing`,
+      [
+        lease.org_id,
+        lease.id,
+        call.node,
+        call.itemKey ?? null,
+        call.toolkit,
+        call.tool,
+        call.version,
+        call.mode,
+        argsHash,
+        key,
+      ],
+    );
+    const [effect] = await tx.query<Effect>(
+      "select * from public.rt_effects where org_id=$1 and idempotency_key=$2 for update",
+      [lease.org_id, key],
+    );
+    if (
+      effect.args_hash !== argsHash ||
+      effect.tool !== call.tool ||
+      effect.toolkit !== call.toolkit ||
+      effect.tool_version !== call.version ||
+      effect.effect !== call.mode
+    )
+      throw new Error("Effect identity changed");
+    if (effect.status === "succeeded") {
+      return {
+        send: false,
+        outcome: {
+          status: "succeeded",
+          receipt: await receipt(tx, lease.org_id, effect.id),
+        },
+      };
+    }
+    if (effect.status !== "planned")
+      return { send: false, outcome: { status: effect.status } };
+    const [dispatch] = await tx.query<{ attempt: number }>(
+      `update public.rt_effects e set status='dispatched',attempt=attempt+1
+      where e.org_id=$1 and e.id=$2 and exists (select 1 from public.rt_steps s where s.org_id=e.org_id
+        and s.run_id=e.run_id and s.node_id=e.node_id and s.status='running') returning attempt`,
+      [lease.org_id, effect.id],
+    );
+    if (!dispatch) throw new Error("Step is not running");
+    return { send: true, id: effect.id, key, attempt: dispatch.attempt };
+  });
+}
+
+export async function executeEffect(
+  db: Db,
+  lease: Lease,
+  call: ToolCall,
+  provider: ToolProvider,
+  timing = {
+    random: Math.random,
+    wait: (ms: number): Promise<void> => sleep(ms),
+  },
+): Promise<Outcome> {
+  for (;;) {
+    const dispatch = await beginDispatch(db, lease, call);
+    if (!dispatch.send) return dispatch.outcome;
+    let evidence: Evidence;
+    try {
+      evidence = await provider.execute(call, dispatch.key);
+    } catch (error) {
+      const fault = error instanceof ToolError ? error : undefined;
+      const classification = fault?.classification ?? "permanent";
+      const retry =
+        call.mode === "read" &&
+        classification === "retryable" &&
+        dispatch.attempt < 3;
+      const ambiguous = call.mode === "write" && !fault?.definitelyNotApplied;
+      const status = ambiguous ? "unknown" : retry ? "planned" : "failed";
+      await db.transaction(async (tx) => {
+        await lockLease(tx, lease);
+        await tx.query(
+          `update public.rt_effects set status=$3,error_class=$4 where org_id=$1 and id=$2 and status='dispatched'`,
+          [lease.org_id, dispatch.id, status, classification],
+        );
+        if (retry) {
+          await tx.query(
+            `insert into public.rt_events(org_id,run_id,type,data) values ($1,$2,'effect_retry',$3)`,
+            [
+              lease.org_id,
+              lease.id,
+              JSON.stringify({
+                effectId: dispatch.id,
+                attempt: dispatch.attempt,
+                errorClass: classification,
+              }),
+            ],
+          );
+        } else if (ambiguous) {
+          await tx.query(
+            "update public.rt_steps set status='blocked' where org_id=$1 and run_id=$2 and node_id=$3",
+            [lease.org_id, lease.id, call.node],
+          );
+        }
+        if (classification === "auth_expired") {
+          // Fence any outstanding concurrent calls before giving up the lease.
+          await tx.query("select public.rt_recover_dispatches($1,$2)", [
+            lease.org_id,
+            lease.id,
+          ]);
+          await tx.query(
+            "update public.rt_runs set status='waiting_reconnection',lease_owner=null,lease_until=null where org_id=$1 and id=$2",
+            [lease.org_id, lease.id],
+          );
+        }
+      });
+      if (!retry) return { status };
+      await timing.wait(
+        Math.floor((0.5 + timing.random()) * 100 * 2 ** (dispatch.attempt - 1)),
+      );
+      continue;
+    }
+    // A persistence failure after the provider returns leaves the committed
+    // dispatch intact. It must never be classified as a provider rejection.
+    return db.transaction(async (tx) => {
+      await lockLease(tx, lease);
+      return {
+        status: "succeeded",
+        receipt: await saveReceipt(tx, lease.org_id, dispatch.id, evidence),
+      };
+    });
+  }
+}
+
+// Only a registered read-back probe or an explicit review supplies this result.
+export async function reconcileEffect(
+  db: Db,
+  lease: Lease,
+  effectId: string,
+  result:
+    { status: "succeeded"; evidence: Evidence } | { status: "not_applied" },
+) {
+  return db.transaction(async (tx) => {
+    await lockLease(tx, lease);
+    const [effect] = await tx.query(
+      "select id from public.rt_effects where org_id=$1 and run_id=$2 and id=$3 and status='unknown' for update",
+      [lease.org_id, lease.id, effectId],
+    );
+    if (!effect) throw new Error("Effect is not awaiting reconciliation");
+    if (result.status === "succeeded")
+      return saveReceipt(tx, lease.org_id, effectId, result.evidence);
+    await tx.query(
+      "update public.rt_effects set status='not_applied' where org_id=$1 and id=$2",
+      [lease.org_id, effectId],
+    );
+    return null;
+  });
+}

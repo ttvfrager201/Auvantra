@@ -13,7 +13,12 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm run test:runtime
       - run: npm run typecheck
+      - name: Verify runtime roles against local Supabase
+        run: |
+          npm run supabase:start > /dev/null
+          RUNTIME_SUPABASE_URL="$(npx --no-install supabase status -o json | jq -er '.DB_URL')" npm run test:runtime:rls
       - run: docker build --target production -t auvantra-production .
       - name: Verify packaged worker modules without network access
         run: >-
