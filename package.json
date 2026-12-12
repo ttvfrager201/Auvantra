@@ -63,6 +63,8 @@
     "test": "node --conditions=react-server --import tsx --test tests/*.test.ts",
     "test:runtime": "node --import tsx --test tests/runtime/*.test.ts",
     "runtime:gateway:validate": "tsx src/lib/runtime/gateway/cli.ts validate",
+    "runtime:automation-worker": "node --conditions=react-server --import tsx scripts/runtime-automation-worker.ts",
+    "runtime:automation-backfill": "node --import tsx scripts/runtime-automation-backfill.ts",
     "runtime:chat-worker": "node --conditions=react-server --import tsx scripts/runtime-chat-worker.ts",
     "test:runtime:golden": "node --import tsx --test tests/runtime/alex-golden.test.ts",
     "runtime:margin": "tsx src/lib/runtime/gateway/cli.ts margin",

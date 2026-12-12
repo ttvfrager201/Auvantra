@@ -70,7 +70,11 @@ async function* catalogPages(
     if (cursor) seen.add(cursor);
   } while (cursor);
 }
-export async function liveServices(db: Db, l: Lease): Promise<Services> {
+export async function liveServices(
+  db: Db,
+  l: Lease,
+  automation = false,
+): Promise<Services> {
   const [r] = await db.query<{
     user_id: string;
     agent_id: string;
@@ -82,7 +86,12 @@ export async function liveServices(db: Db, l: Lease): Promise<Services> {
   );
   if (!r) throw new Error("Turn unavailable");
   const billing = workerDatabase(),
-    config = await flag(db, l.org_id);
+    config = automation
+      ? await import("../automations/compiler").then(async (m) => {
+          const limits = await m.settings(db, l.org_id);
+          return limits ? { limits } : null;
+        })
+      : await flag(db, l.org_id);
   if (!config) throw new Error("Runtime disabled");
   const viewer: Viewer = {
     id: r.user_id,
@@ -297,8 +306,8 @@ export async function liveServices(db: Db, l: Lease): Promise<Services> {
             const reads = await db.query<{ tool: string; data: Json }>(
               `select e.tool,coalesce(a.content,s.summary) data from public.rt_receipts s join public.rt_effects e on (e.org_id,e.id)=(s.org_id,s.effect_id)
             join public.rt_runs rr on (rr.org_id,rr.id)=(e.org_id,e.run_id) left join public.rt_artifacts a on (a.org_id,a.id)=(s.org_id,s.artifact_id)
-            where e.org_id=$1 and rr.user_id=$2 and rr.conversation_id=$3 and e.account_id=$4 and e.effect='read' and e.status='succeeded'`,
-              [l.org_id, r.user_id, r.conversation_id, accountId],
+            where e.org_id=$1 and rr.user_id=$2 and (rr.conversation_id=$3 or ($3 is null and rr.id=$5)) and e.account_id=$4 and e.effect='read' and e.status='succeeded'`,
+              [l.org_id, r.user_id, r.conversation_id, accountId, l.id],
             );
             if (
               gmailReplyEvidence(

@@ -47,6 +47,11 @@ export const ActionSchema = z.strictObject({
 });
 export type Action = z.infer<typeof ActionSchema>;
 export const NodeSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    ...common,
+    kind: z.literal("event_input"),
+    outputSchema: z.record(z.string(), z.json()),
+  }),
   z.strictObject({ ...common, kind: z.literal("call"), action: ActionSchema }),
   z.strictObject({
     ...common,

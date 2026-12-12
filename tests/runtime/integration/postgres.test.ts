@@ -255,3 +255,61 @@ test("members of the same workspace cannot read each other's private chat eviden
     await pool.end();
   }
 });
+test("Phase 5 RLS protects a workflow owner's definitions, reviews and trigger history from a workspace peer", async () => {
+  const pool = localPool(),
+    client = await pool.connect();
+  try {
+    await client.query("begin");
+    const owner = await seedOrg(client),
+      peer = await seedOrg(client);
+    await client.query(
+      "insert into public.organization_members(organization_id,user_id,role) values($1,$2,'member')",
+      [owner.org, peer.user],
+    );
+    const w = randomUUID(),
+      v = randomUUID(),
+      trigger = randomUUID();
+    await client.query(
+      "insert into public.rt_workflows(id,org_id,name,owner_id) values($1,$2,'private',$3)",
+      [w, owner.org, owner.user],
+    );
+    await client.query(
+      "insert into public.rt_workflow_versions(id,org_id,workflow_id,version,spec,spec_hash) values($1,$2,$3,1,'{}','hash')",
+      [v, owner.org, w],
+    );
+    await client.query(
+      "insert into public.rt_workflow_reviews(org_id,version_id,reviewer,spec_hash) values($1,$2,$3,'hash')",
+      [owner.org, v, owner.user],
+    );
+    await client.query(
+      "insert into public.rt_triggers(id,org_id,workflow_version_id,kind,config) values($1,$2,$3,'event','{}')",
+      [trigger, owner.org, v],
+    );
+    await client.query(
+      "insert into public.rt_trigger_events(org_id,trigger_id,fire_key) values($1,$2,'fixture')",
+      [owner.org, trigger],
+    );
+    await identity(client, peer.user);
+    await client.query("set local role rt_worker");
+    for (const table of [
+      "rt_workflows",
+      "rt_workflow_versions",
+      "rt_workflow_reviews",
+      "rt_triggers",
+      "rt_trigger_events",
+    ])
+      assert.equal(
+        (
+          await client.query(
+            "select * from public." + table + " where org_id=$1",
+            [owner.org],
+          )
+        ).rowCount,
+        0,
+      );
+  } finally {
+    await client.query("rollback");
+    client.release();
+    await pool.end();
+  }
+});

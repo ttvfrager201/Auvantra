@@ -142,6 +142,15 @@ async function runNode(
   ctx: Context,
 ): Promise<Outcome> {
   const { db, lease, services } = exec;
+  if (n.kind === "event_input") {
+    const [event] = await db.query<{ payload: Record<string, Json> }>(
+      `select e.payload from public.rt_trigger_events e join public.rt_runs r on (r.org_id,r.id,r.trigger_id)=(e.org_id,e.run_id,e.trigger_id) where r.org_id=$1 and r.id=$2 and r.kind='event'`,
+      params(lease),
+    );
+    if (!event) throw new Error("Verified event input unavailable");
+    validateToolArguments(n.outputSchema, event.payload);
+    return { value: event.payload };
+  }
   if (n.kind === "call") {
     const saved = await settled(
       exec,

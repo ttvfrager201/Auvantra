@@ -1,3 +1,13 @@
+import { PlanSchema } from "@/lib/runtime/plan";
+import {
+  recurringReviewSchema,
+  triggerSchema,
+} from "@/lib/runtime/automations/compiler";
+import {
+  enabled as automationEnabled,
+  listings,
+  workflowCommand,
+} from "@/lib/runtime/automations/http";
 import { bindModelScope } from "@/lib/model-context";
 import { setWorkflowResources } from "@/lib/workflow-entitlements";
 import { requireSafeIntent } from "@/lib/intent-gate";
@@ -55,8 +65,24 @@ export async function GET() {
     const user = await requireViewer();
     const agents = await listAgents(await createClient(), user.orgId);
     const plan = await workspaceEntitlement(workerDatabase(), user);
+    const legacy = workflowStore().snapshot(user, plan.historyDays);
+    const rt = (await automationEnabled(await createClient(), user.orgId))
+      ? await listings(user)
+      : null;
     return Response.json(
-      { ...workflowStore().snapshot(user, plan.historyDays), agents },
+      {
+        ...legacy,
+        ...(rt
+          ? {
+              workflows: [...rt.workflows, ...legacy.workflows],
+              runs: [...rt.runs, ...legacy.runs],
+              steps: [...rt.steps, ...legacy.steps],
+              approvals: [...rt.approvals, ...legacy.approvals],
+              audit: [...rt.audit, ...legacy.audit],
+            }
+          : {}),
+        agents,
+      },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (e) {
@@ -92,6 +118,21 @@ const command = z.discriminatedUnion("action", [
     accountId: z.string().min(1).max(150),
     config: z.record(z.string(), z.unknown()),
   }),
+  z.object({
+    action: z.literal("authorizeRecurring"),
+    id: z.uuid(),
+    digest: z.string().length(64),
+    review: recurringReviewSchema,
+  }),
+  z.object({
+    action: z.literal("saveCompiled"),
+    id: z.uuid(),
+    name: z.string(),
+    plan: PlanSchema,
+    trigger: triggerSchema,
+  }),
+  z.object({ action: z.literal("archive"), id: z.uuid() }),
+  z.object({ action: z.literal("repair"), id: z.uuid(), runId: z.uuid() }),
   z.object({ action: z.literal("readNotifications") }),
 ]);
 export async function POST(req: Request) {
@@ -123,6 +164,10 @@ export async function POST(req: Request) {
       ].includes(body.action)
     )
       await workspaceEntitlement(workerDatabase(), user);
+    if (await automationEnabled(await createClient(), user.orgId)) {
+      const result = await workflowCommand(user, body);
+      if (result) return Response.json(result);
+    }
     const store = workflowStore();
     if (body.action === "save") {
       await requireSafeIntent(JSON.stringify(body.definition));

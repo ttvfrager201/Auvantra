@@ -31,6 +31,7 @@ import {
   type Capability,
 } from "./router";
 import { pathParts, readPath } from "../language";
+import { compile, save, settings, type Trigger } from "../automations/compiler";
 import { planTask } from "./planner";
 import { flag } from "./turns";
 
@@ -350,6 +351,62 @@ export async function interactiveTick(
       );
       await fenced(db, l, (tx) => move(tx, l, tier, history, 0, t.width));
       return "running";
+    }
+    if (t.tier === "T3" && (await settings(db, l.org_id))) {
+      let name = t.objective.slice(0, 120),
+        trigger: Trigger = { kind: "manual" };
+      const plan = await planTask(
+        b,
+        t.objective,
+        t.messages,
+        tools,
+        auth,
+        null,
+        {
+          metadata(n, c) {
+            name = n;
+            trigger = c;
+          },
+        },
+      );
+      const spec = compile(name, plan, trigger, catalog, auth);
+      const v = await db.transaction((tx) =>
+        save(tx, o, spec, { lease: l, source: "chat/" + l.id }),
+      );
+      const review = JSON.stringify(spec);
+      if (review.length <= 16000)
+        await fenced(db, l, async (tx) => {
+          await tx.query(
+            `insert into public.rt_events(org_id,run_id,type,data) select $1,$2,'chat',$3 where not exists(select 1 from public.rt_events where org_id=$1 and run_id=$2 and data#>>'{receipt,approval,token}'=$4)`,
+            [
+              ...keys(l),
+              JSON.stringify({
+                type: "tool_result",
+                receipt: {
+                  tool: "activate_workflow",
+                  name: v.spec.name,
+                  toolkit: "runtime",
+                  at: new Date().toISOString(),
+                  successful: false,
+                  preview: "Review the compiled workflow before activation.",
+                  approval: {
+                    token: "wf:" + v.id + ":" + v.spec_hash,
+                    arguments: review,
+                  },
+                },
+              }),
+              "wf:" + v.id + ":" + v.spec_hash,
+            ],
+          );
+        });
+      return end(
+        db,
+        l,
+        "completed",
+        "Created workflow draft " +
+          name +
+          ". Review its configuration before activation.",
+      );
     }
     if (t.tier === "T3")
       return end(

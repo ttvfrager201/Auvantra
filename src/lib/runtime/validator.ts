@@ -503,7 +503,8 @@ export function validatePlan(
             "Approval action must match the target tool, version and account",
           );
         output = { type: "boolean" };
-      } else if (n.kind === "wait") output = { type: "boolean" };
+      } else if (n.kind === "event_input") output = n.outputSchema;
+      else if (n.kind === "wait") output = { type: "boolean" };
       else if (n.kind === "llm") {
         valueSchema(n.input);
         output = n.outputSchema;

@@ -32,8 +32,8 @@ export const foundation = `
   create function public.is_org_member(org uuid) returns boolean language sql stable security definer set search_path='' as $$
     select exists(select 1 from public.organization_members where organization_id=org and user_id=auth.uid())
   $$;
-  create function public.ai_current_plan(org uuid) returns table (id text,concurrent_jobs int,work_credits int,chat_messages int) language sql stable security definer as $$
-    select o.plan_id, o.concurrent_jobs,10000,1000 from public.organizations o where o.id=org
+  create function public.ai_current_plan(org uuid) returns table (id text,concurrent_jobs int,work_credits int,chat_messages int,workflow_runs int) language sql stable security definer as $$
+    select o.plan_id, o.concurrent_jobs,10000,1000,1000 from public.organizations o where o.id=org
   $$;
   create function public.ai_billing_period_start(org uuid) returns date language sql stable as $$ select date_trunc('month',now())::date $$;
   create table public.billing_credit_policies(id text primary key,definition jsonb);
@@ -87,6 +87,18 @@ export async function harness(t: TestContext) {
     await readFile(
       new URL(
         "../../supabase/migrations/202612120006_runtime_v2_chat.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
+  await lite.exec(
+    "create function public.ai_set_workflow_resources(uuid,text,text,boolean,jsonb) returns void language sql as 'select'",
+  );
+  await lite.exec(
+    await readFile(
+      new URL(
+        "../../supabase/migrations/202612120007_runtime_v2_automations.sql",
         import.meta.url,
       ),
       "utf8",

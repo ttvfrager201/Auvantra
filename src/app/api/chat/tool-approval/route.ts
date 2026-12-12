@@ -34,6 +34,26 @@ export async function POST(req: Request) {
       })
       .strict()
       .parse(await req.json());
+    if (token.startsWith("wf:")) {
+      const [, id, digest] = token.split(":");
+      const { memberDb } = await import("@/lib/runtime/alex/http");
+      const { activate, version } =
+        await import("@/lib/runtime/automations/compiler");
+      const db = memberDb(viewer.id),
+        owner = { org: viewer.orgId, user: viewer.id };
+      const v = await version(db, owner, z.uuid().parse(id));
+      await activate(db, { ...owner, agent: v.agent_id }, v.id, digest);
+      return Response.json({
+        receipt: {
+          tool: "activate_workflow",
+          name: v.spec.name,
+          toolkit: "runtime",
+          successful: true,
+          preview: "Workflow version activated.",
+          at: new Date().toISOString(),
+        },
+      });
+    }
     if (token.startsWith("rt:")) {
       if (!(await enabled(await createClient(), viewer.orgId)))
         throw new Error("Runtime chat unavailable");

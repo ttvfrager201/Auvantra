@@ -1,3 +1,6 @@
+import { verifyDelivery } from "@/lib/runtime/automations/webhook";
+import { acceptEvent } from "@/lib/runtime/automations/runs";
+import { memberDb } from "@/lib/runtime/alex/http";
 import { readWorkflowBody } from "@/lib/workflows/http";
 import { AppError } from "@/lib/security";
 import { getComposio } from "@/lib/composio";
@@ -27,69 +30,65 @@ export async function POST(req: Request) {
       { status: e instanceof AppError ? e.status : 400 },
     );
   }
-  const id = req.headers.get("webhook-id") || "";
-  const timestamp = req.headers.get("webhook-timestamp") || "";
-  // Enforce timestamp tolerance independently of optional SDK defaults.
-  if (
-    !id ||
-    !/^\d+$/.test(timestamp) ||
-    Math.abs(Date.now() / 1000 - Number(timestamp)) > 300
-  )
-    return Response.json(
-      { error: "Invalid delivery timestamp." },
-      { status: 401 },
-    );
-  let verified;
+  let event;
   try {
-    verified = await getComposio().triggers.verifyWebhook({
-      payload: raw,
-      signature: req.headers.get("webhook-signature") || "",
-      id,
-      timestamp,
-      tolerance: 300,
+    const sdk = getComposio().triggers;
+    event = await verifyDelivery(
+      raw,
+      req.headers,
       secret,
-    });
+      sdk.verifyWebhook.bind(sdk),
+    );
   } catch {
     return Response.json(
       { error: "Invalid webhook signature or payload." },
       { status: 401 },
     );
   }
-  const p = verified.payload;
-  // V1 events lack sufficient account identity and are deliberately rejected.
-  if (!p.id || !p.metadata?.connectedAccount?.id || !p.userId)
-    return Response.json(
-      {
-        error:
-          "Use a webhook payload version with trigger, account, and user identity.",
-      },
-      { status: 400 },
-    );
-  // V3 event IDs remain stable even when an operator redelivers with a new message ID.
-  const providerEvent = verified.rawPayload;
-  const eventKey =
-    verified.version === "V3" &&
-    "id" in providerEvent &&
-    typeof providerEvent.id === "string"
-      ? "event:" + providerEvent.id
-      : "delivery:" + id;
+  const eventKey = event.key;
   try {
+    const directory = await workerDatabase().rpc("rt_automation_event_owner", {
+      instance: event.instance,
+    });
+    if (
+      directory.error &&
+      !["PGRST202", "42883"].includes(directory.error.code)
+    )
+      throw new Error("Trigger directory unavailable");
+    const target = directory.data?.[0];
+    if (target) {
+      if (
+        event.providerUser !==
+        "agentos:" + target.org_id + ":" + target.user_id
+      )
+        return Response.json(
+          { error: "Event owner mismatch" },
+          { status: 403 },
+        );
+      const run = await acceptEvent(
+        memberDb(target.user_id),
+        { org: target.org_id, user: target.user_id, agent: "" },
+        target.id,
+        event,
+      );
+      return Response.json({ jobs: 0, duplicate: !run, queued: run ? 1 : 0 });
+    }
     const jobs = await jobEvent(
       workerDatabase(),
       eventKey,
-      p.id,
-      p.metadata.connectedAccount.id,
-      p.userId,
-      scrub(p.payload),
+      event.instance,
+      event.account,
+      event.providerUser,
+      scrub(event.payload),
     );
     return Response.json({
       jobs,
       ...workflowStore().event(
         eventKey,
-        p.id,
-        p.metadata.connectedAccount.id,
-        p.userId,
-        scrub(p.payload),
+        event.instance,
+        event.account,
+        event.providerUser,
+        scrub(event.payload),
       ),
     });
   } catch {

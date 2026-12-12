@@ -1,3 +1,9 @@
+import {
+  enabled as automationEnabled,
+  listings,
+  jobCommand,
+  draftJob,
+} from "@/lib/runtime/automations/http";
 import { bindModelScope } from "@/lib/model-context";
 import { workspaceEntitlement } from "@/lib/billing";
 import { buildJobApproval } from "@/lib/jobs/scoped-approval";
@@ -76,8 +82,43 @@ export async function GET() {
       jobConnections(user),
       listAgents(client, user.orgId),
     ]);
+    const rt = (await automationEnabled(client, user.orgId))
+      ? await listings(user)
+      : null;
     return Response.json(
-      { ...snapshot, accounts, agents, worker: workflowStore().health() },
+      {
+        ...snapshot,
+        ...(rt
+          ? {
+              jobs: [
+                ...rt.jobs,
+                ...rt.workflows.map((w) =>
+                  draftJob(
+                    {
+                      id: w.id,
+                      workflow_id: w.workflow_id,
+                      version: w.version,
+                      spec: w.compiled,
+                      spec_hash: w.spec_hash,
+                      agent_id: w.employee_id,
+                      created_at: w.created_at,
+                      lifecycle: w.status,
+                      current_version: w.id,
+                      pending_version: null,
+                    },
+                    user,
+                  ),
+                ),
+                ...snapshot.jobs,
+              ],
+              steps: [...rt.steps, ...snapshot.steps],
+              events: [...rt.events, ...snapshot.events],
+            }
+          : {}),
+        accounts,
+        agents,
+        worker: workflowStore().health(),
+      },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {
@@ -131,6 +172,10 @@ export async function POST(request: Request) {
       JSON.parse(await readWorkflowBody(request, 50000)),
     );
     const client = workerDatabase();
+    if (await automationEnabled(await createClient(), user.orgId)) {
+      const result = await jobCommand(user, body);
+      if (result) return Response.json(result);
+    }
     const store = new JobStore(client);
     if (body.action === "events") {
       const accounts = await jobConnections(user);
