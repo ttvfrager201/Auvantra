@@ -66,6 +66,7 @@ export function templateParts(text: string) {
 
 export type Context = Record<string, Json>;
 export function boundPath(ctx: Context, path: string) {
+  pathParts(path);
   return Object.hasOwn(ctx, path) ? ctx[path] : readPath(ctx, path);
 }
 export function reference(
@@ -181,12 +182,15 @@ export function predicate(expr: Expr, ctx: Context): boolean {
   return value;
 }
 export function evaluate(expr: Expr, ctx: Context): Json {
+  return evaluateParsed(exprSchema.parse(expr), ctx);
+}
+function evaluateParsed(expr: Expr, ctx: Context): Json {
   if ("literal" in expr) return expr.literal;
   if ("path" in expr) return bind({ $ref: expr.path }, ctx);
   if ("arg" in expr) {
     if (expr.op === "exists" && "path" in expr.arg)
       return boundPath(ctx, expr.arg.path) !== undefined;
-    const value = evaluate(expr.arg, ctx);
+    const value = evaluateParsed(expr.arg, ctx);
     if (expr.op === "exists") return value !== null;
     if (expr.op === "not") {
       if (typeof value !== "boolean")
@@ -201,8 +205,8 @@ export function evaluate(expr: Expr, ctx: Context): Json {
     return expr.op === "and"
       ? expr.args.every((v) => predicate(v, ctx))
       : expr.args.some((v) => predicate(v, ctx));
-  const a = evaluate(expr.left, ctx),
-    b = evaluate(expr.right, ctx);
+  const a = evaluateParsed(expr.left, ctx),
+    b = evaluateParsed(expr.right, ctx);
   if (expr.op === "in") {
     if (!Array.isArray(b)) throw new Error("Membership needs an array");
     return b.some((item) => compare(item, a, "=="));

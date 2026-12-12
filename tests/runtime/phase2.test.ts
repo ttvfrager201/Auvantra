@@ -456,6 +456,9 @@ test("Validator rejection cases", async (t) => {
   );
 });
 test("Expression grammar rejects code, prototype traversal and trailing tokens", () => {
+  assert.throws(() =>
+    bind({ $ref: "item.run()" }, { "item.run()": "literal data" }),
+  );
   for (const p of [
     "a.__proto__.x",
     "a[0]",
