@@ -51,6 +51,7 @@ export class FakeComposio implements ToolProvider {
 }
 
 export class FakeGateway implements AiGateway {
+  readonly fake = true;
   calls = 0;
   constructor(private readonly replies: ChatResponse[]) {}
   async chat(_request: ChatRequest) {

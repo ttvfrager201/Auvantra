@@ -4,6 +4,7 @@ import type { Db } from "../../src/lib/runtime/db";
 import type { ToolCall, ToolProvider } from "../../src/lib/runtime/effects";
 import type { Lease } from "../../src/lib/runtime/store";
 import type { Request } from "./crash-worker";
+import type { Authority } from "../../src/lib/runtime/validator";
 
 export async function killWorker(
   db: Db,
@@ -11,6 +12,7 @@ export async function killWorker(
   calls: ToolCall[],
   provider: ToolProvider,
   checkpoint: { receipts: number } | "beforeReceipt",
+  authority?: Authority,
 ) {
   const child = fork(new URL("./crash-worker.ts", import.meta.url), [], {
     execArgv: ["--import", "tsx"],
@@ -30,7 +32,7 @@ export async function killWorker(
     return entry.value[0] as Request;
   }
   try {
-    child.send({ lease, calls });
+    child.send({ lease, calls, authority });
     let committed = 0;
     for (;;) {
       const message = await next();
@@ -46,6 +48,8 @@ export async function killWorker(
           }
         });
         child.send(nullReply);
+      } else if (message.op === "query") {
+        child.send(await db.query(message.sql, message.values));
       } else if (message.op === "tool") {
         const evidence = await provider.execute(message.call, message.key);
         if (checkpoint === "beforeReceipt") break;
