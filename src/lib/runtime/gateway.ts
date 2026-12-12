@@ -20,3 +20,8 @@ export interface ChatResponse {
 export interface AiGateway {
   chat(request: ChatRequest): Promise<ChatResponse>;
 }
+
+/** Phase 2 accepts only an explicitly supplied test double. */
+export interface FakeOnlyGateway extends AiGateway {
+  readonly fake: true;
+}

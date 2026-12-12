@@ -38,7 +38,7 @@ export interface Issue {
 export async function loadCatalog(db: Queries, org: string) {
   return db.query<CatalogTool>(
     `select c.toolkit,c.tool,c.version,c.schema,c.output_schema,c.effect_hints,c.scope,
-    c.cost_micros,coalesce((p.rate_limits->>'concurrency')::int,1) as concurrency
+    c.cost_micros,min(coalesce((p.rate_limits->>'concurrency')::int,1)) over(partition by c.org_id,c.toolkit) as concurrency
     from public.rt_tool_catalog c left join public.rt_tool_policy p on (p.org_id,p.catalog_id)=(c.org_id,c.id) where c.org_id=$1`,
     [org],
   );
@@ -88,7 +88,7 @@ const record = (properties: Record<string, Schema>): Schema => ({
   properties,
 });
 function literalSchema(v: Json): Schema {
-  if (Array.isArray(v)) return array(v.length ? literalSchema(v[0]) : {});
+  if (Array.isArray(v)) return array(commonShape(v.map(literalSchema)));
   if (object(v))
     return record(
       Object.fromEntries(
@@ -103,6 +103,33 @@ function literalSchema(v: Json): Schema {
           ? "integer"
           : typeof v,
   };
+}
+// A reference into a collection must be valid for every item, including
+// heterogeneous literal arrays and branches with different object fields.
+function commonShape(shapes: Schema[]): Schema {
+  if (shapes.length < 2) return shapes[0] ?? {};
+  const types = [
+    ...new Set(
+      shapes.flatMap((s) => (Array.isArray(s.type) ? s.type : [s.type])),
+    ),
+  ];
+  if (shapes.some((s) => s.type === undefined)) return {};
+  if (types.length !== 1) return { type: types as Json[] };
+  if (types[0] === "object") {
+    const props = shapes[0].properties;
+    return record(
+      Object.fromEntries(
+        Object.keys(object(props) ? props : {})
+          .filter((k) => shapes.every((s) => field(s, k) !== undefined))
+          .map((k) => [k, commonShape(shapes.map((s) => field(s, k)!))]),
+      ),
+    );
+  }
+  if (types[0] === "array")
+    return array(
+      commonShape(shapes.map((s) => (object(s.items) ? s.items : {}))),
+    );
+  return { type: types[0]! };
 }
 function field(s: Schema, k: string): Schema | undefined {
   if (
@@ -125,7 +152,7 @@ function project(
   const nested = project(child.items, rest);
   return nested ? array(nested) : undefined;
 }
-function compatible(actual: Schema, expected: Schema) {
+function compatible(actual: Schema, expected: Schema): boolean {
   if (expected.type === undefined) return true;
   const targets = Array.isArray(expected.type)
     ? expected.type
@@ -142,6 +169,20 @@ function compatible(actual: Schema, expected: Schema) {
     return false;
   if (object(expected.items) && object(actual.items))
     return compatible(actual.items, expected.items);
+  if (expected.type === "object" && object(expected.properties)) {
+    for (const k of Array.isArray(expected.required) ? expected.required : []) {
+      if (typeof k === "string" && !field(actual, k)) return false;
+    }
+    if (object(actual.properties))
+      for (const [k, v] of Object.entries(actual.properties)) {
+        const target = field(expected, k);
+        if (
+          (target && object(v) && !compatible(v, target)) ||
+          (!target && expected.additionalProperties === false)
+        )
+          return false;
+      }
+  }
   return true;
 }
 export function validatePlan(
@@ -243,7 +284,7 @@ export function validatePlan(
         }
         if (Array.isArray(v)) {
           const types = v.map(valueSchema);
-          return array(types[0] ?? {});
+          return array(commonShape(types));
         }
         if (object(v))
           return record(
@@ -331,6 +372,13 @@ export function validatePlan(
         if (!granted(auth, action))
           issue(prefix, "grant", "Tool/account is not granted");
         if (tool) {
+          if (
+            !Number.isSafeInteger(tool.concurrency) ||
+            tool.concurrency < 1 ||
+            !Number.isSafeInteger(tool.cost_micros) ||
+            tool.cost_micros < 0
+          )
+            issue(prefix, "catalog", "Invalid catalog concurrency or cost");
           const effect = classification(tool);
           if (
             !plan.scopes.includes(tool.scope) ||
@@ -352,11 +400,13 @@ export function validatePlan(
               partialSchema(action.args, tool.schema),
               action.args,
             );
-          } catch {
+          } catch (error) {
             issue(
-              prefix + ".args",
+              prefix + (n.kind === "map" ? ".template.args" : ".action.args"),
               "schema",
-              "Arguments violate cached schema",
+              error instanceof Error
+                ? error.message
+                : "Arguments violate cached schema",
             );
           }
           if (
@@ -432,9 +482,23 @@ export function validatePlan(
         const other = valueSchema(n.otherwise);
         if (!compatible(other, output))
           issue(prefix, "binding_type", "Branch result types differ");
+        output = commonShape([output, other]);
       } else if (n.kind === "approval") {
-        if (!nodes.has(n.target) || !ancestors.get(n.target)?.has(n.id))
+        const target = nodes.get(n.target);
+        const targetAction = target && actionOf(target);
+        if (!targetAction || !ancestors.get(n.target)?.has(n.id))
           issue(prefix, "approval", "Approval target must depend on this node");
+        else if (
+          targetAction.tool !== n.action.tool ||
+          targetAction.toolkit !== n.action.toolkit ||
+          targetAction.account !== n.action.account ||
+          targetAction.version !== n.action.version
+        )
+          issue(
+            prefix,
+            "approval",
+            "Approval action must match the target tool, version and account",
+          );
         output = { type: "boolean" };
       } else if (n.kind === "wait") output = { type: "boolean" };
       else if (n.kind === "llm") {
@@ -454,9 +518,18 @@ export function validatePlan(
               : c.path;
       const [root, ...tail] = pathParts(p);
       const shape = outputs.get(root.key);
-      if (!allowed.has(root.key) || !project(shape, tail))
+      const element =
+        root.many && object(shape?.items)
+          ? project(shape.items, tail)
+          : undefined;
+      const projected = root.many
+        ? element
+          ? array(element)
+          : undefined
+        : project(shape, tail);
+      if (!allowed.has(root.key) || !projected)
         issue(path, "criterion", "Unknown criterion path " + p);
-      if ("count" in c && project(shape, tail)?.type !== "array")
+      if ("count" in c && projected?.type !== "array")
         issue(path, "criterion", "Count needs a collection");
     }
     for (const n of order)

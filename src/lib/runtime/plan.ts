@@ -33,7 +33,7 @@ const common = {
   dependsOn: z.array(nameSchema),
   effect: z.enum(["READ", "WRITE", "UNKNOWN"]),
   retry: z.strictObject({ maxAttempts: positive.max(3) }),
-  timeoutMs: positive,
+  timeoutMs: positive.max(2147483647),
   successCriteria: z.array(CriterionSchema).optional(),
 };
 export const ActionSchema = z.strictObject({
@@ -112,11 +112,17 @@ export const NodeSchema = z.discriminatedUnion("kind", [
     target: nameSchema,
     action: ActionSchema,
   }),
-  z.strictObject({
-    ...common,
-    kind: z.literal("wait"),
-    until: z.iso.datetime(),
-  }),
+  z
+    .strictObject({
+      ...common,
+      kind: z.literal("wait"),
+      until: z.iso.datetime().optional(),
+      event: nameSchema.optional(),
+    })
+    .refine(
+      (n) => (n.until === undefined) !== (n.event === undefined),
+      "Choose a timer or an event",
+    ),
   z.strictObject({
     ...common,
     kind: z.literal("llm"),

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Json } from "./effects";
+import { hash, type Json } from "./effects";
 
 const forbidden = new Set(["__proto__", "constructor", "prototype"]);
 export function safeKey(name: string) {
@@ -65,6 +65,9 @@ export function templateParts(text: string) {
 }
 
 export type Context = Record<string, Json>;
+export function boundPath(ctx: Context, path: string) {
+  return Object.hasOwn(ctx, path) ? ctx[path] : readPath(ctx, path);
+}
 export function reference(
   value: Json,
 ): { kind: "ref" | "tpl"; text: string } | undefined {
@@ -85,7 +88,7 @@ export function reference(
 export function bind(value: Json, ctx: Context): Json {
   const binding = reference(value);
   if (binding?.kind === "ref") {
-    const result = readPath(ctx, binding.text);
+    const result = boundPath(ctx, binding.text);
     if (result === undefined)
       throw new Error("Unresolved binding: " + binding.text);
     return result;
@@ -94,7 +97,7 @@ export function bind(value: Json, ctx: Context): Json {
     return templateParts(binding.text)
       .map((part) => {
         if ("text" in part) return part.text;
-        const v = readPath(ctx, part.path);
+        const v = boundPath(ctx, part.path);
         if (
           typeof v !== "string" &&
           typeof v !== "number" &&
@@ -147,7 +150,16 @@ export const exprSchema: z.ZodType<Expr> = z.lazy(() =>
   ]),
 );
 export function compare(a: Json, b: Json, op: Compare): boolean {
-  if (op === "==" || op === "!=") return op === "==" ? a === b : a !== b;
+  if (op === "==" || op === "!=") {
+    const equal =
+      a === b ||
+      (a !== null &&
+        b !== null &&
+        typeof a === "object" &&
+        typeof b === "object" &&
+        hash(a) === hash(b));
+    return op === "==" ? equal : !equal;
+  }
   if (
     !(typeof a === "number" && typeof b === "number") &&
     !(typeof a === "string" && typeof b === "string")
@@ -173,10 +185,14 @@ export function evaluate(expr: Expr, ctx: Context): Json {
   if ("path" in expr) return bind({ $ref: expr.path }, ctx);
   if ("arg" in expr) {
     if (expr.op === "exists" && "path" in expr.arg)
-      return readPath(ctx, expr.arg.path) !== undefined;
+      return boundPath(ctx, expr.arg.path) !== undefined;
     const value = evaluate(expr.arg, ctx);
     if (expr.op === "exists") return value !== null;
-    if (expr.op === "not") return !predicate(expr.arg, ctx);
+    if (expr.op === "not") {
+      if (typeof value !== "boolean")
+        throw new Error("Expected a boolean predicate");
+      return !value;
+    }
     if (!Array.isArray(value) && typeof value !== "string")
       throw new Error("Length needs an array or string");
     return value.length;
@@ -189,7 +205,7 @@ export function evaluate(expr: Expr, ctx: Context): Json {
     b = evaluate(expr.right, ctx);
   if (expr.op === "in") {
     if (!Array.isArray(b)) throw new Error("Membership needs an array");
-    return b.includes(a);
+    return b.some((item) => compare(item, a, "=="));
   }
   return compare(a, b, expr.op);
 }
