@@ -1,4 +1,5 @@
-import { enabled, approveTurn } from "@/lib/runtime/alex/http";
+import { enabled, approveTurn, memberDb } from "@/lib/runtime/alex/http";
+import { approvalStatus } from "@/lib/runtime/alex/approval-status";
 import { bindModelScope } from "@/lib/model-context";
 import { schemaFingerprint } from "@/lib/procedure-memory";
 import { db } from "@/lib/db";
@@ -30,10 +31,20 @@ export async function POST(req: Request) {
     const { token, mode } = z
       .object({
         token: z.string().max(30000),
-        mode: z.enum(["once", "allow"]).default("once"),
+        mode: z.enum(["once", "allow", "status"]).default("once"),
       })
       .strict()
       .parse(await req.json());
+    if (mode === "status")
+      return Response.json(
+        await approvalStatus(
+          memberDb(viewer.id),
+          viewer.orgId,
+          viewer.id,
+          token,
+        ),
+        { headers: { "Cache-Control": "private, no-store" } },
+      );
     if (token.startsWith("wf:")) {
       const [, id, digest] = token.split(":");
       const { memberDb } = await import("@/lib/runtime/alex/http");

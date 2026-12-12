@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Activity,
   AlertCircle,
@@ -438,18 +438,22 @@ export function DataTable({ items }: { items: ResultItem[] }) {
 
 export function ActionResult({ receipt }: { receipt: ChatReceipt }) {
   const pendingApproval = !!receipt.approval;
+  const pending = pendingApproval || receipt.executionState === "queued";
+  const stateLabel =
+    receipt.executionState &&
+    {
+      queued: "Approved · awaiting receipt",
+      unconfirmed: "Outcome unconfirmed",
+      expired: "Approval expired",
+    }[receipt.executionState];
   return (
     <div
       className={`result-action ${
-        pendingApproval
-          ? "pending"
-          : receipt.successful
-            ? "success"
-            : "failure"
+        pending ? "pending" : receipt.successful ? "success" : "failure"
       }`}
       role="status"
     >
-      {pendingApproval ? (
+      {pending ? (
         <Clock3 size={13} />
       ) : receipt.successful ? (
         <CheckCircle2 size={13} />
@@ -457,11 +461,12 @@ export function ActionResult({ receipt }: { receipt: ChatReceipt }) {
         <AlertCircle size={13} />
       )}
       <span>
-        {pendingApproval
-          ? "Awaiting approval"
-          : receipt.successful
-            ? "Completed"
-            : "Not completed"}
+        {stateLabel ||
+          (pendingApproval
+            ? "Awaiting approval"
+            : receipt.successful
+              ? "Completed"
+              : "Not completed")}
         {!pendingApproval && receipt.error ? ` · ${receipt.error}` : ""}
       </span>
     </div>
@@ -471,15 +476,61 @@ export function ActionResult({ receipt }: { receipt: ChatReceipt }) {
 export function UniversalToolResult({
   receipt: original,
   onReply,
+  onExecutionMessage,
 }: {
   receipt: ChatReceipt;
   onReply?: (text: string) => void;
+  onExecutionMessage?: (text: string) => void;
 }) {
   const [replacement, setReplacement] = useState<ChatReceipt | null>(null);
   const [approving, setApproving] = useState(false);
   const [error, setError] = useState("");
   const [expanded, setExpanded] = useState(false);
   const [showTech, setShowTech] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const messageHandler = useRef(onExecutionMessage);
+  useEffect(() => {
+    messageHandler.current = onExecutionMessage;
+  }, [onExecutionMessage]);
+  const token = original.approval?.token;
+  useEffect(() => {
+    if (!token?.startsWith("rt:")) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    let delay = 1000;
+    async function refresh() {
+      try {
+        const response = await fetch("/api/chat/tool-approval", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token, mode: "status" }),
+          signal: controller.signal,
+        });
+        if (!response.ok) {
+          if (response.status < 500 && response.status !== 429) return;
+        } else {
+          const data = await response.json();
+          if (controller.signal.aborted) return;
+          if (data.receipt)
+            setReplacement(chatReceiptSchema.parse(data.receipt));
+          if (typeof data.message === "string")
+            messageHandler.current?.(data.message);
+          if (!data.poll) return;
+        }
+      } catch {
+        // A lost status response is safe to retry. This path never approves a write.
+      }
+      if (!controller.signal.aborted) {
+        timer = setTimeout(refresh, delay);
+        delay = Math.min(delay * 2, 15000);
+      }
+    }
+    void refresh();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [token, revision]);
 
   const receipt = replacement || original;
   async function approve(mode: "once" | "allow" = "once") {
@@ -500,6 +551,7 @@ export function UniversalToolResult({
       setError(e instanceof Error ? e.message : "Approval failed.");
     } finally {
       setApproving(false);
+      setRevision((value) => value + 1);
     }
   }
 
@@ -642,6 +694,12 @@ export function UniversalToolResult({
         </div>
       )}
 
+      {receipt.executionState === "unconfirmed" && (
+        <p role="status">
+          Check the connected app before trying again. Alex has no execution
+          receipt.
+        </p>
+      )}
       {error && (
         <p className="exec-receipt-alert" role="alert">
           {error}

@@ -126,6 +126,7 @@ export async function approveTurn(v: Viewer, token: string) {
       toolkit: a.review.toolkit,
       at: new Date().toISOString(),
       successful: false,
+      executionState: "queued",
       preview: "Approved and queued. Awaiting execution receipt.",
     },
   };

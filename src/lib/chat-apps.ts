@@ -23,6 +23,7 @@ export const chatReceiptSchema = z
     toolkit: z.string().max(100),
     logo: z.string().max(2048).optional(),
     successful: z.boolean(),
+    executionState: z.enum(["unconfirmed", "queued", "expired"]).optional(),
     at: z.string(),
     logId: z.string().max(200).optional(),
     preview: z.string().max(1200),

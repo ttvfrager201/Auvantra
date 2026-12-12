@@ -6,10 +6,6 @@ import { db as permissions } from "../../db";
 import { assertApplicationAccess } from "../../application-entitlements";
 import { assertEmployeeAccess, workspaceEntitlement } from "../../billing";
 import { workerDatabase } from "../../workflows/services";
-import {
-  confirmedToolResult,
-  validateToolOutput,
-} from "../../workflows/tool-contract";
 import { dispatchIntegrationAction } from "../../integration-execution";
 import {
   getHandlerForTool,
@@ -35,7 +31,7 @@ import { lockLease, type Lease } from "../store";
 import { currentApproval, actionHash, type Services } from "../dispatch";
 import type { Viewer } from "../../types";
 import { flag } from "./turns";
-import { cleanData } from "./context";
+import { providerEvidence } from "./provider-evidence";
 
 async function* catalogPages(
   config: string,
@@ -392,13 +388,7 @@ export async function liveServices(
             throw new ToolError(status, status === 401 || status === 403);
           throw error;
         });
-        if (!confirmedToolResult(result) || (write && !result.log_id))
-          throw new ToolError(502);
-        validateToolOutput(stored.output_schema, result.data);
-        return {
-          summary: cleanData(result.data as Json),
-          providerRef: result.log_id ?? undefined,
-        };
+        return providerEvidence(result, write, stored.output_schema);
       },
     },
   };

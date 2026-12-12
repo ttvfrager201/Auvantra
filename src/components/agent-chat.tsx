@@ -383,6 +383,27 @@ export function AgentChat({
       [target]: { ...(previous[target] || empty.current!), ...patch },
     }));
   }
+  function updateExecutionMessage(id: string, content: string) {
+    setConversations((previous) => {
+      const thread = previous[key];
+      if (
+        thread?.id !== conversation.id ||
+        !thread.messages.some(
+          (message) => message.id === id && message.content !== content,
+        )
+      )
+        return previous;
+      return {
+        ...previous,
+        [key]: {
+          ...thread,
+          messages: thread.messages.map((message) =>
+            message.id === id ? { ...message, content } : message,
+          ),
+        },
+      };
+    });
+  }
   useEffect(() => {
     const reduced = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
@@ -1227,7 +1248,13 @@ export function AgentChat({
                       <div className="ac-tool-results">
                         {message.receipts.map((receipt, index) => (
                           <UniversalToolResult
-                            key={`${receipt.tool}-${index}`}
+                            key={
+                              receipt.approval?.token ||
+                              `${receipt.tool}-${index}`
+                            }
+                            onExecutionMessage={(text) =>
+                              updateExecutionMessage(message.id, text)
+                            }
                             receipt={receipt}
                             onReply={
                               canSend
@@ -1744,7 +1771,12 @@ export function AgentChat({
                   <div className="ac-tool-results">
                     {message.receipts.map((receipt, index) => (
                       <UniversalToolResult
-                        key={`${receipt.tool}-${index}`}
+                        key={
+                          receipt.approval?.token || `${receipt.tool}-${index}`
+                        }
+                        onExecutionMessage={(text) =>
+                          updateExecutionMessage(message.id, text)
+                        }
                         receipt={receipt}
                         onReply={
                           canSend

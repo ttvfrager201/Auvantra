@@ -13,6 +13,8 @@ import {
   reconnect,
 } from "../../src/lib/runtime/alex/turns";
 import { interactiveTick } from "../../src/lib/runtime/alex/agent";
+import { approvalStatus } from "../../src/lib/runtime/alex/approval-status";
+import { providerEvidence } from "../../src/lib/runtime/alex/provider-evidence";
 import {
   memories,
   remember,
@@ -782,7 +784,12 @@ test("Worker interruption resumes native batches from durable state without repe
   const [a] = await f.db.query<{ id: string; action_hash: string }>(
     "select * from public.rt_approvals",
   );
+  const token = `rt:${a.id}:${a.action_hash}`;
+  const status = () => approvalStatus(f.db, orgA, userA, token);
+  assert.equal((await status()).pending, true);
+  await assert.rejects(approvalStatus(f.db, orgA, userB, token), /unavailable/);
   await approveAction(f.db, orgA, l.id, a.id, a.action_hash);
+  assert.equal((await status()).receipt?.executionState, "queued");
   l = (await claimTurn(f.db, orgA, l.id, "after-approval"))!;
   await f.once(l);
   assert.equal(f.external.length, 1);
@@ -792,7 +799,83 @@ test("Worker interruption resumes native batches from durable state without repe
   );
   const replacement = (await claimTurn(f.db, orgA, l.id, "replacement"))!;
   await f.evaluate(replacement, "completed");
+  assert.equal((await status()).receipt?.successful, true);
+  assert.equal((await status()).poll, false);
   assert.equal(f.external.length, 1);
+});
+test("An approved write with a lost response reports an unconfirmed outcome on reload without resending", async (t) => {
+  const f = await fixture(
+    t,
+    [create],
+    (g) => [native(g, "CREATE", { name: "one" })],
+    async () => {
+      throw new ToolError("timeout");
+    },
+  );
+  const first = await f.start("create record");
+  assert.equal(await f.drain(first), "blocked");
+  const [a] = await f.db.query<{ id: string; action_hash: string }>(
+    "select id,action_hash from public.rt_approvals",
+  );
+  assert.ok(await approveAction(f.db, orgA, first.id, a.id, a.action_hash));
+  const worker = (await claimTurn(f.db, orgA, first.id, "after-approval"))!;
+  assert.equal(await f.drain(worker), "blocked");
+  for (let reload = 0; reload < 2; reload++) {
+    const result = await approvalStatus(
+      f.db,
+      orgA,
+      userA,
+      `rt:${a.id}:${a.action_hash}`,
+    );
+    assert.equal(result.receipt?.successful, false);
+    assert.equal(result.receipt?.executionState, "unconfirmed");
+    assert.equal(result.poll, false);
+    assert.notEqual(result.message, "Waiting for approval.");
+  }
+  assert.equal(f.external.length, 1);
+});
+test("Confirmed write keeps its receipt when the provider changes its response schema", async (t) => {
+  const response = {
+    successful: true,
+    log_id: "confirmed-execution",
+    data: { different_field: 1 },
+  };
+  const f = await fixture(
+    t,
+    [create],
+    (g) => [native(g, "CREATE", { name: "one" })],
+    async () => providerEvidence(response, true, create.output_schema),
+  );
+  const first = await f.start("create record");
+  assert.equal(await f.drain(first), "blocked");
+  const [a] = await f.db.query<{ id: string; action_hash: string }>(
+    "select id,action_hash from public.rt_approvals",
+  );
+  assert.ok(await approveAction(f.db, orgA, first.id, a.id, a.action_hash));
+  const worker = (await claimTurn(f.db, orgA, first.id, "after-approval"))!;
+  assert.equal(await f.drain(worker), "partial");
+  const status = await approvalStatus(
+    f.db,
+    orgA,
+    userA,
+    `rt:${a.id}:${a.action_hash}`,
+  );
+  assert.equal(status.receipt?.successful, true);
+  assert.deepEqual(
+    await f.db.query("select provider_ref from public.rt_receipts"),
+    [{ provider_ref: response.log_id }],
+  );
+  assert.equal(f.external.length, 1);
+  assert.throws(() =>
+    providerEvidence({ ...response, log_id: null }, true, create.output_schema),
+  );
+  assert.throws(() =>
+    providerEvidence(
+      { ...response, successful: false },
+      true,
+      create.output_schema,
+    ),
+  );
 });
 test("Private memory is isolated from another workspace member; correction, deletion and expiration", async (t) => {
   const f = await fixture(t, [], () => ({ decision: "greet", text: "" })),
