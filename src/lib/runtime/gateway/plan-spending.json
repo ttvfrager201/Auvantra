@@ -1,0 +1,6 @@
+{
+  "free": { "defaultRunMicros": 240000, "orgPeriodMicros": 250000 },
+  "starter": { "defaultRunMicros": 300000, "orgPeriodMicros": 950000 },
+  "pro": { "defaultRunMicros": 350000, "orgPeriodMicros": 1950000 },
+  "business": { "defaultRunMicros": 600000, "orgPeriodMicros": 4950000 }
+}

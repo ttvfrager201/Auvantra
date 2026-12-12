@@ -2,6 +2,7 @@ import type { Db, Queries } from "../db";
 import { lockLease, type Lease } from "../store";
 import { tokenCredits } from "../../usage-reservations";
 import { workCreditPolicy } from "../../work-credit-policy";
+import planLimits from "./plan-spending.json";
 import {
   BudgetExhausted,
   unknownUsage,
@@ -98,19 +99,38 @@ export async function reserve(
   await tx.query("select pg_advisory_xact_lock(hashtextextended($1,7832))", [
     l.org_id,
   ]);
-  const [current] = await tx.query<{ org_limit: string; run_limit: string }>(
-    "select budgets->>'orgPeriodMicros' org_limit,budgets->>'defaultRunMicros' run_limit from public.rt_routing_policy where org_id=$1 order by version desc limit 1",
-    [l.org_id],
+  const [current] = await tx.query<{
+    org_limit: string;
+    run_limit: string;
+    plan: keyof typeof planLimits;
+    sponsored: boolean;
+  }>(
+    `select budgets->>'orgPeriodMicros' org_limit,budgets->>'defaultRunMicros' run_limit,(public.ai_current_plan($1)).id plan,
+      exists(select 1 from public.rt_evaluations where org_id=$1 and run_id=$2) sponsored
+      from public.rt_routing_policy where org_id=$1 order by version desc limit 1`,
+    [l.org_id, l.id],
   );
-  const [room] = await tx.query<{ ok: boolean; period: string; plan: string }>(
+  const ceiling = Object.hasOwn(planLimits, current.plan)
+    ? planLimits[current.plan]
+    : undefined;
+  if (!ceiling && !current.sponsored)
+    throw new BudgetExhausted(
+      "The subscription has no configured spending limits",
+    );
+  const [room] = await tx.query<{
+    run_ok: boolean;
+    period_ok: boolean;
+    period: string;
+    plan: string;
+  }>(
     `
     with period as (select public.rt_period($1) as start),
     spend as (select run_id,period_start,coalesce(actual_micros,upper_micros) amount from public.rt_spend_attempts a where org_id=$1 and a.sponsored=(exists(select 1 from public.rt_evaluations e where e.org_id=$1 and e.run_id=$2))
       union all select run_id,created_at::date,cost_micros from public.rt_usage_ledger where org_id=$1 and event_kind='legacy' and not exists(select 1 from public.rt_evaluations e where e.org_id=$1 and e.run_id=$2))
     select period.start::text period,(public.ai_current_plan($1)).id plan,
       $3::bigint+coalesce(sum(amount) filter(where spend.run_id=$2),0)<=least($4::bigint,
-        coalesce((r.plan->'limits'->>'costMicros')::bigint,$4),coalesce((r.budget->>'costMicros')::bigint,$4))
-      and $3::bigint+coalesce(sum(amount) filter(where period_start>=period.start),0)<=$5::bigint as ok
+        coalesce((r.plan->'limits'->>'costMicros')::bigint,$4),coalesce((r.budget->>'costMicros')::bigint,$4)) as run_ok,
+      $3::bigint+coalesce(sum(amount) filter(where period_start>=period.start),0)<=$5::bigint as period_ok
     from public.rt_runs r cross join period left join spend on true where r.org_id=$1 and r.id=$2 group by r.id,period.start`,
     [
       l.org_id,
@@ -120,11 +140,25 @@ export async function reserve(
         v.cap ?? Number.MAX_SAFE_INTEGER,
         p.budgets.defaultRunMicros,
         Number(current.run_limit),
+        current.sponsored
+          ? Number(current.run_limit)
+          : ceiling!.defaultRunMicros,
       ),
-      Math.min(p.budgets.orgPeriodMicros, Number(current.org_limit)),
+      Math.min(
+        p.budgets.orgPeriodMicros,
+        Number(current.org_limit),
+        current.sponsored
+          ? Number(current.org_limit)
+          : ceiling!.orgPeriodMicros,
+      ),
     ],
   );
-  if (!room?.ok) throw new BudgetExhausted();
+  if (!room?.run_ok)
+    throw new BudgetExhausted("The run has insufficient spending headroom");
+  if (!room.period_ok)
+    throw new BudgetExhausted(
+      "The workspace billing-period budget is exhausted",
+    );
   const policy = workCreditPolicy();
   const [a] = await tx.query<Attempt>(
     `insert into public.rt_spend_attempts(org_id,run_id,node_id,operation,ordinal,request_hash,kind,policy_version,
@@ -159,7 +193,9 @@ export async function reserve(
     await tx.query("select public.rt_credit($1,$2,null)", [l.org_id, a.id]);
   } catch (e) {
     if (e instanceof Error && e.message.includes("USAGE_LIMIT_REACHED"))
-      throw new BudgetExhausted();
+      throw new BudgetExhausted(
+        "Insufficient available work credits for this reservation",
+      );
     throw e;
   }
   return a;

@@ -1,0 +1,76 @@
+{
+  "version": 2,
+  "policy": {
+    "pricingVersion": "openrouter-anthropic-2026-12-12-canary",
+    "tiers": {
+      "haiku": [
+        {
+          "id": "anthropic/claude-haiku-5.5",
+          "endpoint": "anthropic",
+          "contextTokens": 96000,
+          "outputTokens": 2048,
+          "framingTokens": 128,
+          "capabilities": {
+            "structured": true,
+            "stream": false,
+            "tools": true,
+            "efforts": []
+          },
+          "rates": {
+            "input": 100000,
+            "output": 500000,
+            "cacheRead": 10000,
+            "cacheWrite": 125000,
+            "request": 0
+          },
+          "ceiling": {
+            "input": 100000,
+            "output": 500000,
+            "cacheRead": 10000,
+            "cacheWrite": 200000,
+            "request": 0
+          }
+        }
+      ],
+      "sonnet": [
+        {
+          "id": "anthropic/claude-sonnet-5.5",
+          "endpoint": "anthropic",
+          "contextTokens": 96000,
+          "outputTokens": 2048,
+          "framingTokens": 128,
+          "capabilities": {
+            "structured": true,
+            "stream": false,
+            "tools": true,
+            "efforts": []
+          },
+          "rates": {
+            "input": 2000000,
+            "output": 10000000,
+            "cacheRead": 100000,
+            "cacheWrite": 2500000,
+            "request": 0
+          },
+          "ceiling": {
+            "input": 2000000,
+            "output": 10000000,
+            "cacheRead": 100000,
+            "cacheWrite": 4000000,
+            "request": 0
+          }
+        }
+      ]
+    },
+    "failuresForEscalation": 2,
+    "maxAttempts": 2,
+    "capacityRetries": 0,
+    "purchaseFeeBps": 1600,
+    "timeoutMs": 30000
+  },
+  "budgets": {
+    "defaultRunMicros": 240000,
+    "orgPeriodMicros": 250000,
+    "unpricedToolBoundMicros": 10000
+  }
+}

@@ -37,6 +37,7 @@ import {
 import type { Plan, PlanNode } from "../../src/lib/runtime/plan";
 import { type Lease } from "../../src/lib/runtime/store";
 import { fakePolicy, fakeBudgets } from "./fixtures/gateway";
+import productionFree from "../../docs/runtime-v2-openrouter-free.json";
 const limits = {
   steps: 70,
   toolCalls: 90,
@@ -347,6 +348,140 @@ test("A2 lookup returns verified evidence in at most two model calls; all calls 
       )
     ).length,
     f.calls.length,
+  );
+});
+test("Explicit memory is confirmed from the human's message and committed with the answer", async (t) => {
+  const f = await fixture(t, [], (g): Json =>
+    g.schema?.properties && "excerpt" in (g.schema.properties as object)
+      ? { excerpt: "I play piano" }
+      : { decision: "remember", text: "" },
+  );
+  await f.evaluate(
+    await f.start("Please remember that I play piano"),
+    "completed",
+  );
+  assert.equal(f.external.length, 0);
+  assert.equal(f.calls.length, 2);
+  const recalled = await memories(f.db, f.owner, "piano");
+  assert.deepEqual(
+    recalled.map((r) => [r.scope, r.text]),
+    [["user", "I play piano"]],
+  );
+  f.owner.conversation = randomUUID();
+  await f.evaluate(
+    await f.start("Please remember my preferred instrument"),
+    "blocked",
+  );
+  assert.equal((await memories(f.db, f.owner, "piano")).length, 1);
+});
+test("A large irrelevant schema cannot prevent a funded lookup using an intact ranked tool", async (t) => {
+  const large = tool(
+    "LOOKUP_LARGE",
+    { note: { type: "string", description: "x".repeat(130000) } },
+    {},
+    "lookup",
+  );
+  let round = 0;
+  const f = await fixture(
+    t,
+    [large, lookup],
+    (g) => {
+      assert.ok(
+        g.tools.every((decl) => !decl.description.includes("LOOKUP_LARGE")),
+      );
+      return round++
+        ? [control("finish")]
+        : [native(g, "LOOKUP", { id: "abc" })];
+    },
+    async () => ({ summary: { id: "abc", body: "Verified text" } }),
+  );
+  await f.evaluate(await f.start("Lookup record abc"), "completed");
+  assert.equal(f.external.length, 1);
+});
+test("Free production ceilings fund conversation, private memory, a tool and a Sonnet dependency plan", async (t) => {
+  const f = await fixture(
+    t,
+    [lookup],
+    (g): Json | ToolCall[] => {
+      if (g.model.id.includes("sonnet")) {
+        return plan(
+          "plan",
+          [
+            {
+              ...base,
+              kind: "call",
+              id: "read",
+              action: {
+                tool: lookup.tool,
+                toolkit: lookup.toolkit,
+                version: "1",
+                account: "acct",
+                args: { id: "abc" },
+              },
+              effect: "READ",
+            },
+          ],
+          [{ receipt: "read", successful: true }],
+          [lookup],
+        );
+      }
+      if (g.tools.length)
+        return g.messages.some((m) => m.role === "tool")
+          ? [control("finish")]
+          : [native(g, "LOOKUP", { id: "abc" })];
+      if (g.schema?.properties && "excerpt" in (g.schema.properties as object))
+        return { excerpt: "I play piano" };
+      return {
+        decision: g.messages.at(-1)?.content.includes("piano")
+          ? "remember"
+          : "greet",
+        text: "",
+      };
+    },
+    async () => ({ summary: { id: "abc", body: "Verified" } }),
+  );
+  await f.db.query(
+    "update public.organizations set plan_id='free' where id=$1",
+    [orgA],
+  );
+  await f.db.query(
+    "insert into public.rt_routing_policy(org_id,version,policy,budgets) values($1,3,$2,$3)",
+    [
+      orgA,
+      JSON.stringify(productionFree.policy),
+      JSON.stringify(productionFree.budgets),
+    ],
+  );
+  f.auth.limits = {
+    ...limits,
+    costMicros: productionFree.budgets.defaultRunMicros,
+  };
+  await f.db.query(
+    "update public.rt_chat_flags set limits=$2 where org_id=$1",
+    [orgA, JSON.stringify(f.auth.limits)],
+  );
+  for (const objective of [
+    "Hello",
+    "Remember that I play piano",
+    "Lookup record abc",
+    "Plan dependencies then lookup record abc",
+  ]) {
+    f.owner.conversation = randomUUID();
+    await f.evaluate(await f.start(objective), "completed");
+  }
+  assert.equal(f.external.length, 2);
+  assert.ok(
+    f.calls.some(
+      (g) => g.model.id === productionFree.policy.tiers.sonnet[0].id,
+    ),
+  );
+  const [row] = await f.db.query<{ peak: number; spend: number }>(
+    "select max(upper_micros)::int peak,sum(coalesce(actual_micros,upper_micros))::int spend from public.rt_spend_attempts where org_id=$1",
+    [orgA],
+  );
+  assert.ok(
+    row.peak <= productionFree.budgets.defaultRunMicros &&
+      row.spend <= productionFree.budgets.orgPeriodMicros,
   );
 });
 test("Five complete email bodies with no app-specific prompt; independent operations respect concurrency", async (t) => {

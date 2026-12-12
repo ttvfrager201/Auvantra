@@ -76,8 +76,12 @@ async function attempt(
 ) {
   b.signal?.throwIfAborted();
   const bound = quote(g, p.config.purchaseFeeBps);
-  if (!bound || (b.capMicros !== undefined && bound.upper > b.capMicros))
-    throw new BudgetExhausted();
+  if (!bound)
+    throw new BudgetExhausted("The request exceeds the model context limit");
+  if (b.capMicros !== undefined && bound.upper > b.capMicros)
+    throw new BudgetExhausted(
+      "The estimated maximum charge exceeds the operation spending cap",
+    );
   const dispatchHash = hash(JSON.parse(JSON.stringify(g)) as Json);
   const a = await fenced(b.db, b.lease, (tx) =>
     reserve(tx, b.lease, i, p, {
@@ -218,6 +222,9 @@ export async function chat(b: Boundary, r: ChatInput): Promise<Answer> {
   ) {
     const i = { ...identity, ordinal };
     let result: Observation | null = null;
+    let rejection = new BudgetExhausted(
+      "No configured endpoint supports this request",
+    );
     const variants: [Tier, boolean, boolean][] = [[tier, false, false]];
     if (!r.optional) {
       if (tier === "sonnet") variants.push(["haiku", false, false]);
@@ -241,10 +248,13 @@ export async function chat(b: Boundary, r: ChatInput): Promise<Answer> {
           ],
         };
         const bound = quote(generation, p.config.purchaseFeeBps);
-        if (
-          !bound ||
-          (fallbackCeiling !== undefined && bound.upper > fallbackCeiling)
-        )
+        if (!bound) {
+          rejection = new BudgetExhausted(
+            "The request exceeds the model context limit",
+          );
+          continue;
+        }
+        if (fallbackCeiling !== undefined && bound.upper > fallbackCeiling)
           continue;
         result = await attempt(b, i, p, candidate, generation);
         if (result?.fault === "capacity") fallbackCeiling = bound.upper;
@@ -254,9 +264,10 @@ export async function chat(b: Boundary, r: ChatInput): Promise<Answer> {
         }
       } catch (e) {
         if (!(e instanceof BudgetExhausted)) throw e;
+        rejection = e;
       }
     }
-    if (!result) throw new BudgetExhausted();
+    if (!result) throw rejection;
     if (result.fault) {
       if (result.fault === "capacity") {
         if (capacityRetries++ < p.config.capacityRetries) continue;
@@ -289,4 +300,12 @@ export async function chat(b: Boundary, r: ChatInput): Promise<Answer> {
     fallbackCeiling = undefined;
   }
   throw new Error("Model attempt limit reached");
+}
+
+export async function operationPolicy(b: Boundary, operation: string) {
+  const [saved] = await b.db.query<{ policy_version: number }>(
+    "select policy_version from public.rt_spend_attempts where org_id=$1 and run_id=$2 and node_id=$3 and operation=$4 and ordinal=1",
+    [b.lease.org_id, b.lease.id, b.node, operation],
+  );
+  return loadPolicy(b.db, b.lease.org_id, saved?.policy_version);
 }

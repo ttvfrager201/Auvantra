@@ -158,6 +158,23 @@ export function quote(req: Generation, bps: number) {
     tokens: input + m.outputTokens,
   };
 }
+// Keep ranked, independently optional declarations whole. The final dispatch still
+// reserves its full quote, including framing, output allowance and purchase fees.
+export function fitRanked<T>(
+  candidates: T[],
+  model: Model,
+  purchaseFeeBps: number,
+  cap: number,
+  generation: (selected: T[]) => Omit<Generation, "model">,
+): T[] {
+  const selected: T[] = [];
+  for (const candidate of candidates) {
+    const trial = [...selected, candidate];
+    const bound = quote({ ...generation(trial), model }, purchaseFeeBps);
+    if (bound && bound.upper <= cap) selected.push(candidate);
+  }
+  return selected;
+}
 export function estimate(m: Model, u: Usage): number | null {
   const p = m.rates;
   if (!p || u.input === null || u.output === null) return null;

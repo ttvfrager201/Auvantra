@@ -22,6 +22,7 @@ import type { Db } from "../../src/lib/runtime/db";
 import { harness, orgA, userA } from "./harness";
 import { fakeBudgets, fakePolicy, fakeModel } from "./fixtures/gateway";
 import { margin } from "../../src/lib/runtime/gateway/margin";
+import planLimits from "../../src/lib/runtime/gateway/plan-spending.json";
 
 const request: ChatInput = {
   operation: "test",
@@ -29,6 +30,49 @@ const request: ChatInput = {
   risk: "low",
   messages: [{ role: "user", content: "verified context" }],
 };
+test("Subscription ceilings enforce every tier before dispatch even with higher workspace limits", async (t) => {
+  const b = await setup(t, undefined, 10000000);
+  for (const [plan, limits] of Object.entries(planLimits)) {
+    await b.db.query("update public.organizations set plan_id=$2 where id=$1", [
+      orgA,
+      plan,
+    ]);
+    const policy = structuredClone(fakePolicy);
+    policy.tiers.haiku[0].ceiling.request = limits.defaultRunMicros + 1;
+    await b.db.query(
+      "insert into public.rt_routing_policy(org_id,version,policy,budgets) select $1,max(version)+1,$2,$3 from public.rt_routing_policy where org_id=$1",
+      [
+        orgA,
+        JSON.stringify(policy),
+        JSON.stringify({
+          ...fakeBudgets,
+          defaultRunMicros: 1000000,
+          orgPeriodMicros: 10000000,
+        }),
+      ],
+    );
+    await assert.rejects(
+      chat(b, { ...request, operation: plan }),
+      /run has insufficient spending headroom/,
+    );
+  }
+  assert.equal(b.calls.length, 0);
+});
+test("Context admission identifies oversize requests before any spend reservation", async (t) => {
+  const b = await setup(t);
+  await assert.rejects(
+    chat(b, {
+      ...request,
+      messages: [{ role: "user", content: "x".repeat(20000) }],
+    }),
+    /model context limit/,
+  );
+  assert.equal(b.calls.length, 0);
+  assert.equal(
+    (await b.db.query("select id from public.rt_spend_attempts")).length,
+    0,
+  );
+});
 const schema = {
   type: "object",
   properties: { ok: { type: "boolean" } },

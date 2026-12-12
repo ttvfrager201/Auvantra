@@ -96,8 +96,8 @@ export class ProviderFault extends Error {
   }
 }
 export class BudgetExhausted extends Error {
-  constructor() {
-    super("Insufficient runtime budget");
+  constructor(message = "Insufficient runtime budget") {
+    super(message);
   }
 }
 export class OutcomeUnknown extends Error {

@@ -1,4 +1,5 @@
 import { analyzeEvidence } from "../evidence-analysis";
+import { BudgetExhausted } from "./gateway/types";
 import { validateToolArguments } from "../workflows/tool-contract";
 import type { Db, Queries } from "./db";
 import {
@@ -453,17 +454,19 @@ export async function drive(exec: Execution, n: PlanNode) {
       const reason =
         e instanceof Pause
           ? e.reason
-          : e instanceof Error &&
-              [
-                "Insufficient runtime budget",
-                "Execution limit exceeded",
-                "Node timeout exceeded",
-                "Effect attempt limit reached",
-                "Map item limit exceeded",
-                "Duplicate map identity",
-              ].includes(e.message)
-            ? e.message
-            : "Node execution failed";
+          : e instanceof BudgetExhausted
+            ? "Insufficient runtime budget"
+            : e instanceof Error &&
+                [
+                  "Insufficient runtime budget",
+                  "Execution limit exceeded",
+                  "Node timeout exceeded",
+                  "Effect attempt limit reached",
+                  "Map item limit exceeded",
+                  "Duplicate map identity",
+                ].includes(e.message)
+              ? e.message
+              : "Node execution failed";
       await tx.query(
         "update public.rt_steps set status=$4,waiting_reason=$5 where org_id=$1 and run_id=$2 and node_id=$3",
         [

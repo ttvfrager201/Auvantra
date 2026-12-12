@@ -1,6 +1,8 @@
 import { z } from "zod";
 import type { Json } from "../effects";
-import { chat, type Boundary } from "../gateway/chat";
+import { chat, operationPolicy, type Boundary } from "../gateway/chat";
+import { fitRanked } from "../gateway/policy";
+import { retrieve } from "./router";
 import type { Message } from "../gateway/types";
 import { PlanSchema, type Plan } from "../plan";
 import {
@@ -38,7 +40,7 @@ export async function planTask(
   const workflowGrammar = workflow
     ? (z.toJSONSchema(automation, { reused: "ref" }) as Record<string, Json>)
     : grammar;
-  const base: Message[] = [
+  const makeMessages = (selected: Capability[]): Message[] => [
     {
       role: "system",
       content:
@@ -53,31 +55,73 @@ export async function planTask(
       content: JSON.stringify({
         objective,
         limits: authority.limits,
-        scopes: authority.scopes,
-        capabilities: tools,
+        scopes: [...new Set(selected.map((tool) => tool.scope))],
+        capabilities: selected.map(
+          ({
+            tool,
+            toolkit,
+            version,
+            account,
+            accountLabel,
+            scope,
+            schema,
+            output_schema,
+            effect_hints,
+          }) => ({
+            tool,
+            toolkit,
+            version,
+            account,
+            accountLabel,
+            scope,
+            schema,
+            output_schema,
+            effect_hints,
+          }),
+        ),
         verifiedEvidence: evidence,
       }),
     },
   ];
   let errors: Issue[] = [];
   for (let attempt = 0; attempt < 2; attempt++) {
+    const operation = (workflow?.operation ?? "plan") + "/" + attempt;
+    const policy = await operationPolicy(b, operation);
+    const input = (selected: Capability[]): Message[] => [
+      ...makeMessages(selected),
+      ...(attempt
+        ? [
+            {
+              role: "user" as const,
+              content: JSON.stringify({ validationErrors: errors }),
+            },
+          ]
+        : []),
+    ];
+    const selected = fitRanked(
+      retrieve(objective, tools, tools.length),
+      policy.config.tiers.sonnet[0],
+      policy.config.purchaseFeeBps,
+      Math.min(
+        b.capMicros ?? authority.limits.costMicros,
+        policy.budgets.defaultRunMicros,
+      ),
+      (list) => ({
+        messages: input(list),
+        schema: workflowGrammar,
+        tools: [],
+        stream: false,
+      }),
+    );
     try {
       const a = await chat(
         { ...b, singleAttempt: true },
         {
           purpose: workflow ? "compile" : "planning",
-          operation: (workflow?.operation ?? "plan") + "/" + attempt,
+          operation,
           risk: "medium",
           schema: workflowGrammar,
-          messages: attempt
-            ? [
-                ...base,
-                {
-                  role: "user",
-                  content: JSON.stringify({ validationErrors: errors }),
-                },
-              ]
-            : base,
+          messages: input(selected),
         },
       );
       const response = JSON.parse(a.text);
@@ -87,7 +131,7 @@ export async function planTask(
       const { intent, ...raw } = proposal.parse(body);
       if (intent !== "ordinary" && intent !== "discussion")
         throw new Error("Objective requires policy review");
-      const validation = validatePlan(raw, tools, authority);
+      const validation = validatePlan(raw, selected, authority);
       errors = validation.errors;
       if (validation.plan) {
         const p: Plan = validation.plan;
