@@ -127,7 +127,7 @@ export async function prepare(
   timeoutMs: number,
   override?: (args: Record<string, Json>) => void,
 ) {
-  const args = bind(a.args, ctx) as Record<string, Json>;
+  const args = structuredClone(bind(a.args, ctx)) as Record<string, Json>;
   override?.(args);
   const bound = await timed(timeoutMs, (signal) =>
     services.resolveIdentifiers({

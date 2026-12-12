@@ -5,6 +5,7 @@ alter table public.rt_runs
   add column verification jsonb;
 alter table public.rt_steps
   add column projection jsonb,
+  add column criteria_failures jsonb not null default '[]',
   add column last_polled_attempt integer,
   add column partial boolean not null default false,
   add column waiting_reason text;

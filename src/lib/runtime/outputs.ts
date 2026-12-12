@@ -24,8 +24,10 @@ export async function persistOutput(
     projection = value;
   if (bytes > 4096) {
     const [row] = await tx.query<{ id: string }>(
-      `insert into public.rt_artifacts(org_id,run_id,content,bytes,hash)
-      values ($1,$2,$3,$4,$5) returning id`,
+      `with existing as (select id from public.rt_artifacts where org_id=$1 and run_id=$2 and hash=$5 limit 1),
+        added as (insert into public.rt_artifacts(org_id,run_id,content,bytes,hash)
+        select $1,$2,$3,$4,$5 where not exists(select 1 from existing) returning id)
+        select id from existing union all select id from added`,
       [lease.org_id, lease.id, encoded, bytes, hash(value)],
     );
     artifact = row.id;
@@ -56,6 +58,7 @@ export async function outputPath(
   tx: Queries,
   lease: Lease,
   path: string,
+  projectWholeArtifact = false,
 ): Promise<Json | undefined> {
   const [root, ...tail] = pathParts(path),
     parts = [root, ...tail];
@@ -65,10 +68,16 @@ export async function outputPath(
     .map((p) => p.key);
   const [row] = await tx.query<{ value: Json; present: boolean }>(
     `select v as value,v is not null as present from (
-    select (case when s.output_ref is not null then a.content else s.projection end) #> $4::text[] as v
+    select (case when s.output_ref is not null and not $5 then a.content else s.projection end) #> $4::text[] as v
     from public.rt_steps s left join public.rt_artifacts a on a.org_id=s.org_id and a.id=s.output_ref and a.run_id=s.run_id
     where s.org_id=$1 and s.run_id=$2 and s.node_id=$3) projected`,
-    [lease.org_id, lease.id, root.key, prefix],
+    [
+      lease.org_id,
+      lease.id,
+      root.key,
+      prefix,
+      projectWholeArtifact && parts.length === 1 && !root.many,
+    ],
   );
   if (!row?.present) return;
   if (wildcard < 0) return row.value;
@@ -132,9 +141,16 @@ export async function nodeContext(
   if (node.kind === "map") expression(node.identity);
   if (node.kind === "select") expression(node.value);
   const ctx: Context = Object.create(null);
+  const collection =
+    "collection" in node ? reference(node.collection) : undefined;
   for (const path of paths) {
     if (pathParts(path)[0].key === "item") continue;
-    const v = await outputPath(tx, lease, path);
+    const v = await outputPath(
+      tx,
+      lease,
+      path,
+      !(collection?.kind === "ref" && collection.text === path),
+    );
     if (v !== undefined) ctx[path] = v;
   }
   return ctx;
