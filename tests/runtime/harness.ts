@@ -1,3 +1,4 @@
+import { fakePolicy, fakeBudgets } from "./fixtures/gateway";
 import { PGlite } from "@electric-sql/pglite";
 import { readFile } from "node:fs/promises";
 import type { TestContext } from "node:test";
@@ -21,7 +22,7 @@ export const foundation = `
   create function auth.uid() returns uuid language sql stable as $$
     select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid
   $$;
-  create table public.organizations(id uuid primary key, concurrent_jobs int not null default 1);
+  create table public.organizations(id uuid primary key, concurrent_jobs int not null default 1, plan_id text not null default 'starter');
   create table public.organization_members(organization_id uuid, user_id uuid, primary key(organization_id,user_id));
   create table public.agents(organization_id uuid,id uuid,unique(organization_id,id));
   create table public.chat_conversations(organization_id uuid,id uuid primary key);
@@ -29,14 +30,38 @@ export const foundation = `
   create function public.is_org_member(org uuid) returns boolean language sql stable security definer set search_path='' as $$
     select exists(select 1 from public.organization_members where organization_id=org and user_id=auth.uid())
   $$;
-  create function public.ai_current_plan(org uuid) returns public.organizations language sql stable security definer as $$
-    select * from public.organizations where id=org
+  create function public.ai_current_plan(org uuid) returns table (id text,concurrent_jobs int,work_credits int) language sql stable security definer as $$
+    select o.plan_id, o.concurrent_jobs,10000 from public.organizations o where o.id=org
   $$;
+  create function public.ai_billing_period_start(org uuid) returns date language sql stable as $$ select date_trunc('month',now())::date $$;
+  create table public.billing_credit_policies(id text primary key,definition jsonb);
+  create table public.usage_ledger(organization_id uuid,user_id uuid,meter text,quantity bigint,period_start date,idempotency_key text,policy_version text,reference_id text);
+  create table public.credit_balances(organization_id uuid primary key,period_start date,available bigint,reserved bigint,consumed bigint,allowance bigint,updated_at timestamptz);
+  create table auth.users(id uuid primary key);
 `;
 export async function harness(t: TestContext) {
   const lite = new PGlite();
   t.after(() => lite.close());
   await lite.exec(foundation);
+  const billing = await readFile(
+    new URL(
+      "../../supabase/migrations/202611080002_billing_reservations.sql",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  await lite.exec(
+    billing.slice(
+      billing.indexOf("create table public.usage_reservations"),
+      billing.indexOf("alter table public.usage_reservations"),
+    ),
+  );
+  await lite.exec(
+    billing.slice(
+      billing.indexOf("create function public.ai_reserve_allowance"),
+      billing.indexOf("revoke all on function public.ai_reserve_allowance"),
+    ),
+  );
   await lite.exec(await readFile(migration, "utf8"));
   await lite.exec(
     await readFile(
@@ -47,7 +72,17 @@ export async function harness(t: TestContext) {
       "utf8",
     ),
   );
+  await lite.exec(
+    await readFile(
+      new URL(
+        "../../supabase/migrations/202612120005_runtime_v2_gateway.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
   const db = pgliteDb(lite);
+  await db.query("insert into auth.users values($1),($2)", [userA, userB]);
   await db.query("insert into public.organizations values ($1,1),($2,1)", [
     orgA,
     orgB,
@@ -56,6 +91,11 @@ export async function harness(t: TestContext) {
     "insert into public.organization_members values ($1,$2),($3,$4)",
     [orgA, userA, orgB, userB],
   );
+  for (const org of [orgA, orgB])
+    await db.query(
+      "insert into public.rt_routing_policy(org_id,version,policy,budgets) values($1,1,$2,$3)",
+      [org, JSON.stringify(fakePolicy), JSON.stringify(fakeBudgets)],
+    );
   await subject(db, userA);
   return db;
 }

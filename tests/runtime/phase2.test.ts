@@ -840,3 +840,48 @@ test("Unknown catalog effects require approval and cannot be downgraded to reads
   assert.equal(snap.effects[0].status, "unknown");
   assert.equal(snap.effects[0].effect, "write");
 });
+test("A14 budget exhaustion prevents further dispatch and returns verified partial results", async (t) => {
+  const f = await setup(t);
+  const { fakePolicy, fakeBudgets } = await import("./fixtures/gateway");
+  const p = structuredClone(fakePolicy);
+  for (const model of p.tiers.haiku) model.ceiling.request = 200;
+  await f.db.query(
+    "insert into public.rt_routing_policy(org_id,version,policy,budgets) values($1,2,$2,$3)",
+    [orgA, JSON.stringify(p), JSON.stringify(fakeBudgets)],
+  );
+  f.provider.script("read", { summary: { id: "verified" } });
+  const l = await start(
+    f,
+    plan([
+      task("source"),
+      {
+        ...base,
+        id: "semantic",
+        kind: "llm",
+        tier: "haiku",
+        dependsOn: ["source"],
+        input: { $ref: "source.id" },
+        outputSchema: { type: "string" },
+      },
+    ]),
+  );
+  assert.equal(await drain(f, l), "partial");
+  assert.equal(f.gateway.calls, 0);
+  assert.equal(f.provider.calls.length, 1);
+  const [r] = await f.db.query<{
+    verification: { failures: { reason: string }[] };
+  }>("select verification from public.rt_runs where id=$1", [l.id]);
+  assert.ok(
+    r.verification.failures.some(
+      (v) => v.reason === "Insufficient runtime budget",
+    ),
+  );
+  assert.equal(
+    (
+      await f.db.query("select id from public.rt_receipts where org_id=$1", [
+        orgA,
+      ])
+    ).length,
+    1,
+  );
+});

@@ -8,7 +8,7 @@ import {
   type Json,
   type ToolProvider,
 } from "./effects";
-import type { FakeOnlyGateway } from "./gateway";
+import type { Transport } from "./gateway/policy";
 import { bind, type Context } from "./language";
 import type { Action, Plan, PlanNode } from "./plan";
 import { lockLease, type Lease } from "./store";
@@ -25,7 +25,7 @@ export interface Services {
   provider: ToolProvider;
   authority(org: string): Promise<Authority>;
   resolveIdentifiers: typeof resolveAndBindAccountIdentifiers;
-  gateway?: FakeOnlyGateway;
+  gateway?: Transport;
 }
 export class Pause extends Error {
   constructor(readonly reason: "approval" | "capacity" | "timer" | "review") {
@@ -203,12 +203,21 @@ export async function dispatch(
             services.provider.execute({ ...call, signal }, id),
           );
           // Only the local store may mint artifact handles for provider data.
-          return { summary: result.summary, providerRef: result.providerRef };
+          return {
+            summary: result.summary,
+            providerRef: result.providerRef,
+            costMicros: result.costMicros,
+          };
         },
       },
       undefined,
       {
         maxAttempts: node.retry.maxAttempts,
+        toolPrice: tool.cost_micros || undefined,
+        runCap: Math.min(
+          plan.limits.costMicros,
+          (await services.authority(lease.org_id)).limits.costMicros,
+        ),
         async beforeSend(tx, effectId) {
           const auth = await services.authority(lease.org_id);
           const fresh = catalogTool(await loadCatalog(tx, lease.org_id), a);
@@ -218,6 +227,7 @@ export async function dispatch(
             !granted(auth, a) ||
             !auth.scopes.includes(fresh.scope) ||
             !plan.scopes.includes(fresh.scope) ||
+            fresh.cost_micros !== tool.cost_micros ||
             classification(fresh) !== effect ||
             hash(fresh.schema) !== hash(tool.schema)
           )
@@ -259,7 +269,7 @@ export async function dispatch(
             cost: string;
           }>(
             `select count(*)::int calls,count(*) filter(where external_action)::int writes,
-        coalesce(sum(cost_micros),0)::text cost from public.rt_usage_ledger where org_id=$1 and run_id=$2 and kind='tool'`,
+        coalesce(sum(cost_micros),0)::text cost from public.rt_usage_ledger where org_id=$1 and run_id=$2 and kind='tool' and event_kind in ('dispatch','legacy')`,
             [lease.org_id, lease.id],
           );
           const [clock] = await tx.query<{
@@ -295,15 +305,6 @@ export async function dispatch(
           await tx.query(
             "update public.rt_effects set resource_key=$3,independent=$4 where org_id=$1 and id=$2",
             [lease.org_id, effectId, resource, !!a.independent],
-          );
-          await tx.query(
-            `insert into public.rt_usage_ledger(org_id,run_id,node_id,kind,external_action,cost_micros,credits)
-        values ($1,$2,$3,'tool',$4,$5,0)`,
-            [lease.org_id, lease.id, node.id, write, fresh.cost_micros],
-          );
-          await tx.query(
-            "update public.rt_runs set cost_micros=cost_micros+$3 where org_id=$1 and id=$2",
-            [lease.org_id, lease.id, fresh.cost_micros],
           );
         },
       },

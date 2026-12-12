@@ -7,7 +7,6 @@ import {
   Pause,
   prepare,
   requestApproval,
-  timed,
   type Execution,
   type Services,
 } from "./dispatch";
@@ -24,7 +23,8 @@ import { nodeContext, persistOutput } from "./outputs";
 import type { Plan, PlanNode } from "./plan";
 import { lockLease, type Lease } from "./store";
 import { catalogTool, loadCatalog, validatePlan } from "./validator";
-import { verifyCriteria, type Failure } from "./verifier";
+import { chat } from "./gateway/chat";
+import { confirmations, verifyCriteria, type Failure } from "./verifier";
 
 interface Step {
   node_id: string;
@@ -233,7 +233,7 @@ async function runNode(
     };
   if (n.kind === "llm") {
     const gateway = services.gateway;
-    if (!gateway?.fake) throw new Error("Fake gateway required");
+    if (!gateway) throw new Error("Model gateway unavailable");
     const input = bind(n.input, ctx);
     let remaining = n.timeoutMs;
     const result = await executeEffect(
@@ -250,15 +250,24 @@ async function runNode(
       },
       {
         async execute() {
-          const reply = await timed(remaining, () =>
-            gateway.chat({
-              tier: n.tier,
+          const reply = await chat(
+            {
+              db,
+              lease,
+              node: n.id,
+              transport: gateway,
+              signal: AbortSignal.timeout(remaining),
+            },
+            {
+              operation: "llm",
+              purpose:
+                n.purpose ?? (n.tier === "sonnet" ? "planning" : "extract"),
+              risk: exec.plan.risk,
+              optional: n.optional,
               messages: [{ role: "user", content: JSON.stringify(input) }],
-              tools: [],
-            }),
+              schema: n.outputSchema,
+            },
           );
-          if (reply.toolCalls.length || reply.costMicros !== 0)
-            throw new Error("Fake gateway returned an action or charge");
           const value: Json = JSON.parse(reply.text);
           validateToolArguments(
             {
@@ -273,7 +282,8 @@ async function runNode(
       },
       undefined,
       {
-        maxAttempts: n.retry.maxAttempts,
+        model: true,
+        maxAttempts: 1,
         async beforeSend(tx) {
           const [capacity] = await tx.query<{
             running: number;
@@ -291,15 +301,12 @@ async function runNode(
             throw new Pause("capacity");
           remaining = Math.floor(capacity.remaining);
           if (remaining <= 0) throw new Error("Execution limit exceeded");
-          await tx.query(
-            "insert into public.rt_usage_ledger(org_id,run_id,node_id,kind,tier,cost_micros,credits) values($1,$2,$3,'model',$4,0,0)",
-            [...params(lease), n.id, n.tier],
-          );
         },
       },
     );
     if (result.status === "dispatched") throw new Pause("capacity");
-    if (result.status !== "succeeded") throw new Error("Fake gateway failed");
+    if (result.status !== "succeeded")
+      throw new Error("Model generation incomplete");
     if (result.receipt.artifact_id)
       return { value: (await settled(exec, n.id)).get("llm")! };
     return { value: result.receipt.summary };
@@ -385,6 +392,14 @@ async function drive(exec: Execution, n: PlanNode) {
     const ctx = await nodeContext(db, lease, n);
     const result = await runNode(exec, n, ctx);
     if ("more" in result) return;
+    const confirmed = await confirmations(
+      db,
+      lease,
+      n.successCriteria ?? [],
+      n.id + ".successCriteria",
+      n.timeoutMs,
+      exec.services.gateway,
+    );
     await fenced(db, lease, async (tx) => {
       await persistOutput(tx, lease, n.id, result.value, result.partial);
       const failures = await verifyCriteria(
@@ -392,8 +407,7 @@ async function drive(exec: Execution, n: PlanNode) {
         lease,
         n.successCriteria ?? [],
         n.id + ".successCriteria",
-        n.timeoutMs,
-        exec.services.gateway,
+        confirmed,
       );
       await lockLease(tx, lease);
       const [elapsed] = await tx.query<{ expired: boolean }>(
@@ -426,6 +440,7 @@ async function drive(exec: Execution, n: PlanNode) {
           ? e.reason
           : e instanceof Error &&
               [
+                "Insufficient runtime budget",
                 "Execution limit exceeded",
                 "Node timeout exceeded",
                 "Effect attempt limit reached",
@@ -536,26 +551,34 @@ export async function tick(
     if (run?.status === "waiting_reconnection") return "waiting_reconnection";
     throw outcomes.find((x) => x.status === "rejected")!.reason;
   }
+  function hasReady(steps: Step[]) {
+    const byId = new Map(steps.map((s) => [s.node_id, s]));
+    return steps.some(
+      (s) =>
+        runnable(s) &&
+        plan.nodes
+          .find((n) => n.id === s.node_id)!
+          .dependsOn.every((d) => byId.get(d)?.status === "succeeded"),
+    );
+  }
+  if (hasReady(await stepRows(db, lease))) return "running";
+  const confirmed = await confirmations(
+    db,
+    lease,
+    plan.criteria,
+    "criteria",
+    plan.limits.runtimeMs,
+    services.gateway,
+  );
   return fenced(db, lease, async (tx) => {
-    const steps = await stepRows(tx, lease),
-      byId = new Map(steps.map((s) => [s.node_id, s]));
-    if (
-      steps.some(
-        (s) =>
-          runnable(s) &&
-          plan.nodes
-            .find((n) => n.id === s.node_id)!
-            .dependsOn.every((d) => byId.get(d)?.status === "succeeded"),
-      )
-    )
-      return "running";
+    const steps = await stepRows(tx, lease);
+    if (hasReady(steps)) return "running";
     const failures = await verifyCriteria(
       tx,
       lease,
       plan.criteria,
       "criteria",
-      plan.limits.runtimeMs,
-      services.gateway,
+      confirmed,
     );
     const [runtime] = await tx.query<{ expired: boolean }>(
       "select clock_timestamp()>plan_started_at+$3::bigint*interval '1 millisecond' as expired from public.rt_runs where org_id=$1 and id=$2",

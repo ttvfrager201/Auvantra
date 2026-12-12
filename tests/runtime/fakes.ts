@@ -54,6 +54,31 @@ export class FakeGateway implements AiGateway {
   readonly fake = true;
   calls = 0;
   constructor(private readonly replies: ChatResponse[]) {}
+  async generate(
+    request: import("../../src/lib/runtime/gateway/policy").Generation,
+  ) {
+    const r = await this.chat({
+      tier: "haiku",
+      messages: request.messages,
+      tools: request.tools,
+    });
+    return {
+      text: r.text,
+      toolCalls: r.toolCalls,
+      finish: "stop",
+      provider: "fake",
+      executionId: null,
+      model: r.model,
+      reportedMicros: r.costMicros,
+      usage: {
+        input: r.usage.inputTokens,
+        output: r.usage.outputTokens,
+        cacheRead: r.usage.cachedTokens,
+        cacheWrite: 0,
+        reasoning: 0,
+      },
+    };
+  }
   async chat(_request: ChatRequest) {
     this.calls++;
     const reply = this.replies.shift();

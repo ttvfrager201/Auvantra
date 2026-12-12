@@ -129,6 +129,21 @@ export const NodeSchema = z.discriminatedUnion("kind", [
     input: z.json(),
     outputSchema: z.record(z.string(), z.json()),
     tier: z.enum(["haiku", "sonnet"]),
+    purpose: z
+      .enum([
+        "conversation",
+        "tools",
+        "extract",
+        "classify",
+        "summarize",
+        "repair",
+        "planning",
+        "compile",
+        "ambiguous",
+        "recovery",
+      ])
+      .optional(),
+    optional: z.boolean().optional(),
   }),
 ]);
 export type PlanNode = z.infer<typeof NodeSchema>;

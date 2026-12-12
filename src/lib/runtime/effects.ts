@@ -3,6 +3,15 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { Db, Queries } from "./db";
 import { lockLease, type Lease } from "./store";
 
+import {
+  dispatchMark,
+  observe,
+  reserve,
+  type Attempt,
+} from "./gateway/accounting";
+import { loadPolicy } from "./gateway/policy";
+import { BudgetExhausted, unknownUsage } from "./gateway/types";
+
 export type Json =
   null | boolean | number | string | Json[] | { [key: string]: Json };
 export type EffectStatus =
@@ -22,6 +31,7 @@ export interface ToolCall {
   args: Json;
 }
 export interface Evidence {
+  costMicros?: number;
   summary: Json;
   providerRef?: string;
   artifactId?: string;
@@ -140,10 +150,13 @@ async function saveReceipt(
 }
 
 type Dispatch =
-  | { send: true; id: string; key: string; attempt: number }
+  | { send: true; spend?: Attempt; id: string; key: string; attempt: number }
   | { send: false; outcome: Outcome };
 
 export interface DispatchPolicy {
+  model?: boolean;
+  toolPrice?: number;
+  runCap?: number;
   maxAttempts: number;
   beforeSend(tx: Queries, effectId: string): Promise<void>;
 }
@@ -205,6 +218,7 @@ export async function beginDispatch(
       return { send: false, outcome: { status: effect.status } };
     if (
       policy &&
+      !policy.model &&
       effect.error_class === "retryable" &&
       effect.attempt >= policy.maxAttempts
     )
@@ -217,7 +231,42 @@ export async function beginDispatch(
       [lease.org_id, effect.id],
     );
     if (!dispatch) throw new Error("Step is not running");
-    return { send: true, id: effect.id, key, attempt: dispatch.attempt };
+
+    let spend: Attempt | undefined;
+    if (!policy?.model) {
+      const p = await loadPolicy(tx, lease.org_id);
+      const estimate =
+        p.config.integrationRates?.[
+          JSON.stringify([call.toolkit, call.tool, call.version])
+        ];
+      const ceiling = policy?.toolPrice ?? p.budgets.unpricedToolBoundMicros;
+      if (ceiling === 0 && estimate !== 0) throw new BudgetExhausted();
+      if (estimate !== undefined && estimate > ceiling)
+        throw new Error("Configured tool rate exceeds catalog limit");
+      spend = await reserve(
+        tx,
+        lease,
+        {
+          node: call.node,
+          operation: "tool/" + effect.id,
+          ordinal: dispatch.attempt,
+          digest: argsHash,
+        },
+        p,
+        {
+          kind: "tool",
+          upper: ceiling,
+          estimatedTool: estimate,
+          tokens: 0,
+          endpoint: call.toolkit,
+          write: call.mode === "write",
+          cap: policy?.runCap,
+        },
+      );
+      if (!(await dispatchMark(tx, spend)))
+        throw new Error("Attempt already dispatched");
+    }
+    return { send: true, spend, id: effect.id, key, attempt: dispatch.attempt };
   });
 }
 
@@ -253,6 +302,13 @@ export async function executeEffect(
           `update public.rt_effects set status=$3,error_class=$4 where org_id=$1 and id=$2 and status='dispatched'`,
           [lease.org_id, dispatch.id, status, classification],
         );
+        if (dispatch.spend)
+          await observe(tx, dispatch.spend, {
+            cost: null,
+            fee: null,
+            provenance: "unknown",
+            usage: unknownUsage(),
+          });
         if (retry) {
           await tx.query(
             `insert into public.rt_events(org_id,run_id,type,data) values ($1,$2,'effect_retry',$3)`,
@@ -284,6 +340,7 @@ export async function executeEffect(
           );
         }
       });
+      if (error instanceof BudgetExhausted) throw error;
       if (!retry) return { status };
       await timing.wait(
         Math.floor((0.5 + timing.random()) * 100 * 2 ** (dispatch.attempt - 1)),
@@ -294,6 +351,23 @@ export async function executeEffect(
     // dispatch intact. It must never be classified as a provider rejection.
     return db.transaction(async (tx) => {
       await lockLease(tx, lease);
+      if (dispatch.spend) {
+        const estimate = dispatch.spend.estimated_tool_micros;
+        const cost =
+          evidence.costMicros ?? (estimate === null ? null : Number(estimate));
+        await observe(tx, dispatch.spend, {
+          cost,
+          fee: cost === null ? null : 0,
+          provenance:
+            evidence.costMicros !== undefined
+              ? "reported"
+              : cost === null
+                ? "unknown"
+                : "estimated",
+          usage: unknownUsage(),
+          executionId: evidence.providerRef,
+        });
+      }
       return {
         status: "succeeded",
         receipt: await saveReceipt(tx, lease.org_id, dispatch.id, evidence),
