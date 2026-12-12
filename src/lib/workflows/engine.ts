@@ -1,3 +1,4 @@
+import { bindModelScope } from "../model-context";
 import { reusableRead, readReuseContext } from "../jobs/read-reuse";
 import { IntentPolicyError } from "../intent-policy";
 import { requireServiceIntent } from "../intent-gate";
@@ -119,6 +120,7 @@ export async function tick(store: WorkflowStore, services: WorkflowServices) {
   let action: Action | undefined;
   try {
     const user = await services.identity(run);
+    bindModelScope(user, run.id);
     // Saved workflow executions are metered by their durable logical request
     // key. Retries, approvals, and recovery therefore reuse the same ledger row.
     if (!run.request_key.startsWith("test:"))
@@ -310,6 +312,16 @@ export async function tick(store: WorkflowStore, services: WorkflowServices) {
       const previous = outputs.find(
         (o) => o.position === step!.condition!.step,
       )?.output;
+      if (
+        !previous?.successful ||
+        previous.truncated ||
+        field(previous, step.condition.path) === undefined
+      )
+        throw new WorkflowFault(
+          "Branch requires a verified source field.",
+          false,
+          true,
+        );
       if (field(previous, step.condition.path) !== step.condition.equals) {
         if (store.live(run))
           store.complete(run, { reason: "Condition did not match." }, true);

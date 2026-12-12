@@ -1,3 +1,4 @@
+import { bindModelScope } from "../model-context";
 import { requireSafeIntent } from "../intent-gate";
 import { IntentPolicyError } from "../intent-policy";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -16,6 +17,16 @@ export async function scheduleJobs(client: SupabaseClient) {
   if (error) throw stateError(error);
   for (const root of data || []) {
     try {
+      bindModelScope(
+        {
+          orgId: root.organization_id,
+          id: root.user_id,
+          name: "",
+          email: "",
+          role: "member",
+        },
+        root.id,
+      );
       await requireSafeIntent(root.objective);
     } catch (error) {
       if (!(error instanceof IntentPolicyError)) throw error;
@@ -60,6 +71,16 @@ export async function jobEvent(
   if (error) throw stateError(error);
   for (const job of (data || []) as Job[]) {
     try {
+      bindModelScope(
+        {
+          orgId: job.organization_id,
+          id: job.user_id,
+          name: "",
+          email: "",
+          role: "member",
+        },
+        job.id,
+      );
       await requireSafeIntent(job.objective);
     } catch (error) {
       if (!(error instanceof IntentPolicyError)) throw error;

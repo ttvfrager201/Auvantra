@@ -1,3 +1,4 @@
+import { executeInOrder } from "./execution-order";
 import { executionDiagnostic } from "./execution-diagnostic";
 import { mastraEnabled } from "./mastra/rollout";
 import { isExecutionContext } from "./gemini/context";
@@ -7,13 +8,8 @@ import {
 } from "./retrieval-capabilities";
 import { conversationalRequest } from "./chat-intent";
 import { abortable } from "./abort";
-import type {
-  Content,
-  FunctionCall,
-  Part,
-  GenerateContentResponseUsageMetadata,
-} from "@google/genai";
-import type { GeminiClient } from "./gemini-routing";
+import type { Content, FunctionCall, Part, ModelUsage } from "./model-protocol";
+import type { ModelClient } from "./model-protocol";
 import type { createChatTools } from "./chat-tools";
 import type { ChatApp, ChatReceipt } from "./chat-apps";
 
@@ -22,14 +18,14 @@ export type ChatGenerationState = {
   progress?: {
     operation: string;
     status:
-    "running" | "completed" | "blocked" | "awaiting_approval" | "unknown";
+      "running" | "completed" | "blocked" | "awaiting_approval" | "unknown";
     receiptId?: string;
   }[];
   contents: Content[];
   systemInstruction: string;
   question: string;
   answer: string;
-  usage: GenerateContentResponseUsageMetadata;
+  usage: ModelUsage;
   executionRounds: number;
   preparationRounds: number;
   modelRequests: number;
@@ -80,7 +76,7 @@ export async function generateToolChat({
   onModelUsage,
 }: {
   executionIdentity?: { workspaceId: string; executionId: string };
-  client: GeminiClient;
+  client: ModelClient;
   model: string;
   contents: Content[];
   systemInstruction: string;
@@ -95,7 +91,7 @@ export async function generateToolChat({
   onModelFailure?: (requestNumber: number) => Promise<void>;
   onModelUsage?: (
     requestNumber: number,
-    usage: GenerateContentResponseUsageMetadata,
+    usage: ModelUsage,
     actualModel: string,
   ) => Promise<void>;
 }) {
@@ -170,7 +166,7 @@ export async function generateToolChat({
   systemInstruction += "\nCurrent UTC time: " + new Date().toISOString();
   systemInstruction += "\n" + sheetRetrievalRules;
   let answer = resume?.answer || "";
-  const usage: GenerateContentResponseUsageMetadata = resume?.usage || {
+  const usage: ModelUsage = resume?.usage || {
     promptTokenCount: 0,
     candidatesTokenCount: 0,
     totalTokenCount: 0,
@@ -253,7 +249,8 @@ export async function generateToolChat({
     let stream: Awaited<ReturnType<typeof client.models.generateContentStream>>;
     try {
       stream = await client.models.generateContentStream({
-        model,
+        model:
+          redirected && client.advancedModel ? client.advancedModel : model,
         contents,
         config: {
           systemInstruction:
@@ -279,7 +276,7 @@ export async function generateToolChat({
     const parts: Part[] = [];
     const calls: FunctionCall[] = [];
     let finish: string | undefined;
-    let roundUsage: GenerateContentResponseUsageMetadata | undefined;
+    let roundUsage: ModelUsage | undefined;
     let roundModel = model;
     let roundText = "";
     try {
@@ -297,9 +294,9 @@ export async function generateToolChat({
         );
         const text = chunkParts.length
           ? chunkParts
-            .filter((part) => !part.thought)
-            .map((part) => part.text || "")
-            .join("")
+              .filter((part) => !part.thought)
+              .map((part) => part.text || "")
+              .join("")
           : chunk.text;
         if (text) {
           if (tools) roundText += text;
@@ -479,57 +476,62 @@ export async function generateToolChat({
     }
     // Preserve the model's original parts, including Gemini thought signatures.
     contents.push({ role: "model", parts });
-    const results: Part[] = [];
+
     const execution = calls.some((call) => !preparationTool(call.name || ""));
     const preparation = calls.some((call) => preparationTool(call.name || ""));
     const allowPreparation = preparationRounds < maxPreparationRounds;
     if (execution) executionRounds++;
     if (preparation) preparationRounds++;
-    for (const call of calls) {
-      signal.throwIfAborted();
-      const isPreparation = preparationTool(call.name || "");
-      if (!isPreparation) callsUsed++;
-      toolCalls++;
-      phase = `tool:${call.name || "unknown"}`;
-      onMetrics?.(metrics());
-      const name = call.name || "unknown";
-      let response: Record<string, unknown>;
-      try {
-        if (
-          !tools ||
-          !enableTools ||
-          callsUsed > maxCalls ||
-          (isPreparation && !allowPreparation)
-        )
-          throw new Error("Tool limit reached");
-        emit({
-          type: "activity",
-          text:
-            name === "execute_app_tool" && typeof call.args?.tool === "string"
-              ? `Running ${call.args.tool}`
-              : labels[name] || "Checking app capabilities",
-        });
-        response = await abortable(tools.run(name, call.args || {}), signal);
-      } catch (error) {
-        // Cancellation ends the turn. It is never a recoverable app observation.
+    const results: Part[] = await executeInOrder(
+      calls,
+      (call) => tools?.independentReadKey(call.name || "", call.args || {}),
+      async (call) => {
         signal.throwIfAborted();
-        const diagnostic = executionDiagnostic(error);
-        response = {
-          successful: false,
-          error: diagnostic.message,
-          diagnostic,
-          instruction:
-            "Use the exact reported constraints and current schema to repair this operation. Do not invent results, repeat an uncertain action, or claim success. Offer reconnection when access has expired.",
+        const isPreparation = preparationTool(call.name || "");
+        if (!isPreparation) callsUsed++;
+        toolCalls++;
+        phase = `tool:${call.name || "unknown"}`;
+        onMetrics?.(metrics());
+        const name = call.name || "unknown";
+        let response: Record<string, unknown>;
+        try {
+          if (
+            !tools ||
+            !enableTools ||
+            callsUsed > maxCalls ||
+            (isPreparation && !allowPreparation)
+          )
+            throw new Error("Tool limit reached");
+          emit({
+            type: "activity",
+            text:
+              name === "execute_app_tool" && typeof call.args?.tool === "string"
+                ? `Running ${call.args.tool}`
+                : labels[name] || "Checking app capabilities",
+          });
+          response = await abortable(tools.run(name, call.args || {}), signal);
+        } catch (error) {
+          // Cancellation ends the turn. It is never a recoverable app observation.
+          signal.throwIfAborted();
+          const diagnostic = executionDiagnostic(error);
+          response = {
+            successful: false,
+            error: diagnostic.message,
+            diagnostic,
+            instruction:
+              "Use the exact reported constraints and current schema to repair this operation. Do not invent results, repeat an uncertain action, or claim success. Offer reconnection when access has expired.",
+          };
+        }
+        return {
+          functionResponse: {
+            ...(call.id ? { id: call.id } : {}),
+            name,
+            response,
+          },
         };
-      }
-      results.push({
-        functionResponse: {
-          ...(call.id ? { id: call.id } : {}),
-          name,
-          response,
-        },
-      });
-    }
+      },
+      signal,
+    );
     if (
       results.length > 0 &&
       results.every((part) => {

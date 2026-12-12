@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { stableToolKey } from "./chat-tool-cache";
 export type ExecutionDiagnostic = {
   kind:
+    | "schema_changed"
     | "invalid_arguments"
     | "reconnection"
     | "permission"
@@ -127,33 +128,37 @@ export function executionDiagnostic(
               message,
             )
           ? "permission"
-          : has(400) ||
-              has(422) ||
-              /invalid app inputs|invalid.{0,15}(parameter|argument)|schema validation|schema.*changed|unsupported (field|parameter)|malformed JSON/i.test(
+          : /schema.{0,24}(?:changed|obsolete)|tool version changed/i.test(
                 message,
               )
-            ? "invalid_arguments"
-            : /do not establish completion|no verified|incomplete|missing.{0,20}evidence|no successful cell|truncated|pagination/i.test(
+            ? "schema_changed"
+            : has(400) ||
+                has(422) ||
+                /invalid app inputs|invalid.{0,15}(parameter|argument)|schema validation|schema.*changed|unsupported (field|parameter)|malformed JSON/i.test(
                   message,
                 )
-              ? "incomplete_evidence"
-              : has(404) ||
-                  /resource.not.found|missing.{0,15}(resource|identifier|information)/i.test(
+              ? "invalid_arguments"
+              : /do not establish completion|no verified|incomplete|missing.{0,20}evidence|no successful cell|truncated|pagination/i.test(
                     message,
                   )
-                ? "missing_information"
-                : has(405) ||
-                    has(501) ||
-                    /unsupported|not implemented|no executable tools|selected operation is not available/i.test(
+                ? "incomplete_evidence"
+                : has(404) ||
+                    /resource.not.found|missing.{0,15}(resource|identifier|information)/i.test(
                       message,
                     )
-                  ? "unsupported"
-                  : statuses.some((s) => s >= 500) ||
-                      /timeout|timed out|aborted|temporar|unavailable|ECONNRESET|ECONNREFUSED/i.test(
+                  ? "missing_information"
+                  : has(405) ||
+                      has(501) ||
+                      /unsupported|not implemented|no executable tools|selected operation is not available/i.test(
                         message,
                       )
-                    ? "temporary"
-                    : "unknown";
+                    ? "unsupported"
+                    : statuses.some((s) => s >= 500) ||
+                        /timeout|timed out|aborted|temporar|unavailable|ECONNRESET|ECONNREFUSED/i.test(
+                          message,
+                        )
+                      ? "temporary"
+                      : "unknown";
   return {
     kind,
     message,

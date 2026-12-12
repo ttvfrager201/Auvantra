@@ -1,4 +1,4 @@
-export const TARGET_MARGIN = 0.7;
+export const TARGET_MARGIN = 0.85;
 export type CostObservation = {
   category: string;
   cost_usd: number | string | null;

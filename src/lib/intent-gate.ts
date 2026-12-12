@@ -1,3 +1,5 @@
+import { AppError } from "./security";
+import { modelScope } from "./model-context";
 import { employeeRequest } from "./employee-intent";
 import { z } from "zod";
 import {
@@ -22,7 +24,7 @@ const verdict = z.object({
   uncertainty: z.enum(["safety", "business_details"]).optional(),
 });
 /** Semantic classification adds coverage; it cannot relax deterministic restrictions. Fail closed. */
-export async function classifyIntent(
+async function classifyUncached(
   objective: string,
   signal = AbortSignal.timeout(15000),
   classifier?: (
@@ -85,66 +87,51 @@ export async function classifyIntent(
     );
   };
 
-  // Attempt classification with one automatic retry on transient failures.
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      return await runClassifier(signal);
-    } catch (error) {
-      signal.throwIfAborted();
-      // On first transient failure, wait briefly and retry.
-      if (attempt === 0 && isTransientClassifierError(error)) {
-        await new Promise((r) => setTimeout(r, 2000));
-        signal.throwIfAborted();
-        continue;
-      }
-      // Deterministic checks already passed. The semantic classifier adds
-      // coverage but cannot relax deterministic restrictions.
-      // For non-write objectives (reads, discussions, queries), allow the
-      // request through with approval-required status so downstream write
-      // guards still protect mutations. This prevents transient model
-      // outages from blocking all user activity.
-      return policyResult(
-        "ALLOWED_WITH_APPROVAL",
-        "CLASSIFIER_UNAVAILABLE_FALLBACK",
-        "Account permissions and approvals still apply.",
-      );
-    }
+  try {
+    return await runClassifier(signal);
+  } catch {
+    signal.throwIfAborted();
+    return policyResult(
+      "NEEDS_CLARIFICATION",
+      "CLASSIFIER_UNAVAILABLE",
+      "Safety classification is temporarily unavailable. Please retry.",
+    );
   }
-  // Unreachable, but satisfies the type system.
-  return policyResult(
-    "ALLOWED_WITH_APPROVAL",
-    "CLASSIFIER_UNAVAILABLE_FALLBACK",
-    "Account permissions and approvals still apply.",
-  );
 }
 
-/** Identify transient errors worth retrying (429, 5xx, timeouts, network). */
-function isTransientClassifierError(error: unknown): boolean {
-  if (!error) return false;
-  const message =
-    error instanceof Error ? error.message : String(error);
-  if (
-    /quota|capacity|rate.limit|too many requests|429|5\d{2}|timeout|timed out|ECONNRESET|ECONNREFUSED|temporarily|unavailable|overloaded|fetch failed/i.test(
-      message,
-    )
-  )
-    return true;
-  if (
-    error &&
-    typeof error === "object" &&
-    "status" in error &&
-    typeof (error as Record<string, unknown>).status === "number"
-  ) {
-    const status = (error as Record<string, unknown>).status as number;
-    return status === 429 || (status >= 500 && status <= 599);
-  }
-  return false;
+// One signal belongs to one operation. Different action payloads get separate verdicts.
+const intentCaches = new WeakMap<
+  AbortSignal,
+  Map<string, Promise<PolicyResult>>
+>();
+export function classifyIntent(
+  objective: string,
+  signal = AbortSignal.timeout(15000),
+  classifier?: Parameters<typeof classifyUncached>[2],
+) {
+  signal.throwIfAborted();
+  if (classifier) return classifyUncached(objective, signal, classifier);
+  let cache = modelScope.getStore()?.intents ?? intentCaches.get(signal);
+  if (!cache) intentCaches.set(signal, (cache = new Map()));
+  const prior = cache.get(objective);
+  if (prior) return prior;
+  const next = classifyUncached(objective, signal);
+  cache.set(objective, next);
+  void next.then(
+    (v) => {
+      if (v.reasonCode === "CLASSIFIER_UNAVAILABLE") cache.delete(objective);
+    },
+    () => cache.delete(objective),
+  );
+  return next;
 }
 export async function requireSafeIntent(
   objective: string,
   signal?: AbortSignal,
 ) {
   const result = await classifyIntent(objective, signal);
+  if (result.reasonCode === "CLASSIFIER_UNAVAILABLE")
+    throw new AppError(result.message, 503);
   enforcePolicy(result);
   return result;
 }

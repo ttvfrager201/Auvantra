@@ -1,9 +1,7 @@
+import { internalMeter } from "./model-accounting";
 import { z } from "zod";
-import type {
-  GenerateContentParameters,
-  GenerateContentResponseUsageMetadata,
-} from "@google/genai";
-import type { GeminiClient } from "./gemini-routing";
+import type { ModelRequest, ModelUsage } from "./model-protocol";
+import type { ModelClient } from "./model-protocol";
 import { abortable } from "./abort";
 import { redactDiagnostic } from "./execution-diagnostic";
 
@@ -17,24 +15,32 @@ export async function generateStructured<T extends z.ZodType>({
   beforeAttempt,
   onUsage,
 }: {
-  client: GeminiClient;
-  request: GenerateContentParameters;
+  client: ModelClient;
+  request: ModelRequest;
   schema: T;
   signal: AbortSignal;
   beforeAttempt?: () => Promise<void> | void;
-  onUsage?: (
-    usage: GenerateContentResponseUsageMetadata,
-    model: string,
-  ) => Promise<void> | void;
+  onUsage?: (usage: ModelUsage, model: string) => Promise<void> | void;
 }): Promise<z.infer<T>> {
   let correction = "";
   for (let attempt = 0; attempt < 2; attempt++) {
     signal.throwIfAborted();
     await beforeAttempt?.();
     signal.throwIfAborted();
+    const selectedModel =
+      correction && client.advancedModel ? client.advancedModel : request.model;
+    const settle =
+      onUsage ||
+      (await internalMeter(
+        Buffer.byteLength(JSON.stringify(request)) +
+          Buffer.byteLength(correction),
+        request.config?.maxOutputTokens || 2048,
+        selectedModel,
+      ));
     const result = await abortable(
       client.models.generateContent({
         ...request,
+        model: selectedModel,
         config: {
           ...request.config,
           abortSignal: signal,
@@ -48,10 +54,7 @@ export async function generateStructured<T extends z.ZodType>({
       signal,
     );
     if (result.usageMetadata)
-      await onUsage?.(
-        result.usageMetadata,
-        result.modelVersion || request.model,
-      );
+      await settle(result.usageMetadata, result.modelVersion || request.model);
     signal.throwIfAborted();
     const reason = result.candidates?.[0]?.finishReason;
     // Blocked content and interrupted generations are not valid action proposals.

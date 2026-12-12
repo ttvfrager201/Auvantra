@@ -8,15 +8,15 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   discoverAuthorizedTools,
-  generate,
+
   workflowServices,
 } from "../workflows/services";
 import { rankAppTools } from "../app-tool-result";
-import { z } from "zod";
-import { stableToolKey } from "../chat-tool-cache";
+
+import { executeInOrder } from "../execution-order";
 import type { WorkflowServices } from "../workflows/engine";
 export function autonomousServices(database: SupabaseClient): WorkflowServices {
-  const selections = new Map<string, string[]>();
+
   const base = workflowServices(database);
   return {
     ...base,
@@ -126,106 +126,73 @@ export function autonomousServices(database: SupabaseClient): WorkflowServices {
         throw new Error(
           "Authenticated identity is required for capability discovery.",
         );
-      const key = stableToolKey([
-        user.orgId,
-        user.id,
-        definition.employeeId,
-        definition.purpose,
+      const result = await executeInOrder(
         definition.accounts,
-      ]);
-      let selected = selections.get(key);
-      if (context?.recovery?.length)
-        selected = [...new Set(definition.accounts.map((a) => a.toolkit))];
-      if (!selected) {
-        const toolkits = [
-          ...new Set(definition.accounts.map((a) => a.toolkit)),
-        ];
-        const selection =
-          toolkits.length <= 1
-            ? { toolkits }
-            : await generate(
-                {
-                  objective: definition.purpose,
-                  connectedToolkits: toolkits,
-                  rules:
-                    "Select only connected toolkits relevant to the objective, including source and destination apps. Do not search unrelated apps. Return an empty list if none can help. This selects candidates, not authorization.",
-                },
-                z.object({
-                  toolkits: z
-                    .array(z.enum(toolkits as [string, ...string[]]))
-                    .max(20),
-                }),
-                signal,
-                meter,
-              );
-        selected = selection.toolkits;
-        if (selections.size >= 100)
-          selections.delete(selections.keys().next().value!);
-        selections.set(key, selected);
-      }
-      const result = await Promise.all(
-        definition.accounts
-          .filter((a) => selected.includes(a.toolkit))
-          .map(async (account) => {
-            const { tools } = await discoverAuthorizedTools(
-              user,
-              account.toolkit,
-              definition.employeeId,
-              definition.purpose,
-              signal,
-              account.accountId,
-            );
-            const recovery =
-              context?.recovery?.filter(
-                (r) => r.accountId === account.accountId,
-              ) || [];
-            const ranked = rankAppTools(tools, definition.purpose);
-            // Write-oriented ranking must not hide the reads needed to locate a destination.
-            const destinationReads =
-              employeeRequest(
-                definition.originalObjective || definition.purpose,
-              )?.operation === "external_employee_records" &&
-              account.toolkit === "monday"
-                ? rankAppTools(tools, "list get boards workspace")
-                    .filter(
-                      (t) =>
-                        !needsToolApproval(t.slug) &&
-                        /\bboards?\b/i.test(
-                          `${t.slug.replaceAll("_", " ")} ${t.name}`,
-                        ),
-                    )
-                    .slice(0, 3)
-                : [];
+        (account) => account.accountId,
+        async (account) => {
+          const { tools } = await discoverAuthorizedTools(
+            user,
+            account.toolkit,
+            definition.employeeId,
+            definition.purpose,
+            signal,
+            account.accountId,
+          );
+          const recovery =
+            context?.recovery?.filter(
+              (r) => r.accountId === account.accountId,
+            ) || [];
+          const ranked = rankAppTools(tools, definition.purpose);
+          // Write-oriented ranking must not hide the reads needed to locate a destination.
+          const destinationReads =
+            employeeRequest(definition.originalObjective || definition.purpose)
+              ?.operation === "external_employee_records" &&
+            account.toolkit === "monday"
+              ? rankAppTools(tools, "list get boards workspace")
+                  .filter(
+                    (t) =>
+                      !needsToolApproval(t.slug) &&
+                      /\bboards?\b/i.test(
+                        `${t.slug.replaceAll("_", " ")} ${t.name}`,
+                      ),
+                  )
+                  .slice(0, 3)
+              : [];
 
-            // Keep schema-repair candidates, but expose alternatives to failed capabilities.
-            const failed = new Set(
-              recovery
-                .filter(
-                  (r) =>
-                    r.strategy !== "schema_arguments" &&
-                    r.strategy !== "retry_read",
-                )
-                .map((r) => r.fromTool),
-            );
-            return [
-              ...new Map(
-                [
-                  ...tools.filter((t) => discoverBatchCapability(t).verified),
-                  ...destinationReads,
-                  ...ranked.filter((t) => !failed.has(t.slug)),
-                  ...ranked.filter((t) => failed.has(t.slug)),
-                ].map((t) => [t.slug, t]),
-              ).values(),
-            ]
-              .slice(0, recovery.length ? 24 : 12)
-              .map((t) => ({
-                toolkit: account.toolkit,
-                slug: t.slug,
-                name: t.name,
-                description: (t.description || "").slice(0, 800),
-                batchCapability: discoverBatchCapability(t),
-              }));
-          }),
+          // Keep schema-repair candidates, but expose alternatives to failed capabilities.
+          const failed = new Set(
+            recovery
+              .filter(
+                (r) =>
+                  r.strategy !== "schema_arguments" &&
+                  r.strategy !== "retry_read",
+              )
+              .map((r) => r.fromTool),
+          );
+          return [
+            ...new Map(
+              [
+                ...tools.filter((t) => discoverBatchCapability(t).verified),
+                ...destinationReads,
+                ...ranked.filter((t) => !failed.has(t.slug)),
+                ...ranked.filter((t) => failed.has(t.slug)),
+              ].map((t) => [t.slug, t]),
+            ).values(),
+          ]
+            .slice(0, recovery.length ? 24 : 12)
+            .map((t) => ({
+              toolkit: account.toolkit,
+              slug: t.slug,
+              inputSchema:
+                JSON.stringify(t.inputParameters || {}).length <= 3000
+                  ? t.inputParameters
+                  : undefined,
+              name: t.name,
+              description: (t.description || "").slice(0, 800),
+              batchCapability: discoverBatchCapability(t),
+            }));
+        },
+        signal,
       );
       return result.flat();
     },

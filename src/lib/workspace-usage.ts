@@ -61,12 +61,8 @@ export class WorkspaceUsage {
   }
 }
 
-export type ModelUsage = {
-  promptTokenCount?: number;
-  candidatesTokenCount?: number;
-  thoughtsTokenCount?: number;
-  totalTokenCount?: number;
-};
+import type { ModelUsage } from "./model-protocol";
+export type { ModelUsage } from "./model-protocol";
 /** Store observed provider usage only. Unknown prices stay null rather than
  * inventing a charge; rates are optional deployment-owned USD per million. */
 export function recordModelUsage(
@@ -119,7 +115,7 @@ export function recordModelUsage(
       output,
       thoughts,
       total,
-      cost,
+      usage.costUsd ?? cost,
       Date.now(),
     );
 }

@@ -264,7 +264,12 @@ export class WorkflowStore {
             .run(w.id, w.org_id);
           continue;
         }
-        this.enqueueInside(w, "schedule:" + w.next_at);
+        const pending = this.database
+          .prepare(
+            "SELECT 1 FROM wf_runs WHERE workflow_id=? AND status IN ('queued','running','waiting_approval') LIMIT 1",
+          )
+          .get(w.id);
+        if (!pending) this.enqueueInside(w, "schedule:" + w.next_at);
         const d = definitionSchema.parse(JSON.parse(w.definition));
         this.database
           .prepare("UPDATE wf_definitions SET next_at=? WHERE id=?")

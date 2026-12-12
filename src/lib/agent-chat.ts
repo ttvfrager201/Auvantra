@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { geminiConfig } from "./gemini";
+import { meteredGeneration, modelGateway } from "./model-gateway";
 import { chatDecisionSchema, type ChatMessage } from "./chat-schema";
 import { AppError } from "./security";
 import type { Agent, Workspace } from "./types";
@@ -11,9 +11,9 @@ export async function chatWithAgent(
   workspace: Workspace,
   agent: Agent,
 ) {
-  const gemini = await geminiConfig();
+  const gemini = await modelGateway();
   const { client: ai, model } = gemini;
-  const response = await ai.models.generateContent({
+  const response = await meteredGeneration(ai, {
     model,
     contents: JSON.stringify({
       agent: {

@@ -1,3 +1,4 @@
+import { bindModelScope } from "@/lib/model-context";
 import { workspaceEntitlement } from "@/lib/billing";
 import { buildJobApproval } from "@/lib/jobs/scoped-approval";
 import { validateToolArguments } from "@/lib/workflows/tool-contract";
@@ -25,6 +26,7 @@ import { jobInput } from "@/lib/jobs/schema";
 import { JobStore, stateError } from "@/lib/jobs/store";
 import { jobConnections } from "@/lib/jobs/connections";
 import {
+  proposeWorkflow,
   workerDatabase,
   workflowServices,
   discoverAuthorizedTools,
@@ -32,7 +34,8 @@ import {
   workflowStore,
 } from "@/lib/workflows/services";
 import { nextSchedule, scheduleSchema } from "@/lib/workflows/schema";
-import { hash } from "@/lib/workflows/store";
+import { createHash } from "node:crypto";
+import { canonical, hash } from "@/lib/workflows/store";
 import { routineAction } from "@/lib/workflows/policy";
 import { bindSources } from "@/lib/jobs/engine";
 import { getComposio, composioUserId } from "@/lib/composio";
@@ -66,6 +69,7 @@ function failure(error: unknown) {
 export async function GET() {
   try {
     const user = await requireViewer(true);
+
     const client = await createClient();
     const [snapshot, accounts, agents] = await Promise.all([
       new JobStore(client).snapshot(user),
@@ -119,6 +123,7 @@ export async function POST(request: Request) {
     if (!trustedRequestOrigin(request, process.env.APP_URL))
       throw new AppError("Request origin is not allowed.", 403);
     const user = await requireViewer(true);
+    bindModelScope(user);
     rateLimit("jobs:" + user.id, 60);
     if (!request.headers.get("content-type")?.startsWith("application/json"))
       throw new AppError("Send JSON.", 415);
@@ -298,6 +303,55 @@ export async function POST(request: Request) {
               minutes: input.minutes,
             })
           : null;
+      if (
+        schedule &&
+        accounts.length &&
+        employeeRequest(input.objective)?.operation !==
+          "internal_employee_creation"
+      ) {
+        const fingerprint = createHash("sha256")
+          .update(
+            canonical({
+              input,
+              accounts: [...definition.accounts].sort((a, b) =>
+                a.accountId.localeCompare(b.accountId),
+              ),
+            }),
+          )
+          .digest("hex");
+        const saved = await client
+          .from("ai_jobs")
+          .select("definition")
+          .eq("organization_id", user.orgId)
+          .eq("user_id", user.id)
+          .eq("request_key", input.key)
+          .maybeSingle();
+        if (saved.error) throw stateError(saved.error);
+        if (
+          saved.data?.definition.creationFingerprint &&
+          saved.data.definition.creationFingerprint !== fingerprint
+        )
+          throw new AppError("This request key belongs to another job.", 409);
+        const compiled =
+          saved.data?.definition ||
+          (await proposeWorkflow(
+            input.objective,
+            input.employeeId,
+            accounts.map((a) => a.toolkit),
+            AbortSignal.timeout(45000),
+            undefined,
+            user,
+          ));
+        if (!saved.data || saved.data.definition.creationFingerprint)
+          Object.assign(definition, {
+            creationFingerprint: fingerprint,
+            steps: compiled.steps,
+            execution: compiled.execution,
+            completionCriteria: compiled.completionCriteria,
+            trigger: "scheduled",
+            schedule,
+          });
+      }
       let job = await store.create(user, input, definition, {
         schedule,
         next_at: schedule

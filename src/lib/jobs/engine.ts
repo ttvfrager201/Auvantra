@@ -1,3 +1,4 @@
+import { bindModelScope } from "../model-context";
 import { reusableRead, readReuseContext } from "./read-reuse";
 import { operationLabel } from "./approval-rules";
 import { sameOperation } from "./scoped-approval";
@@ -55,9 +56,13 @@ import {
   type WorkflowMeter,
 } from "../workflows/engine";
 import { type Run, hash, dispatchHash, canonical } from "../workflows/store";
+import { field } from "../workflows/schema";
 import { resolveReferences, type WorkflowContext } from "../workflows/context";
 import { processData, validateProcessingOutput } from "../workflows/processing";
-import { needsEmailContents } from "../workflows/evidence";
+import {
+  completionEvidenceError,
+  needsEmailContents,
+} from "../workflows/evidence";
 import { observedRoutineReply, mailRecord } from "../workflows/mail-policy";
 import { automaticAction } from "../workflows/policy";
 import { AppError } from "../security";
@@ -178,6 +183,9 @@ export async function tickJob(
         )
       : undefined;
   try {
+    const user = await services.identity(identityRun(job));
+    actor = user;
+    bindModelScope(user, job.id);
     const approvalScope = (await store.approvalScope?.(job)) || null;
     const grant =
       approvalScope?.status === "active" &&
@@ -234,8 +242,7 @@ export async function tickJob(
         Math.min(45000, definition.limits.runtimeMs - job.runtime_ms),
       ),
     );
-    const user = await services.identity(identityRun(job));
-    actor = user;
+
     await services.employee(
       user,
       job.employee_id,
@@ -474,6 +481,7 @@ export async function tickJob(
       }
     }
     if (
+      definition.execution === "agent" &&
       leadCampaignObjective(job.objective) &&
       !job.state.pending &&
       services.discover
@@ -495,7 +503,7 @@ export async function tickJob(
         await mutate("plan", { step, message: prerequisite.name });
       }
     }
-    const read = prerequisite(job, history);
+    const read = definition.execution === "agent" && prerequisite(job, history);
     if (read && !job.state.pending) {
       step = read;
       await mutate("plan", {
@@ -505,6 +513,27 @@ export async function tickJob(
             ? "New Gmail event received. Retrieving original email."
             : "Retrieving original email.",
       });
+    }
+    if (!step && definition.execution === "sequential") {
+      step = definition.steps[job.cursor];
+      if (!step) {
+        const missing = completionEvidenceError(definition, outputs);
+        if (missing || outputs.some((row) => row.output?.truncated))
+          throw new WorkflowFault(
+            missing || "Saved evidence is incomplete.",
+            false,
+            true,
+          );
+        await mutate("finish", {
+          status: "completed",
+          outcome: "completed",
+          message: "Compiled workflow completed with saved receipts.",
+          elapsed: elapsed(),
+        });
+        return true;
+      }
+      requireStepBudget();
+      await mutate("plan", { step, message: step.name });
     }
     if (!step) {
       if (!services.decide)
@@ -724,6 +753,29 @@ export async function tickJob(
       });
     }
     requireStepBudget();
+    if (step.condition) {
+      const source = outputs.find(
+        (row) => row.position === step!.condition!.step,
+      )?.output;
+      if (
+        source?.successful !== true ||
+        source.truncated ||
+        field(source, step.condition.path) === undefined
+      )
+        throw new WorkflowFault(
+          "Branch requires complete verified source data.",
+          false,
+          true,
+        );
+      if (field(source, step.condition.path) !== step.condition.equals) {
+        await mutate("processed", {
+          output: { skipped: true },
+          message: "Condition did not match.",
+          elapsed: elapsed(),
+        });
+        return true;
+      }
+    }
     if (step.processing) {
       const processing = {
         ...step.processing,

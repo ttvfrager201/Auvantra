@@ -126,8 +126,10 @@ export class JobStore implements JobRepository {
       (Object.hasOwn(extra, "schedule") &&
         canonical(data.schedule || null) !==
           canonical(extra.schedule || null)) ||
-      canonical(data.definition) !==
-        canonical(JSON.parse(JSON.stringify(definition)))
+      (definition.creationFingerprint
+        ? data.definition.creationFingerprint !== definition.creationFingerprint
+        : canonical(data.definition) !==
+          canonical(JSON.parse(JSON.stringify(definition))))
     )
       throw new AppError(
         "This Start request was already used for a different job.",

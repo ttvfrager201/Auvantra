@@ -71,6 +71,16 @@ export function processData(
       }
       return [...groups.values()];
     }
+    case "map": {
+      if (!Array.isArray(input) || !path)
+        throw new Error("Mapping requires a record array and a field path.");
+      return input.map((item) => {
+        const selected = field(item, path);
+        if (selected === undefined)
+          throw new Error("Missing field in source collection.");
+        return selected;
+      });
+    }
     case "select": {
       const selected = path ? field(input, path) : input;
       if (selected === undefined)

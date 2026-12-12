@@ -1,3 +1,4 @@
+import { modelScope } from "./model-context";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Viewer } from "./types";
 import type { ModelUsage } from "./workspace-usage";
@@ -26,7 +27,17 @@ export function modelCost(model: string, usage: ModelUsage) {
   } catch {
     /* Missing rates remain unknown. */
   }
-  return { input, output, total, cost };
+  const verified =
+    typeof usage.costUsd === "number" &&
+    Number.isFinite(usage.costUsd) &&
+    usage.costUsd >= 0;
+  return {
+    input,
+    output,
+    total,
+    cost: verified ? usage.costUsd! : cost,
+    verified,
+  };
 }
 export async function persistModelCost(
   database: SupabaseClient,
@@ -41,14 +52,24 @@ export async function persistModelCost(
     {
       organization_id: user.orgId,
       event_key: key,
+      task_id: modelScope.getStore()?.task,
       category: "ai",
-      provider: "gemini",
+      provider: usage.provider || "gemini",
+      upstream_provider: usage.upstreamProvider,
+      cached_tokens: usage.cachedContentTokenCount || 0,
+      reasoning_tokens: usage.thoughtsTokenCount || 0,
+      escalated: usage.escalated || false,
+      evidence_reference: usage.generationId,
       model,
       tokens_in: measured.input,
       tokens_out: measured.output,
       quantity: measured.total,
       cost_usd: measured.cost,
-      cost_status: measured.cost === null ? "unknown" : "estimated",
+      cost_status: measured.verified
+        ? "verified"
+        : measured.cost === null
+          ? "unknown"
+          : "estimated",
       policy_version: workCreditPolicy().id,
     },
     { onConflict: "organization_id,event_key", ignoreDuplicates: true },

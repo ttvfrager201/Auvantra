@@ -1,3 +1,4 @@
+import { dispatchIntegrationAction } from "./integration-execution";
 import { toolCapability } from "./tool-capability";
 import { createInternalEmployees } from "./internal-employees";
 import { employeeRequest } from "./employee-intent";
@@ -515,7 +516,9 @@ export function chatToolServices(
       const query = question;
       await discover(selected, query);
       let candidates = [...metadataDefinitions.values()].filter(
-        (t) => selected.includes(t.toolkit) && t.capability?.effect === "READ",
+        (t) =>
+          selected.includes(t.toolkit) &&
+          (!readQuestion || t.capability?.effect === "READ"),
       );
 
       // Discovery recovery for prepare: if read question and no candidates yet
@@ -523,7 +526,9 @@ export function chatToolServices(
         for (const toolkit of selected) {
           await discover([toolkit], "");
           candidates = [...metadataDefinitions.values()].filter(
-            (t) => selected.includes(t.toolkit) && t.capability?.effect === "READ",
+            (t) =>
+              selected.includes(t.toolkit) &&
+              (!readQuestion || t.capability?.effect === "READ"),
           );
           if (candidates.length) break;
         }
@@ -635,7 +640,7 @@ export function chatToolServices(
       });
     },
     execute: async (tool, args) => {
-      await requireSafeIntent(objective, signal);
+      if (objective) await requireSafeIntent(objective, signal);
 
       await execution?.authorize?.();
       if (!turn)
@@ -895,19 +900,16 @@ export function chatToolServices(
           );
           // Disable transport retries: an uncertain write must not be sent twice.
           const result = await measure("app_execution", () =>
-            getComposio()
-              .getClient()
-              .withOptions({ maxRetries: 0 })
-              .tools.execute(
-                tool.slug,
-                {
-                  user_id: composioUserId(viewer),
-                  connected_account_id: active[0].id,
-                  version: tool.version,
-                  arguments: args,
-                },
-                { signal },
-              ),
+            dispatchIntegrationAction(
+              viewer,
+              {
+                tool: tool.slug,
+                accountId: active[0].id,
+                version: tool.version,
+                args,
+              },
+              signal,
+            ),
           );
           if (write && confirmedToolResult(result)) {
             try {

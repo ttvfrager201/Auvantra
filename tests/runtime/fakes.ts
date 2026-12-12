@@ -1,0 +1,62 @@
+import { setTimeout as sleep } from "node:timers/promises";
+import {
+  ToolError,
+  type Evidence,
+  type Json,
+  type ToolCall,
+  type ToolProvider,
+} from "../../src/lib/runtime/effects";
+import type {
+  AiGateway,
+  ChatRequest,
+  ChatResponse,
+} from "../../src/lib/runtime/gateway";
+
+type Reply = Evidence | ToolError | ((call: ToolCall) => Evidence);
+export class FakeComposio implements ToolProvider {
+  private scripts = new Map<string, Reply[]>();
+  readonly calls: { tool: string; key: string }[] = [];
+
+  constructor(readonly latencyMs = 0) {}
+
+  script(tool: string, ...replies: Reply[]) {
+    this.scripts.set(tool, replies);
+  }
+
+  pages(tool: string, pages: Json[][]) {
+    this.script(
+      tool,
+      ...pages.map((items, index) => (call: ToolCall) => {
+        const args = call.args as { cursor?: string };
+        if ((args.cursor ?? "0") !== String(index))
+          throw new Error("Unexpected cursor");
+        return {
+          summary: {
+            items,
+            nextCursor: index + 1 < pages.length ? String(index + 1) : null,
+          },
+        };
+      }),
+    );
+  }
+
+  async execute(call: ToolCall, key: string) {
+    this.calls.push({ tool: call.tool, key });
+    if (this.latencyMs) await sleep(this.latencyMs);
+    const reply = this.scripts.get(call.tool)?.shift();
+    if (!reply) throw new Error("Unscripted tool call");
+    if (reply instanceof ToolError) throw reply;
+    return typeof reply === "function" ? reply(call) : reply;
+  }
+}
+
+export class FakeGateway implements AiGateway {
+  calls = 0;
+  constructor(private readonly replies: ChatResponse[]) {}
+  async chat(_request: ChatRequest) {
+    this.calls++;
+    const reply = this.replies.shift();
+    if (!reply) throw new Error("Unscripted gateway call");
+    return reply;
+  }
+}

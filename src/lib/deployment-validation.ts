@@ -37,7 +37,7 @@ export function deploymentProblems(env: Environment): string[] {
     }
     // Provider and service-role credentials belong exclusively to the backend.
     const privateKeys = Object.keys(env).filter((key) =>
-      /^(SUPABASE_SERVICE_ROLE_KEY|STRIPE_(SECRET_KEY|WEBHOOK_SECRET)|COMPOSIO_(API_KEY|WEBHOOK_SECRET)|GEMINI_(API_KEY(?:_\d+)?|FALLBACK_API_KEYS|REDIS_REST_TOKEN|PROJECT_LOOKUP_ACCESS_TOKEN)|CAMPAIGN_UNSUBSCRIBE_(SECRET|PREVIOUS_SECRETS))$/.test(
+      /^(OPENROUTER_API_KEY|SUPABASE_SERVICE_ROLE_KEY|STRIPE_(SECRET_KEY|WEBHOOK_SECRET)|COMPOSIO_(API_KEY|WEBHOOK_SECRET)|GEMINI_(API_KEY(?:_\d+)?|FALLBACK_API_KEYS|REDIS_REST_TOKEN|PROJECT_LOOKUP_ACCESS_TOKEN)|CAMPAIGN_UNSUBSCRIBE_(SECRET|PREVIOUS_SECRETS))$/.test(
         key,
       ),
     );
@@ -64,18 +64,25 @@ export function deploymentProblems(env: Environment): string[] {
     problems.push(
       "Remove AUVANTRA_BACKEND_ORIGIN from the backend to prevent forwarding loops.",
     );
-  if (env.ENABLE_GEMINI !== "true")
-    problems.push("ENABLE_GEMINI must be true for the production AI service.");
-  if (
-    !["GEMINI_API_KEY", "GEMINI_API_KEY_1", "GEMINI_API_KEY_2"].some(
-      (key) => env[key],
+  const provider =
+    env.MODEL_PROVIDER || (env.OPENROUTER_API_KEY ? "openrouter" : "gemini");
+  if (provider === "openrouter") need("OPENROUTER_API_KEY");
+  else if (provider === "gemini") {
+    if (env.ENABLE_GEMINI !== "true")
+      problems.push(
+        "ENABLE_GEMINI must be true for the production AI service.",
+      );
+    if (
+      !["GEMINI_API_KEY", "GEMINI_API_KEY_1", "GEMINI_API_KEY_2"].some(
+        (key) => env[key],
+      )
     )
-  )
-    problems.push("Missing Gemini API key.");
-  if (env.GEMINI_LIMITER_BACKEND === "redis") {
-    need("GEMINI_REDIS_REST_URL");
-    need("GEMINI_REDIS_REST_TOKEN");
-  }
+      problems.push("Missing Gemini API key.");
+    if (env.GEMINI_LIMITER_BACKEND === "redis") {
+      need("GEMINI_REDIS_REST_URL");
+      need("GEMINI_REDIS_REST_TOKEN");
+    }
+  } else problems.push("Unknown MODEL_PROVIDER.");
   if (env.BILLING_ENFORCEMENT !== "true")
     problems.push("BILLING_ENFORCEMENT must be true for production.");
   for (const key of [

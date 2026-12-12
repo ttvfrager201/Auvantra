@@ -1,3 +1,4 @@
+import { bindModelScope } from "@/lib/model-context";
 import { setWorkflowResources } from "@/lib/workflow-entitlements";
 import { requireSafeIntent } from "@/lib/intent-gate";
 import { IntentPolicyError } from "@/lib/intent-policy";
@@ -98,6 +99,7 @@ export async function POST(req: Request) {
     if (!trustedRequestOrigin(req, process.env.APP_URL))
       throw new AppError("Request origin is not allowed.", 403);
     const user = await requireViewer(true);
+    bindModelScope(user);
     rateLimit("workflows:" + user.id, 60);
     if (!req.headers.get("content-type")?.startsWith("application/json"))
       throw new AppError("Send JSON.", 415);
@@ -260,6 +262,7 @@ export async function POST(req: Request) {
         accounts.items.filter((a) => !a.isDisabled).map((a) => a.toolkit.slug),
         AbortSignal.timeout(45000),
         body.existing,
+        user,
       );
       proposal.accounts = [
         ...new Set(proposal.steps.map((s) => s.toolkit)),
