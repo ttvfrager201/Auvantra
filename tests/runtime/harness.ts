@@ -38,6 +38,15 @@ export async function harness(t: TestContext) {
   t.after(() => lite.close());
   await lite.exec(foundation);
   await lite.exec(await readFile(migration, "utf8"));
+  await lite.exec(
+    await readFile(
+      new URL(
+        "../../supabase/migrations/202612120004_runtime_v2_executor.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
   const db = pgliteDb(lite);
   await db.query("insert into public.organizations values ($1,1),($2,1)", [
     orgA,

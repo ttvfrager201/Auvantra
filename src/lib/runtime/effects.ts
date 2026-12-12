@@ -11,6 +11,8 @@ type ErrorClass =
   "retryable" | "auth_expired" | "validation" | "permission" | "permanent";
 
 export interface ToolCall {
+  account?: string;
+  signal?: AbortSignal;
   node: string;
   itemKey?: string;
   toolkit: string;
@@ -63,11 +65,12 @@ function canonical(value: Json): string {
   }
   return JSON.stringify(value);
 }
-function hash(value: Json) {
+export function hash(value: Json) {
   return createHash("sha256").update(canonical(value)).digest("hex");
 }
 
 interface Effect {
+  error_class: ErrorClass | null;
   id: string;
   status: EffectStatus;
   attempt: number;
@@ -78,6 +81,7 @@ interface Effect {
   effect: ToolCall["mode"];
 }
 export interface Receipt {
+  artifact_id: string | null;
   id: string;
   effect_id: string;
   payload_hash: string;
@@ -103,15 +107,28 @@ async function saveReceipt(
   id: string,
   evidence: Evidence,
 ): Promise<Receipt> {
+  const payloadHash = hash(evidence.summary);
+  let artifact = evidence.artifactId ?? null;
+  let summary = evidence.summary;
+  const body = JSON.stringify(summary);
+  if (!artifact && Buffer.byteLength(body) > 4096) {
+    const [stored] = await tx.query<{ id: string }>(
+      `insert into public.rt_artifacts(org_id,run_id,bytes,content,hash)
+      select org_id,run_id,$3,$4,$5 from public.rt_effects where org_id=$1 and id=$2 returning id`,
+      [org, id, Buffer.byteLength(body), body, payloadHash],
+    );
+    artifact = stored.id;
+    summary = { artifact, bytes: Buffer.byteLength(body) };
+  }
   const [stored] = await tx.query<Receipt>(
     `insert into public.rt_receipts(org_id,effect_id,payload_hash,summary,artifact_id,provider_ref)
     values ($1,$2,$3,$4,$5,$6) returning *`,
     [
       org,
       id,
-      hash(evidence.summary),
-      JSON.stringify(evidence.summary),
-      evidence.artifactId ?? null,
+      payloadHash,
+      JSON.stringify(summary),
+      artifact,
       evidence.providerRef ?? null,
     ],
   );
@@ -126,11 +143,17 @@ type Dispatch =
   | { send: true; id: string; key: string; attempt: number }
   | { send: false; outcome: Outcome };
 
+export interface DispatchPolicy {
+  maxAttempts: number;
+  beforeSend(tx: Queries, effectId: string): Promise<void>;
+}
+
 // The transaction commits before this function gives the caller permission to send.
 export async function beginDispatch(
   db: Db,
   lease: Lease,
   call: ToolCall,
+  policy?: DispatchPolicy,
 ): Promise<Dispatch> {
   const argsHash = hash(call.args);
   const key = hash([
@@ -180,6 +203,13 @@ export async function beginDispatch(
     }
     if (effect.status !== "planned")
       return { send: false, outcome: { status: effect.status } };
+    if (
+      policy &&
+      effect.error_class === "retryable" &&
+      effect.attempt >= policy.maxAttempts
+    )
+      throw new Error("Effect attempt limit reached");
+    await policy?.beforeSend(tx, effect.id);
     const [dispatch] = await tx.query<{ attempt: number }>(
       `update public.rt_effects e set status='dispatched',attempt=attempt+1
       where e.org_id=$1 and e.id=$2 and exists (select 1 from public.rt_steps s where s.org_id=e.org_id
@@ -200,9 +230,10 @@ export async function executeEffect(
     random: Math.random,
     wait: (ms: number): Promise<void> => sleep(ms),
   },
+  policy?: DispatchPolicy,
 ): Promise<Outcome> {
   for (;;) {
-    const dispatch = await beginDispatch(db, lease, call);
+    const dispatch = await beginDispatch(db, lease, call, policy);
     if (!dispatch.send) return dispatch.outcome;
     let evidence: Evidence;
     try {
@@ -213,7 +244,7 @@ export async function executeEffect(
       const retry =
         call.mode === "read" &&
         classification === "retryable" &&
-        dispatch.attempt < 3;
+        dispatch.attempt < (policy?.maxAttempts ?? 3);
       const ambiguous = call.mode === "write" && !fault?.definitelyNotApplied;
       const status = ambiguous ? "unknown" : retry ? "planned" : "failed";
       await db.transaction(async (tx) => {
