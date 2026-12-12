@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "policy": {
+    "pricingVersion": "example-only",
+    "tiers": {
+      "haiku": [
+        {
+          "id": "replace-with-haiku-id",
+          "endpoint": "replace-with-reviewed-endpoint",
+          "contextTokens": 32000,
+          "outputTokens": 256,
+          "framingTokens": 64,
+          "capabilities": {
+            "structured": true,
+            "stream": true,
+            "tools": true,
+            "efforts": []
+          },
+          "rates": null,
+          "ceiling": {
+            "input": 1000000,
+            "output": 5000000,
+            "cacheRead": 1000000,
+            "cacheWrite": 2000000,
+            "request": 0
+          }
+        }
+      ],
+      "sonnet": [
+        {
+          "id": "replace-with-sonnet-id",
+          "endpoint": "replace-with-reviewed-endpoint",
+          "contextTokens": 32000,
+          "outputTokens": 256,
+          "framingTokens": 64,
+          "capabilities": {
+            "structured": true,
+            "stream": true,
+            "tools": true,
+            "efforts": []
+          },
+          "rates": null,
+          "ceiling": {
+            "input": 1000000,
+            "output": 5000000,
+            "cacheRead": 1000000,
+            "cacheWrite": 2000000,
+            "request": 0
+          }
+        }
+      ]
+    },
+    "failuresForEscalation": 2,
+    "maxAttempts": 3,
+    "capacityRetries": 1,
+    "purchaseFeeBps": 0,
+    "timeoutMs": 30000
+  },
+  "budgets": {
+    "orgPeriodMicros": 0,
+    "defaultRunMicros": 0,
+    "unpricedToolBoundMicros": 0
+  }
+}
