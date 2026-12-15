@@ -191,6 +191,32 @@ const decision = {
   additionalProperties: false,
 } satisfies Record<string, Json>;
 const keys = (l: Lease) => [l.org_id, l.id];
+function stepMessage(reason: string | null) {
+  switch (reason) {
+    case "approval":
+      return "Waiting for approval.";
+    case "uncertain_resource":
+      return "This action was not sent. An earlier action on this account has an unconfirmed outcome and may affect the same destination. Check the earlier action in the connected app before trying again.";
+    case "uncertain_write":
+      return "The app did not confirm whether this action completed. Check the connected app before trying again.";
+    case "duplicate_write":
+      return "This action matches an earlier operation in this request. Alex did not send it again.";
+    case "Insufficient runtime budget":
+      return "The remaining runtime budget could not cover this operation.";
+    case "Execution limit exceeded":
+      return "This operation exceeded the request's execution limits.";
+    case "Node timeout exceeded":
+      return "The operation exceeded its time limit. Check any confirmed results before retrying.";
+    case "invalid_arguments":
+      return "The connected app's required inputs could not be validated. Review the proposed values.";
+    case "permission_changed":
+      return "The account permissions or tool configuration changed. Review the connection and its permissions.";
+    case "review_too_large":
+      return "The proposed action is too large to display for approval. Reduce its size and try again.";
+    default:
+      return "Alex could not verify this operation. Check any confirmed results before trying again.";
+  }
+}
 async function end(
   db: Db,
   l: Lease,
@@ -576,9 +602,7 @@ export async function interactiveTick(
           db,
           l,
           stopped.status === "failed" ? "partial" : "blocked",
-          stopped.waiting_reason === "approval"
-            ? "Waiting for approval."
-            : "A tool operation needs review.",
+          stepMessage(stopped.waiting_reason),
         );
       if (remaining.length) {
         const parallel =

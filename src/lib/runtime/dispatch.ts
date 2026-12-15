@@ -2,6 +2,7 @@ import type { resolveAndBindAccountIdentifiers } from "../account-identifier-res
 import { PayloadMismatch, validatePayload } from "./output-schema";
 import { validateToolArguments } from "../workflows/tool-contract";
 import type { Db, Queries } from "./db";
+import { disjointReviewedDeliveries } from "./write-conflicts";
 import {
   executeEffect,
   hash,
@@ -35,7 +36,24 @@ export interface Services {
   gateway?: Transport;
 }
 export class Pause extends Error {
-  constructor(readonly reason: "approval" | "capacity" | "timer" | "review") {
+  constructor(
+    readonly reason:
+      | "approval"
+      | "capacity"
+      | "timer"
+      | "review"
+      | "duplicate_write"
+      | "uncertain_resource"
+      | "uncertain_write",
+  ) {
+    super(reason);
+  }
+}
+export class AdmissionError extends Error {
+  constructor(
+    readonly reason:
+      "invalid_arguments" | "permission_changed" | "review_too_large",
+  ) {
     super(reason);
   }
 }
@@ -78,8 +96,7 @@ export async function requestApproval(
         "select id from public.rt_chat_turns where org_id=$1 and id=$2 and length($3::jsonb::text)>16000",
         [lease.org_id, lease.id, JSON.stringify(review)],
       );
-      if (oversized)
-        throw new Error("Approval exceeds the reviewable chat payload");
+      if (oversized) throw new AdmissionError("review_too_large");
     }
     await tx.query(
       `insert into public.rt_approvals(org_id,run_id,node_id,action_hash,requested_for,expires_at)
@@ -169,7 +186,11 @@ export async function prepare(
       signal,
     }),
   );
-  validateToolArguments(tool.schema, bound.args);
+  try {
+    validateToolArguments(tool.schema, bound.args);
+  } catch {
+    throw new AdmissionError("invalid_arguments");
+  }
   return bound.args as Record<string, Json>;
 }
 export interface Execution {
@@ -273,7 +294,7 @@ export async function dispatch(
             classification(fresh) !== effect ||
             hash(fresh.schema) !== hash(tool.schema)
           )
-            throw new Error("Dispatch permission or contract changed");
+            throw new AdmissionError("permission_changed");
           if (services.checkAction && write) {
             const duplicate = await tx.query(
               "select id from public.rt_effects where org_id=$1 and run_id=$2 and id<>$3 and toolkit=$4 and tool=$5 and args_hash=$6 and account_id=$7 and status in ('succeeded','unknown','dispatched')",
@@ -287,7 +308,7 @@ export async function dispatch(
                 a.account,
               ],
             );
-            if (duplicate.length) throw new Pause("review");
+            if (duplicate.length) throw new Pause("duplicate_write");
           }
           validateToolArguments(fresh.schema, args);
           services.checkAction?.(a, args, write);
@@ -324,16 +345,43 @@ export async function dispatch(
             kit: number;
             conflict: boolean;
             uncertain: boolean;
+            ambiguous_resource: boolean;
           }>(
             `select
         count(*) filter(where run_id=$2 and status='dispatched')::int run,
         count(*) filter(where toolkit=$3 and status='dispatched')::int kit,
         coalesce(bool_or(status='dispatched' and resource_key=$4 and effect='write' and not(independent and $5)),false) conflict,
-        coalesce(bool_or(status='unknown' and resource_key=$4 and effect='write' and not(independent and $5)),false) uncertain
+        coalesce(bool_or(status='unknown' and resource_key=$4 and effect='write'),false) uncertain,
+        coalesce(bool_or(status='unknown' and effect='write' and toolkit=$3 and account_id=$6
+          and resource_key is distinct from $4 and (resource_key=$7 or $4=$7 or resource_key is null)),false) ambiguous_resource
         from public.rt_effects where org_id=$1 and status in ('dispatched','unknown')`,
-            [lease.org_id, lease.id, a.toolkit, resource, !!a.independent],
+            [
+              lease.org_id,
+              lease.id,
+              a.toolkit,
+              resource,
+              !!a.independent,
+              a.account,
+              hash([a.toolkit, a.account, null]),
+            ],
           );
-          if (write && busy.uncertain) throw new Pause("review");
+          if (write && busy.ambiguous_resource)
+            throw new Pause("uncertain_resource");
+          if (
+            write &&
+            busy.uncertain &&
+            !(await disjointReviewedDeliveries(
+              tx,
+              lease,
+              node.id,
+              fresh,
+              a,
+              args,
+              resource,
+              key,
+            ))
+          )
+            throw new Pause("uncertain_resource");
           if (
             busy.run >=
               Math.min(auth.limits.parallelism, plan.limits.parallelism) ||
@@ -388,7 +436,7 @@ export async function dispatch(
       },
     );
     if (result.status === "dispatched") throw new Pause("capacity");
-    if (result.status === "unknown") throw new Pause("review");
+    if (result.status === "unknown") throw new Pause("uncertain_write");
     if (result.status !== "succeeded")
       throw new Error("Effect " + result.status);
     let value = result.receipt.summary;

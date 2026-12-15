@@ -22,7 +22,6 @@ import {
 import { bulkMailSend } from "../../mail-capability-policy";
 import { leadCampaignObjective } from "../../lead-preview";
 import { gmailReplyEvidence } from "../../workflows/evidence";
-import { reserveMessaging } from "../../messaging-budget";
 import { openRouterTransport } from "../gateway/openrouter";
 import { classification, type Authority, loadCatalog } from "../validator";
 import type { Db } from "../db";
@@ -32,7 +31,10 @@ import { currentApproval, actionHash, type Services } from "../dispatch";
 import type { Viewer } from "../../types";
 import { flag } from "./turns";
 import { outputContract } from "../output-schema";
-import { providerEvidence } from "./provider-evidence";
+import {
+  providerEvidence,
+  reserveBeforeMessagingDispatch,
+} from "./provider-evidence";
 
 async function* catalogPages(
   config: string,
@@ -360,7 +362,13 @@ export async function liveServices(
               throw new ToolError(403, true);
           }
         }
-        await reserveMessaging(billing, viewer, c.tool, args, write);
+        await reserveBeforeMessagingDispatch(
+          billing,
+          viewer,
+          c.tool,
+          args,
+          write,
+        );
         await db.transaction(async (tx) => {
           await lockLease(tx, l);
           if (

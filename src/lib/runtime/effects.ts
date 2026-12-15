@@ -382,7 +382,12 @@ export async function executeEffect(
       const detail = {
         status: typeof fault.reason === "number" ? fault.reason : null,
         providerCode: fault.providerCode,
-        message: faultMessages[classification],
+        message:
+          fault.providerCode === "MESSAGING_BUDGET"
+            ? "The workspace messaging allowance could not be reserved. No message was sent."
+            : fault.providerCode === "MESSAGING_POLICY"
+              ? "The workspace messaging policy blocked this action before sending."
+              : faultMessages[classification],
         requestId: dispatch.spend?.id ?? dispatch.id,
         attempt: dispatch.attempt,
       };

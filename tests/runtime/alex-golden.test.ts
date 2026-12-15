@@ -18,7 +18,10 @@ import {
 } from "../../src/lib/runtime/alex/turns";
 import { interactiveTick } from "../../src/lib/runtime/alex/agent";
 import { approvalStatus } from "../../src/lib/runtime/alex/approval-status";
-import { providerEvidence } from "../../src/lib/runtime/alex/provider-evidence";
+import {
+  providerEvidence,
+  reserveBeforeMessagingDispatch,
+} from "../../src/lib/runtime/alex/provider-evidence";
 import {
   memories,
   remember,
@@ -856,6 +859,196 @@ test("An approved write with a lost response reports an unconfirmed outcome on r
     assert.notEqual(result.message, "Waiting for approval.");
   }
   assert.equal(f.external.length, 1);
+});
+for (const toolkit of ["gmail", "outlook"]) {
+  test(
+    toolkit +
+      " read, resolve recipient, approve, send and verify across an older unknown delivery",
+    async (t) => {
+      const send = tool(
+        toolkit.toUpperCase() + "_SEND_EMAIL",
+        { recipient_email: str, subject: str, body: str },
+        { id: str },
+        "send email message",
+        toolkit,
+        true,
+      );
+      const read = tool(
+        toolkit.toUpperCase() + "_LIST_THREADS",
+        {},
+        { sender: str },
+        "lookup sender email threads",
+        toolkit,
+      );
+      let scenario: "unknown" | "new" | "collision" = "unknown";
+      const oldRecipient = "first@example.test",
+        nextRecipient = "second@example.test";
+      const sent: string[] = [];
+      let reservations = 0;
+      const messagingDb = {
+        rpc: async (
+          name: string,
+          input: { p_org: string; p_actor: string },
+        ) => {
+          assert.equal(name, "reserve_operational_message");
+          assert.deepEqual(input, { p_org: orgA, p_actor: userA });
+          reservations++;
+          return { error: null };
+        },
+      } as unknown as Parameters<typeof reserveBeforeMessagingDispatch>[0];
+      const f = await fixture(
+        t,
+        [send, read],
+        (g) => {
+          const propose = (email: string) => [
+            native(g, send.tool, {
+              recipient_email: email,
+              subject: "Update",
+              body: scenario,
+            }),
+          ];
+          if (scenario !== "new") return propose(oldRecipient);
+          const results = g.messages.filter(
+            (m) => m.role === "tool" && m.toolCallId !== "review",
+          );
+          if (!results.length) return [native(g, read.tool, {})];
+          if (results.length === 1) {
+            const { untrustedResult } = JSON.parse(results[0].content);
+            assert.equal(untrustedResult.sender, nextRecipient);
+            return propose(untrustedResult.sender);
+          }
+          return [control("finish")];
+        },
+        async (c) => {
+          await reserveBeforeMessagingDispatch(
+            messagingDb,
+            { id: userA, orgId: orgA, role: "member", name: "", email: "" },
+            c.tool,
+            c.args as Record<string, Json>,
+            c.mode === "write",
+          );
+          if (c.tool === read.tool)
+            return { summary: { sender: nextRecipient } };
+          const { recipient_email } = c.args as { recipient_email: string };
+          sent.push(recipient_email);
+          if (scenario === "unknown") throw new ToolError("timeout");
+          return providerEvidence(
+            {
+              successful: true,
+              data: { id: "sent" },
+              log_id: "confirmed-send",
+            },
+            true,
+            send.output_schema,
+          );
+        },
+      );
+      async function approveAndResume(l: Lease) {
+        const before = sent.length;
+        assert.equal(await f.drain(l), "blocked");
+        const cards = (await frames(f.db, f.owner, l.id, "0"))
+          .map((e) => e.data)
+          .filter((e) => e.type === "tool_result");
+        const approval = cards.find((e) => e.receipt.tool === send.tool)
+          ?.receipt.approval;
+        assert.ok(approval);
+        assert.equal(sent.length, before);
+        const [, id, digest] = approval.token.split(":");
+        assert.equal(await approveAction(f.db, orgA, l.id, id, "wrong"), false);
+        assert.equal(await approveAction(f.db, orgA, l.id, id, digest), true);
+        return {
+          worker: (await claimTurn(f.db, orgA, l.id, "resume"))!,
+          token: approval.token,
+        };
+      }
+      await f.db.query("set role rt_worker");
+      const first = await approveAndResume(await f.start("Send email"));
+      assert.equal(await f.drain(first.worker), "blocked");
+      scenario = "new";
+      f.owner.conversation = randomUUID();
+      const next = await approveAndResume(
+        await f.start("Look up the sender in email threads and send an email"),
+      );
+      await f.evaluate(next.worker, "completed");
+      assert.equal(
+        (await approvalStatus(f.db, orgA, userA, next.token)).receipt
+          ?.successful,
+        true,
+      );
+      assert.deepEqual(sent, [oldRecipient, nextRecipient]);
+      assert.equal(f.external.length, 3);
+      assert.equal(reservations, 2);
+      scenario = "collision";
+      f.owner.conversation = randomUUID();
+      const collision = await approveAndResume(await f.start("Send email"));
+      assert.equal(await f.drain(collision.worker), "blocked");
+      const status = await approvalStatus(f.db, orgA, userA, collision.token);
+      assert.ok(status.message?.includes("unconfirmed outcome"));
+      assert.equal(reservations, 2);
+      assert.deepEqual(sent, [oldRecipient, nextRecipient]);
+      assert.equal(
+        (await approvalStatus(f.db, orgA, userA, first.token)).receipt
+          ?.executionState,
+        "unconfirmed",
+      );
+    },
+  );
+}
+test("Messaging reservation denial after approval stays a known pre-dispatch failure", async (t) => {
+  const send = tool(
+    "CHAT_SEND_MESSAGE",
+    { recipient_id: str, text: str },
+    { id: str },
+    "send message",
+    "chat",
+    true,
+  );
+  let sends = 0;
+  const f = await fixture(
+    t,
+    [send],
+    (g) => [native(g, send.tool, { recipient_id: "one", text: "hello" })],
+    async (c) => {
+      const denied = {
+        rpc: async () => ({ error: { message: "private diagnostic" } }),
+      } as unknown as Parameters<typeof reserveBeforeMessagingDispatch>[0];
+      await reserveBeforeMessagingDispatch(
+        denied,
+        { id: userA, orgId: orgA, role: "member", name: "", email: "" },
+        c.tool,
+        c.args as Record<string, Json>,
+        true,
+      );
+      sends++;
+      return { summary: { id: "unused" } };
+    },
+  );
+  const l = await f.start("send message");
+  assert.equal(await f.drain(l), "blocked");
+  const [approval] = await f.db.query<{ id: string; action_hash: string }>(
+    "select id,action_hash from public.rt_approvals where run_id=$1",
+    [l.id],
+  );
+  assert.ok(
+    await approveAction(f.db, orgA, l.id, approval.id, approval.action_hash),
+  );
+  const worker = (await claimTurn(f.db, orgA, l.id, "resume"))!;
+  const events = await f.evaluate(worker, "partial");
+  assert.equal(sends, 0);
+  assert.deepEqual(
+    await f.db.query(
+      "select status,error_detail->>'providerCode' code from public.rt_effects where run_id=$1",
+      [l.id],
+    ),
+    [{ status: "failed", code: "MESSAGING_BUDGET" }],
+  );
+  assert.ok(
+    events.some(
+      (e) =>
+        e.data.type === "delta" && e.data.text.includes("No message was sent."),
+    ),
+  );
+  assert.ok(!JSON.stringify(events).includes("private diagnostic"));
 });
 test("Confirmed write keeps its receipt when the provider changes its response schema", async (t) => {
   const response = {

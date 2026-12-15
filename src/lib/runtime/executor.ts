@@ -5,6 +5,7 @@ import { validateToolArguments } from "../workflows/tool-contract";
 import type { Db, Queries } from "./db";
 import {
   actionHash,
+  AdmissionError,
   dispatch,
   Pause,
   prepare,
@@ -451,7 +452,7 @@ export async function drive(exec: Execution, n: PlanNode) {
     await fenced(db, lease, async (tx) => {
       if (e instanceof Pause && e.reason === "capacity") return;
       const reason =
-        e instanceof Pause
+        e instanceof Pause || e instanceof AdmissionError
           ? e.reason
           : e instanceof BudgetExhausted
             ? "Insufficient runtime budget"
