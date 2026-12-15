@@ -193,11 +193,16 @@ export function stream(
   id: string,
   after: string,
   request: Request,
+  handoff?: { requestId: string; afterMs: number },
 ) {
   const controller = new AbortController(),
     signal = AbortSignal.any([request.signal, controller.signal]),
     encoder = new TextEncoder();
   const sse = request.headers.get("accept")?.includes("text/event-stream");
+  const handoffAt =
+    handoff && !sse && request.headers.get("prefer") === "respond-async"
+      ? Date.now() + handoff.afterMs
+      : Infinity;
   let cursor = after;
   let observed = false;
   return new Response(
@@ -237,6 +242,19 @@ export function stream(
             );
             if (!r || !["running", "queued"].includes(r.status)) {
               if ((await frames(db, o, id, cursor)).length) continue;
+              break;
+            }
+            if (handoff && Date.now() >= handoffAt) {
+              // These frames close this HTTP response. The leased run continues
+              // and publishes its own final answer or approval to chat history.
+              out.enqueue(
+                encoder.encode(
+                  JSON.stringify({
+                    type: "continuation",
+                    requestId: handoff.requestId,
+                  }) + '\n{"type":"done"}\n',
+                ),
+              );
               break;
             }
             await delay(250, undefined, { signal });

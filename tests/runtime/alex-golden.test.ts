@@ -796,6 +796,124 @@ test("Browser disconnect leaves execution active; cursor reconnect resumes commi
     0,
   );
 });
+test("Slow chat hands off to a read-only history check and recovers the exact approval card", async (t) => {
+  const { consumeChatStream, readSavedReply } =
+    await import("../../src/lib/chat-stream");
+  const f = await fixture(t, [create], (g) => [
+    native(g, "CREATE", { name: "one" }),
+  ]);
+  const l = await f.start("create record");
+  const [{ request_id: requestId }] = await f.db.query<{ request_id: string }>(
+    "select request_id from public.rt_chat_turns where id=$1",
+    [l.id],
+  );
+  const response = stream(
+    f.db,
+    f.owner,
+    l.id,
+    "0",
+    new Request("http://local", { headers: { prefer: "respond-async" } }),
+    { requestId, afterMs: 0 },
+  );
+  let handoff = false;
+  await consumeChatStream(
+    response.body!,
+    new AbortController().signal,
+    (event) => {
+      if (event.type === "continuation") {
+        assert.equal(event.requestId, requestId);
+        handoff = true;
+      }
+    },
+  );
+  assert.equal(handoff, true);
+  let polls = 0;
+  const rows = await readSavedReply(
+    f.owner.conversation,
+    requestId,
+    new AbortController().signal,
+    true,
+    async (_url, init) => {
+      assert.equal(init?.method, "GET");
+      if (++polls === 1) return new Response("", { status: 502 });
+      if (polls === 3) assert.equal(await f.drain(l), "blocked");
+      return Response.json({
+        messages: await f.db.query(
+          "select role,request_id,content from public.chat_messages where conversation_id=$1",
+          [f.owner.conversation],
+        ),
+      });
+    },
+    0,
+  );
+  assert.ok(
+    rows?.some(
+      (m) => m.role === "assistant" && JSON.stringify(m).includes("approval"),
+    ),
+  );
+  assert.equal(polls, 3);
+  assert.equal(f.calls.length, 1);
+  assert.equal(f.external.length, 0);
+});
+test("A lost chat response never recovers another request or posts a retry", async () => {
+  const { readSavedReply } = await import("../../src/lib/chat-stream");
+  let calls = 0;
+  const check = () =>
+    readSavedReply(
+      "conversation",
+      "wanted",
+      new AbortController().signal,
+      false,
+      async (_url, init) => {
+        calls++;
+        assert.equal(init?.method, "GET");
+        return Response.json({
+          messages: [{ role: "assistant", request_id: "other" }],
+        });
+      },
+      0,
+    );
+  await assert.rejects(check(), /could not confirm/);
+  assert.equal(calls, 4);
+  await assert.rejects(
+    readSavedReply("c", "r", AbortSignal.abort(), true, async () =>
+      assert.fail("cancelled reads must stop"),
+    ),
+  );
+});
+test("Alex can recover from an invalid artifact path and inspect one indexed record without repeating the lookup", async (t) => {
+  let round = 0,
+    artifact = "";
+  const f = await fixture(
+    t,
+    [list],
+    (g) => {
+      if (++round === 1) return [native(g, list.tool, {})];
+      const result = JSON.parse(
+        g.messages
+          .filter((m) => m.role === "tool" && m.toolCallId !== "review")
+          .at(-1)!.content,
+      ).untrustedResult;
+      if (round === 2) {
+        artifact = result.artifact;
+        assert.ok(artifact);
+        return [control("read_result", { artifact, path: "ids[constructor]" })];
+      }
+      if (round === 3) {
+        assert.ok(result.error.includes("Invalid artifact path"));
+        return [control("read_result", { artifact, path: "ids[0]" })];
+      }
+      assert.equal(result, "first record");
+      return "The first record was found.";
+    },
+    async () => ({ summary: { ids: ["first record", "x".repeat(6000)] } }),
+  );
+  await f.evaluate(
+    await f.start("Find available message identifiers"),
+    "completed",
+  );
+  assert.equal(f.external.length, 1);
+});
 test("Worker interruption resumes native batches from durable state without repeating a completed write", async (t) => {
   let round = 0;
   const f = await fixture(

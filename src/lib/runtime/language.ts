@@ -21,10 +21,36 @@ export function pathParts(path: string): Segment[] {
   });
 }
 export function readPath(value: Json, path: string): Json | undefined {
-  const parts = pathParts(path);
+  return walkPath(value, pathParts(path));
+}
+/** Local projection of an already-authorized artifact. Plan bindings retain their original grammar. */
+export function readArtifactPath(value: Json, path: string): Json | undefined {
+  if (!path) return value;
+  if (path.length > 512) throw new Error("Invalid artifact path");
+  const parts = path.split(".").map((part) => {
+    const bracket = part.indexOf("[");
+    if (bracket < 0 || part.endsWith("[*]")) return pathParts(part)[0];
+    const key = part.slice(0, bracket),
+      digits = part.slice(bracket + 1, -1);
+    if (
+      !nameSchema.safeParse(key).success ||
+      !part.endsWith("]") ||
+      !digits.length ||
+      [...digits].some((c) => c < "0" || c > "9") ||
+      !Number.isSafeInteger(Number(digits))
+    )
+      throw new Error("Invalid artifact path");
+    return { key, many: false, index: Number(digits) };
+  });
+  return walkPath(value, parts);
+}
+function walkPath(
+  value: Json,
+  parts: (Segment & { index?: number })[],
+): Json | undefined {
   function walk(current: Json, i: number): Json | undefined {
     if (i === parts.length) return current;
-    const { key, many } = parts[i];
+    const { key, many, index } = parts[i];
     if (
       !current ||
       typeof current !== "object" ||
@@ -33,6 +59,10 @@ export function readPath(value: Json, path: string): Json | undefined {
     )
       return undefined;
     const next = current[key];
+    if (index !== undefined)
+      return Array.isArray(next) && index < next.length
+        ? walk(next[index], i + 1)
+        : undefined;
     if (!many) return walk(next, i + 1);
     if (!Array.isArray(next)) return undefined;
     const projected: Json[] = [];

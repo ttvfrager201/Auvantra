@@ -65,7 +65,10 @@ export async function postTurn(
       throw new AppError("A verified reconnection is required.", 409);
     cursor = pause.cursor;
   }
-  return stream(db, o, id, cursor, req);
+  return stream(db, o, id, cursor, req, {
+    requestId: input.requestId,
+    afterMs: 8000,
+  });
 }
 export async function continuation(v: Viewer, conversation: string) {
   const [row] = await memberDb(v.id).query(

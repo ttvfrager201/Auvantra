@@ -44,7 +44,7 @@ import {
   type Tier,
   type Capability,
 } from "./router";
-import { pathParts, readPath } from "../language";
+import { readArtifactPath } from "../language";
 import { compile, save, settings, type Trigger } from "../automations/compiler";
 import { planTask } from "./planner";
 import { flag } from "./turns";
@@ -99,7 +99,7 @@ const controls: Tool[] = [
   {
     name: "read_result",
     description:
-      "Read a field or collection from a verified artifact in this conversation.",
+      "Read a field or collection from a verified artifact in this conversation. Use fields, items[0].field or items[*].field. An empty path reads the root.",
     schema: {
       type: "object",
       properties: { artifact: { type: "string" }, path: { type: "string" } },
@@ -940,15 +940,20 @@ export async function interactiveTick(
             [o.org, o.user, o.conversation, input.artifact],
           );
           if (row) {
-            const value = input.path
-              ? (pathParts(input.path), readPath(row.content, input.path))
-              : row.content;
-            projection =
-              value === undefined
-                ? { error: "Path unavailable" }
-                : bytes(value) > config.contextBytes / 3
-                  ? { error: "Select a narrower field" }
-                  : value;
+            try {
+              const value = readArtifactPath(row.content, input.path);
+              projection =
+                value === undefined
+                  ? { error: "Path unavailable" }
+                  : bytes(value) > config.contextBytes / 3
+                    ? { error: "Select a narrower field" }
+                    : value;
+            } catch {
+              projection = {
+                error:
+                  "Invalid artifact path. Use a field, items[0].field or items[*].field.",
+              };
+            }
           }
         }
         const reply: Message = {

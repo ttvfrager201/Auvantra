@@ -27,7 +27,12 @@ import {
 import { UsageVisibility, useWorkspaceUsage } from "./workspace-usage";
 import { usageBlocksTask } from "@/lib/usage-visibility";
 import { abortable } from "@/lib/abort";
-import { consumeChatStream, CHAT_RESPONSE_TIMEOUT_MS } from "@/lib/chat-stream";
+import {
+  consumeChatStream,
+  CHAT_RESPONSE_TIMEOUT_MS,
+  IncompleteChatStream,
+  readSavedReply,
+} from "@/lib/chat-stream";
 import type { Agent } from "@/lib/types";
 import {
   chatAppsSchema,
@@ -615,86 +620,80 @@ export function AgentChat({
         ? [...messages, { ...assistant }]
         : messages;
     try {
-      const response = await chatFetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          input,
-          agentId: selected.id,
-          conversationId: conversation.id,
-          requestId,
-        }),
-        signal,
-      });
-      if (!response.ok) {
-        const data = await abortable(response.json(), signal);
-        throw new Error(data.error || "Could not get a response.");
-      }
-      if (!response.body)
-        throw new Error("Streaming is unavailable. Please retry.");
-      let continued = false;
-      await consumeChatStream(response.body, signal, (event) => {
-        if (event.type === "continuation") continued = true;
-        if (event.type === "delta") {
-          assistant.content += event.text;
-          setActivity("Writing response");
-          update({ messages: currentMessages() }, target);
-        }
-        if (event.type === "apps") {
-          assistant.apps = chatAppsSchema.parse(event.apps);
-          update({ messages: currentMessages() }, target);
-        }
-        if (event.type === "tool_result") {
-          assistant.receipts = [
-            ...(assistant.receipts || []),
-            chatReceiptSchema.parse(event.receipt),
-          ].slice(-12);
-          update({ messages: currentMessages() }, target);
-        }
-        if (event.type === "activity")
-          setActivity(String(event.text).slice(0, 100));
-      });
-      if (continued) {
-        setActivity("Continuing your check in the background");
-        let completed = false;
-        for (let poll = 0; poll < 90; poll++) {
-          controller.signal.throwIfAborted();
-          const progress = await chatFetch(
-            `/api/chat?conversationId=${conversation.id}`,
-            {
-              signal: AbortSignal.any([
-                controller.signal,
-                AbortSignal.timeout(10000),
-              ]),
-            },
-          );
-          const data = await progress.json();
-          if (!progress.ok)
-            throw new Error(
-              data.error || "Could not load background progress.",
+      let continued = false,
+        accepted = false;
+      try {
+        const response = await chatFetch("/api/chat", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Prefer: "respond-async",
+          },
+          body: JSON.stringify({
+            input,
+            agentId: selected.id,
+            conversationId: conversation.id,
+            requestId,
+          }),
+          signal,
+        });
+        if (!response.ok) {
+          if (response.status === 502 || response.status === 504)
+            throw new IncompleteChatStream(
+              "The chat gateway lost the response.",
             );
-          if (
-            data.messages.some(
-              (m: { role: string; request_id: string }) =>
-                m.role === "assistant" && m.request_id === requestId,
-            )
-          ) {
-            update(restored(conversation.id, data.messages), target);
-            completed = true;
-            break;
+          const data = await abortable(response.json(), signal);
+          throw new Error(data.error || "Could not get a response.");
+        }
+        if (!response.body)
+          throw new IncompleteChatStream("Streaming is unavailable.");
+        accepted = response.headers.has("X-Runtime-Run");
+        await consumeChatStream(response.body, signal, (event) => {
+          if (event.type === "continuation" && event.requestId === requestId) {
+            continued = true;
+            accepted = true;
           }
-          if (!data.continuation)
-            throw new Error(
-              "The background task is no longer active. Reopen this conversation to see saved observations.",
-            );
-          await abortable(
-            new Promise((resolve) => setTimeout(resolve, 2000)),
-            controller.signal,
-          );
-        }
-        if (!completed) {
+          if (event.type === "delta") {
+            assistant.content += event.text;
+            setActivity("Writing response");
+            update({ messages: currentMessages() }, target);
+          }
+          if (event.type === "apps") {
+            assistant.apps = chatAppsSchema.parse(event.apps);
+            update({ messages: currentMessages() }, target);
+          }
+          if (event.type === "tool_result") {
+            assistant.receipts = [
+              ...(assistant.receipts || []),
+              chatReceiptSchema.parse(event.receipt),
+            ].slice(-12);
+            update({ messages: currentMessages() }, target);
+          }
+          if (event.type === "activity")
+            setActivity(String(event.text).slice(0, 100));
+        });
+      } catch (error) {
+        controller.signal.throwIfAborted();
+        if (!(
+          signal.aborted ||
+          error instanceof TypeError ||
+          error instanceof IncompleteChatStream
+        ))
+          throw error;
+        continued = true;
+      }
+      if (continued) {
+        setActivity("Checking for your saved reply");
+        const saved = await readSavedReply<Message>(
+          conversation.id,
+          requestId,
+          controller.signal,
+          accepted,
+        );
+        if (saved) update(restored(conversation.id, saved), target);
+        else {
           assistant.content +=
-            "\n\nYour check is saved and is continuing in the background. Reopen this conversation for the result.";
+            "\n\nYour request is saved. Reopen this conversation to check its result.";
           update({ messages: currentMessages() }, target);
         }
       }
@@ -713,9 +712,8 @@ export function AgentChat({
           {
             messages: currentMessages(),
             retry: { input, requestId },
-            error: signal.aborted
-              ? "The AI response timed out. Please retry."
-              : error instanceof Error
+            error:
+              error instanceof Error
                 ? error.message
                 : "Could not get a response. Please retry.",
           },
