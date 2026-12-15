@@ -99,7 +99,7 @@ export async function planTask(
         : []),
     ];
     const selected = fitRanked(
-      retrieve(objective, tools, tools.length),
+      retrieve(objective, tools, tools.length, true),
       policy.config.tiers.sonnet[0],
       policy.config.purchaseFeeBps,
       Math.min(

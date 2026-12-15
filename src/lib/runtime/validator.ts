@@ -1,3 +1,4 @@
+import { outputContract } from "./output-schema";
 import { toolCapability } from "../tool-capability";
 import { validateToolArguments } from "../workflows/tool-contract";
 import type { Queries } from "./db";
@@ -20,6 +21,8 @@ export interface CatalogTool {
   version: string;
   schema: Schema;
   output_schema: Schema;
+  output_shape?: string | null;
+  originalOutputSchema?: Schema;
   effect_hints: Json;
   scope: string;
   cost_micros: number;
@@ -27,6 +30,7 @@ export interface CatalogTool {
 }
 export interface Authority {
   org: string;
+  accounts?: { account: string; toolkit: string; label: string }[];
   scopes: string[];
   grants: (Pick<Action, "toolkit" | "tool" | "account" | "version"> & {
     accountLabel?: string;
@@ -39,11 +43,20 @@ export interface Issue {
   message: string;
 }
 export async function loadCatalog(db: Queries, org: string) {
-  return db.query<CatalogTool>(
-    `select c.description,c.toolkit,c.tool,c.version,c.schema,c.output_schema,c.effect_hints,c.scope,
+  const catalog = await db.query<CatalogTool>(
+    `select c.description,c.toolkit,c.tool,c.version,c.schema,c.output_schema,c.output_shape,c.effect_hints,c.scope,
     c.cost_micros,min(coalesce((p.rate_limits->>'concurrency')::int,1)) over(partition by c.org_id,c.toolkit) as concurrency
     from public.rt_tool_catalog c left join public.rt_tool_policy p on (p.org_id,p.catalog_id)=(c.org_id,c.id) where c.org_id=$1`,
     [org],
+  );
+  return catalog.map((t) =>
+    t.output_shape
+      ? t
+      : {
+          ...t,
+          originalOutputSchema: t.output_schema,
+          output_schema: outputContract(t.output_schema).schema,
+        },
   );
 }
 export function catalogTool(catalog: CatalogTool[], a: Action) {

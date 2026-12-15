@@ -62,6 +62,7 @@
     "start": "next start --hostname 0.0.0.0",
     "test": "node --conditions=react-server --import tsx --test tests/*.test.ts",
     "test:runtime": "node --import tsx --test tests/runtime/*.test.ts",
+    "runtime:catalog-check": "tsx scripts/runtime-catalog-check.ts",
     "runtime:gateway:validate": "tsx src/lib/runtime/gateway/cli.ts validate",
     "runtime:automation-worker": "node --conditions=react-server --import tsx scripts/runtime-automation-worker.ts",
     "runtime:automation-backfill": "node --import tsx scripts/runtime-automation-backfill.ts",

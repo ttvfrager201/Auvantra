@@ -1,0 +1,351 @@
+[
+  {
+    "toolkit": "gmail",
+    "tool": "GMAIL_LIST_MESSAGES",
+    "version": "fixture-1",
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/Payload"
+        },
+        "successful": {
+          "type": "boolean"
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "data",
+        "successful"
+      ],
+      "$defs": {
+        "Payload": {
+          "type": "object",
+          "properties": {
+            "messages": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/MessageRef"
+              }
+            },
+            "nextPageToken": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "messages"
+          ]
+        },
+        "MessageRef": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "toolkit": "gmail",
+    "tool": "GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID",
+    "version": "fixture-1",
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/Payload"
+        },
+        "successful": {
+          "type": "boolean"
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "data",
+        "successful"
+      ],
+      "$defs": {
+        "Payload": {
+          "type": "object",
+          "properties": {
+            "messageId": {
+              "type": "string"
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "body": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              },
+              "required": [
+                "body"
+              ]
+            },
+            "snippet": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "messageId",
+            "payload"
+          ]
+        },
+        "MessageRef": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "toolkit": "googlesheets",
+    "tool": "SHEETS_GET_VALUES",
+    "version": "fixture-1",
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/Payload"
+        },
+        "successful": {
+          "type": "boolean"
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "data",
+        "successful"
+      ],
+      "$defs": {
+        "Payload": {
+          "type": "object",
+          "properties": {
+            "values": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "required": [
+            "values"
+          ]
+        },
+        "MessageRef": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "toolkit": "googlecalendar",
+    "tool": "CALENDAR_LIST_EVENTS",
+    "version": "fixture-1",
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/Payload"
+        },
+        "successful": {
+          "type": "boolean"
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "data",
+        "successful"
+      ],
+      "$defs": {
+        "Payload": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id"
+                ]
+              }
+            }
+          },
+          "required": [
+            "items"
+          ]
+        },
+        "MessageRef": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "toolkit": "zohobooks",
+    "tool": "BOOKS_LIST_INVOICES",
+    "version": "fixture-1",
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/Payload"
+        },
+        "successful": {
+          "type": "boolean"
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "data",
+        "successful"
+      ],
+      "$defs": {
+        "Payload": {
+          "type": "object",
+          "properties": {
+            "invoices": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "total": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "total"
+                ]
+              }
+            }
+          },
+          "required": [
+            "invoices"
+          ]
+        },
+        "MessageRef": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "toolkit": "hackernews",
+    "tool": "HN_GET_STORIES",
+    "version": "fixture-1",
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/Payload"
+        },
+        "successful": {
+          "type": "boolean"
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "data",
+        "successful"
+      ],
+      "$defs": {
+        "Payload": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "MessageRef": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        }
+      }
+    }
+  }
+]

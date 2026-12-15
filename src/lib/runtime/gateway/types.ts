@@ -20,6 +20,7 @@ export interface ToolCall {
 export interface Message {
   role: "system" | "user" | "assistant" | "tool";
   content: string;
+  cacheBoundary?: boolean;
   toolCallId?: string;
   toolCalls?: ToolCall[];
   continuation?: Json;

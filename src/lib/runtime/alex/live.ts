@@ -31,6 +31,7 @@ import { lockLease, type Lease } from "../store";
 import { currentApproval, actionHash, type Services } from "../dispatch";
 import type { Viewer } from "../../types";
 import { flag } from "./turns";
+import { outputContract } from "../output-schema";
 import { providerEvidence } from "./provider-evidence";
 
 async function* catalogPages(
@@ -59,8 +60,7 @@ async function* catalogPages(
         t.toolkit.slug === toolkit &&
         t.version &&
         t.version !== "latest" &&
-        t.input_parameters?.type === "object" &&
-        Object.keys(t.output_parameters ?? {}).length > 0,
+        t.input_parameters?.type === "object",
     );
     cursor = page.next_cursor ?? undefined;
     if (cursor && seen.has(cursor)) throw new Error("Catalog cursor repeated");
@@ -154,18 +154,22 @@ export async function liveServices(
       continue;
     await assertApplicationAccess(billing, viewer, a.slug);
     for await (const page of catalogPages(a.authConfigId, a.slug)) {
-      const rows = page.map((t) => ({
-        tool: t.slug,
-        version: t.version,
-        schema: t.input_parameters,
-        output_schema: t.output_parameters,
-        hints: t.tags ?? [],
-        description: t.description ?? t.name,
-        scope: a.slug + "." + t.slug,
-      }));
+      const rows = page.map((t) => {
+        const output = outputContract(t.output_parameters);
+        return {
+          tool: t.slug,
+          version: t.version,
+          schema: t.input_parameters,
+          output_schema: output.schema,
+          output_shape: output.shape,
+          hints: t.tags ?? [],
+          description: t.description ?? t.name,
+          scope: a.slug + "." + t.slug,
+        };
+      });
       await db.query(
-        `insert into public.rt_tool_catalog(org_id,toolkit,tool,version,schema,output_schema,effect_hints,description,scope)
-        select $1,$2,tool,version,schema,output_schema,hints,description,scope from jsonb_to_recordset($3::jsonb) as c(tool text,version text,schema jsonb,output_schema jsonb,hints jsonb,description text,scope text)
+        `insert into public.rt_tool_catalog(org_id,toolkit,tool,version,schema,output_schema,output_shape,effect_hints,description,scope)
+        select $1,$2,tool,version,schema,output_schema,output_shape,hints,description,scope from jsonb_to_recordset($3::jsonb) as c(tool text,version text,schema jsonb,output_schema jsonb,output_shape text,hints jsonb,description text,scope text)
         on conflict(org_id,toolkit,tool,version) do nothing`,
         [l.org_id, a.slug, JSON.stringify(rows)],
       );
@@ -213,6 +217,17 @@ export async function liveServices(
     });
     return {
       org,
+      accounts: live
+        .filter(
+          (a) =>
+            a.authConfigId &&
+            permissionMode(permissions(), viewer, a.id, r.agent_id) !== "block",
+        )
+        .map((a) => ({
+          account: a.id,
+          toolkit: a.slug,
+          label: a.label || a.slug,
+        })),
       limits: config!.limits,
       grants,
       scopes: catalog
@@ -299,7 +314,8 @@ export async function liveServices(
         if (
           !tool ||
           hash(tool.input_parameters as Json) !== hash(stored.schema) ||
-          hash(tool.output_parameters as Json) !== hash(stored.output_schema) ||
+          hash(outputContract(tool.output_parameters).schema) !==
+            hash(stored.output_schema) ||
           classification({ ...stored, effect_hints: tool.tags ?? [] }) !==
             classification(stored)
         )
@@ -379,15 +395,7 @@ export async function liveServices(
             lease: l,
             itemKey: effectIdentity,
           },
-        ).catch((error: unknown) => {
-          const status =
-            typeof error === "object" && error !== null && "status" in error
-              ? error.status
-              : null;
-          if (typeof status === "number")
-            throw new ToolError(status, status === 401 || status === 403);
-          throw error;
-        });
+        );
         return providerEvidence(result, write, stored.output_schema);
       },
     },

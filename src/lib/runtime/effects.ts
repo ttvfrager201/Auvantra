@@ -17,7 +17,13 @@ export type Json =
 export type EffectStatus =
   "planned" | "dispatched" | "succeeded" | "failed" | "unknown" | "not_applied";
 type ErrorClass =
-  "retryable" | "auth_expired" | "validation" | "permission" | "permanent";
+  | "retryable"
+  | "auth_expired"
+  | "validation"
+  | "permission"
+  | "permanent"
+  | "not_found"
+  | "unclassified";
 
 export interface ToolCall {
   account?: string;
@@ -31,6 +37,7 @@ export interface ToolCall {
   args: Json;
 }
 export interface Evidence {
+  schemaWarning?: string;
   costMicros?: number;
   summary: Json;
   providerRef?: string;
@@ -42,12 +49,15 @@ export interface ToolProvider {
 
 export class ToolError extends Error {
   constructor(
-    readonly reason: number | "timeout",
+    readonly reason: number | "timeout" | "unclassified",
     readonly definitelyNotApplied = false,
+    readonly providerCode: string | number | null = null,
   ) {
     super("Tool request failed");
   }
   get classification(): ErrorClass {
+    if (this.reason === "unclassified") return "unclassified";
+    if (this.reason === 404) return "not_found";
     if (
       this.reason === "timeout" ||
       this.reason === 429 ||
@@ -60,6 +70,83 @@ export class ToolError extends Error {
     return "permanent";
   }
 }
+
+const safeProviderCodes = new Set([
+  "NOT_FOUND",
+  "INVALID_ARGUMENT",
+  "INVALID_REQUEST",
+  "PERMISSION_DENIED",
+  "UNAUTHENTICATED",
+  "UNAUTHORIZED",
+  "FORBIDDEN",
+  "RESOURCE_EXHAUSTED",
+  "RATE_LIMITED",
+  "RATE_LIMIT_EXCEEDED",
+  "INTERNAL",
+  "UNAVAILABLE",
+  "ETIMEDOUT",
+  "ECONNRESET",
+  "TOOL_EXECUTION_FAILED",
+]);
+export function providerFault(error: unknown): ToolError {
+  if (error instanceof ToolError) return error;
+  const record = (v: unknown): Record<string, unknown> =>
+    v && typeof v === "object" ? (v as Record<string, unknown>) : {};
+  const root = record(error),
+    response = record(root.response);
+  const body = record(response.data ?? root.data),
+    nested = record(body.error),
+    fault = record(root.error),
+    cause = record(root.cause);
+  const httpStatus = (...values: unknown[]) =>
+    values
+      .map((x) =>
+        typeof x === "string" || typeof x === "number" ? Number(x) : NaN,
+      )
+      .find((x) => Number.isInteger(x) && x >= 400 && x <= 599);
+  const transportStatus = httpStatus(
+    root.status,
+    root.statusCode,
+    response.status,
+  );
+  const status =
+    transportStatus ??
+    httpStatus(
+      fault.status,
+      fault.statusCode,
+      nested.status,
+      nested.statusCode,
+      body.status,
+      body.statusCode,
+      cause.status,
+    );
+  const raw = fault.code ?? nested.code ?? body.code ?? root.code ?? cause.code;
+  const code =
+    typeof raw === "number" && Number.isSafeInteger(raw)
+      ? raw
+      : typeof raw === "string" && raw.length
+        ? safeProviderCodes.has(raw.toUpperCase())
+          ? raw.toUpperCase()
+          : "code-" + hash(raw).slice(0, 12)
+        : null;
+  return new ToolError(
+    status ??
+      (code === "ETIMEDOUT" || root.name === "TimeoutError"
+        ? "timeout"
+        : "unclassified"),
+    transportStatus === 401 || transportStatus === 403,
+    code,
+  );
+}
+const faultMessages: Record<ErrorClass, string> = {
+  not_found: "The app could not find the requested resource.",
+  permission: "The app denied access.",
+  auth_expired: "The connection needs to be renewed.",
+  retryable: "The app is temporarily unavailable.",
+  validation: "The app rejected the request.",
+  permanent: "The app could not complete the request.",
+  unclassified: "The app returned an unrecognized error.",
+};
 
 function canonical(value: Json): string {
   if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
@@ -290,20 +377,49 @@ export async function executeEffect(
     try {
       evidence = await provider.execute(call, dispatch.key);
     } catch (error) {
-      const fault = error instanceof ToolError ? error : undefined;
-      const classification = fault?.classification ?? "permanent";
+      const fault = providerFault(error);
+      const classification = fault.classification;
+      const detail = {
+        status: typeof fault.reason === "number" ? fault.reason : null,
+        providerCode: fault.providerCode,
+        message: faultMessages[classification],
+        requestId: dispatch.spend?.id ?? dispatch.id,
+        attempt: dispatch.attempt,
+      };
       const retry =
         call.mode === "read" &&
-        classification === "retryable" &&
-        dispatch.attempt < (policy?.maxAttempts ?? 3);
+        ((classification === "unclassified" &&
+          !policy?.model &&
+          dispatch.attempt < Math.min(2, policy?.maxAttempts ?? 2)) ||
+          (classification === "retryable" &&
+            dispatch.attempt < (policy?.maxAttempts ?? 3)));
       const ambiguous = call.mode === "write" && !fault?.definitelyNotApplied;
       const status = ambiguous ? "unknown" : retry ? "planned" : "failed";
       await db.transaction(async (tx) => {
         await lockLease(tx, lease);
         await tx.query(
-          `update public.rt_effects set status=$3,error_class=$4 where org_id=$1 and id=$2 and status='dispatched'`,
-          [lease.org_id, dispatch.id, status, classification],
+          `update public.rt_effects set status=$3,error_class=$4,error_detail=$5 where org_id=$1 and id=$2 and status='dispatched'`,
+          [
+            lease.org_id,
+            dispatch.id,
+            status,
+            classification,
+            JSON.stringify(detail),
+          ],
         );
+        if (!retry)
+          await tx.query(
+            "insert into public.rt_events(org_id,run_id,type,data) values($1,$2,'provider_error',$3)",
+            [
+              lease.org_id,
+              lease.id,
+              JSON.stringify({
+                effectId: dispatch.id,
+                classification,
+                ...detail,
+              }),
+            ],
+          );
         if (dispatch.spend)
           await observe(tx, dispatch.spend, {
             cost: null,
@@ -321,6 +437,7 @@ export async function executeEffect(
                 effectId: dispatch.id,
                 attempt: dispatch.attempt,
                 errorClass: classification,
+                detail,
               }),
             ],
           );
@@ -353,6 +470,19 @@ export async function executeEffect(
     // dispatch intact. It must never be classified as a provider rejection.
     return db.transaction(async (tx) => {
       await lockLease(tx, lease);
+      if (evidence.schemaWarning)
+        await tx.query(
+          "insert into public.rt_events(org_id,run_id,type,data) values($1,$2,'output_schema_warning',$3)",
+          [
+            lease.org_id,
+            lease.id,
+            JSON.stringify({
+              tool: call.tool.slice(0, 200),
+              version: call.version.slice(0, 100),
+              message: evidence.schemaWarning.slice(0, 120),
+            }),
+          ],
+        );
       if (dispatch.spend) {
         const estimate = dispatch.spend.estimated_tool_micros;
         const cost =

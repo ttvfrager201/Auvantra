@@ -1,3 +1,4 @@
+import { providerEvidence } from "../../src/lib/runtime/alex/provider-evidence";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
   ToolError,
@@ -21,6 +22,16 @@ export class FakeComposio implements ToolProvider {
 
   script(tool: string, ...replies: Reply[]) {
     this.scripts.set(tool, replies);
+  }
+
+  response(tool: string, data: Json, outputSchema: unknown) {
+    this.script(tool, (call) =>
+      providerEvidence(
+        { data, successful: true, error: null, log_id: "fixture-log" },
+        call.mode === "write",
+        outputSchema,
+      ),
+    );
   }
 
   pages(tool: string, pages: Json[][]) {

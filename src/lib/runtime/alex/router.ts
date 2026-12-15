@@ -1,9 +1,11 @@
-import type { Authority, CatalogTool } from "../validator";
+import { classification, type Authority, type CatalogTool } from "../validator";
 import { hash } from "../effects";
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: "word" });
 const stop = new Set(
-  "a an the and to of for in on it with you can please me my".split(" "),
+  "a an the and to of for in on it with you can please me my what whats is are i do does have how which who when why".split(
+    " ",
+  ),
 );
 function words(text: string) {
   return [
@@ -100,15 +102,82 @@ export function retrieve(
   objective: string,
   tools: Capability[],
   width: number,
+  expand = false,
 ) {
-  return ranked(objective, tools, (t) =>
+  const rankedTools = ranked(objective, tools, (t) =>
     [
       t.tool,
       t.toolkit,
       t.description,
       Object.keys(t.schema.properties ?? {}).join(" "),
     ].join(" "),
-  )
+  );
+  if (expand) return rankedTools.slice(0, width).map((x) => x.row);
+  const families = new Set<string>();
+  const relevant = rankedTools.filter((x) => x.score > 0);
+  const candidates = relevant.length ? relevant : rankedTools;
+  const currentReads = new Set(
+    candidates
+      .filter(
+        ({ row: t }) =>
+          classification(t) === "READ" &&
+          !t.description?.toLowerCase().startsWith("deprecated"),
+      )
+      .map(({ row: t }) => JSON.stringify([t.toolkit, t.account])),
+  );
+  return candidates
+    .filter(({ row: t }) => {
+      if (classification(t) !== "READ") return true;
+      if (
+        t.description?.toLowerCase().startsWith("deprecated") &&
+        currentReads.has(JSON.stringify([t.toolkit, t.account]))
+      )
+        return false;
+      const tokens = words(t.tool).filter((w) => w !== t.toolkit.toLowerCase());
+      const output = t.output_schema;
+      const collectionFields =
+        output.properties &&
+        typeof output.properties === "object" &&
+        !Array.isArray(output.properties)
+          ? Object.entries(output.properties)
+              .filter(
+                ([, v]) =>
+                  v &&
+                  typeof v === "object" &&
+                  !Array.isArray(v) &&
+                  v.type === "array",
+              )
+              .map(([k]) => k)
+              .sort()
+          : [];
+      const verbs = [
+        "list",
+        "search",
+        "find",
+        "enumerate",
+        ...(collectionFields.length || output.type === "array"
+          ? ["fetch", "get", "retrieve"]
+          : []),
+      ];
+      if (!tokens.some((w) => verbs.includes(w))) return true;
+      const nouns = tokens.filter((w) => !verbs.includes(w));
+      if (!nouns.length) return true;
+      const required = Array.isArray(t.schema.required)
+        ? [...t.schema.required].sort()
+        : [];
+      const fields = collectionFields.filter(
+        (k) => !["items", "data", "results", "records"].includes(k),
+      );
+      const key = hash([
+        t.toolkit,
+        t.account,
+        fields.length ? fields : nouns.sort(),
+        required,
+      ]);
+      if (families.has(key)) return false;
+      families.add(key);
+      return true;
+    })
     .slice(0, width)
     .map((x) => x.row);
 }
@@ -121,6 +190,14 @@ export function route(
   workflows: string[],
 ): Tier {
   const corpus = [
+    {
+      type: "conversation",
+      text: "general knowledge arithmetic percentage math capabilities apps connected connections workspace help",
+    },
+    {
+      type: "followup",
+      text: "previous earlier corrected those them instead again",
+    },
     ...tools.map((t) => ({
       type: "tool",
       text: [t.toolkit, t.tool, t.description].join(" "),
@@ -141,7 +218,21 @@ export function route(
     (x) => x.score > 0,
   );
   if (matches.some((x) => x.row.type === "automation")) return "T3";
-  if (matches.some((x) => x.row.type === "plan")) return "T2";
-  if (matches.length || (history.length && tools.length)) return "T1";
+  if (matches[0]?.row.type === "conversation") return "T0";
+  if (
+    matches.some((x) => x.row.type === "plan") &&
+    matches.some((x) => x.row.type === "tool" || x.row.type === "workflow")
+  )
+    return "T2";
+  if (
+    matches.some(
+      (x) =>
+        x.row.type === "tool" ||
+        x.row.type === "workflow" ||
+        x.row.type === "entity" ||
+        (x.row.type === "followup" && history.length && tools.length),
+    )
+  )
+    return "T1";
   return "T0";
 }

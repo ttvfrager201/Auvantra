@@ -61,7 +61,7 @@ export function contractDigest(
     a.account,
     a.version,
     t.schema,
-    t.output_schema,
+    t.originalOutputSchema ?? t.output_schema,
     classification(t),
     t.scope,
   ]);

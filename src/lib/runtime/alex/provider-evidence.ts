@@ -1,8 +1,5 @@
-import {
-  confirmedToolResult,
-  validateToolOutput,
-} from "../../workflows/tool-contract";
-import { ToolError, type Json } from "../effects";
+import { confirmedToolResult } from "../../workflows/tool-contract";
+import { providerFault, ToolError, type Json } from "../effects";
 import { cleanData } from "./context";
 
 export function providerEvidence(
@@ -13,12 +10,11 @@ export function providerEvidence(
     log_id?: string | null;
   },
   write: boolean,
-  outputSchema: unknown,
+  _outputSchema: unknown,
 ) {
-  if (!confirmedToolResult(result) || (write && !result.log_id))
-    throw new ToolError(502);
+  if (!confirmedToolResult(result)) throw providerFault(result);
+  if (write && !result.log_id) throw new ToolError(502);
   // The executor validates write output for downstream steps after saving the receipt.
-  if (!write) validateToolOutput(outputSchema, result.data);
   return {
     summary: cleanData(result.data as Json),
     providerRef: result.log_id ?? undefined,

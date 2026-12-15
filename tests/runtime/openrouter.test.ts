@@ -31,6 +31,43 @@ const native = {
   type: "function",
   function: { name: "lookup", arguments: '{"id":2}' },
 };
+test("Static prefix is marked on the wire and dynamic turns stay outside the breakpoint", async () => {
+  const bodies: Record<string, any>[] = [];
+  const transport = openRouterTransport("fake", async (_url, opts) => {
+    bodies.push(JSON.parse(String(opts?.body)));
+    return Response.json({
+      choices: [{ finish_reason: "stop", message: { content: "ok" } }],
+      usage: {
+        prompt_tokens: 70,
+        prompt_tokens_details: { cached_tokens: bodies.length === 2 ? 45 : 0 },
+      },
+    });
+  });
+  for (const content of ["first", "second"]) {
+    const reply = await transport.generate(
+      {
+        ...request,
+        model: { ...request.model, endpoint: "anthropic" },
+        messages: [
+          { role: "system", content: "stable instructions" },
+          { role: "user", content: "verified inventory", cacheBoundary: true },
+          { role: "user", content },
+        ],
+      },
+      new AbortController().signal,
+    );
+    assert.equal(reply.usage.cacheRead, content === "first" ? 0 : 45);
+  }
+  assert.deepEqual(
+    bodies[0].messages.slice(0, 2),
+    bodies[1].messages.slice(0, 2),
+  );
+  assert.deepEqual(bodies[1].messages[1].content[0].cache_control, {
+    type: "ephemeral",
+  });
+  assert.equal(bodies[1].messages[2].content, "second");
+  assert.deepEqual(bodies[0].tools, bodies[1].tools);
+});
 test("Native tool-call IDs and reasoning continuation survive normalization and the next request", async () => {
   const bodies: Record<string, any>[] = [];
   const transport = openRouterTransport("fake", async (_url, opts) => {

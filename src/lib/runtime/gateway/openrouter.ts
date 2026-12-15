@@ -53,6 +53,8 @@ const packet = z.object({
 
 function body(r: Generation) {
   const m = r.model;
+  const cachePrefix =
+    m.capabilities.cacheStatic ?? m.endpoint.toLowerCase() === "anthropic";
   return {
     model: m.id,
     max_tokens: m.outputTokens,
@@ -68,7 +70,7 @@ function body(r: Generation) {
       },
     },
     ...(m.effort ? { reasoning: { effort: m.effort } } : {}),
-    ...(m.capabilities.cacheStatic
+    ...(m.capabilities.cacheStatic && !r.messages.some((v) => v.cacheBoundary)
       ? { cache_control: { type: "ephemeral" } }
       : {}),
     messages: r.messages.map((v) => {
@@ -80,7 +82,16 @@ function body(r: Generation) {
           : {};
       return {
         role: v.role,
-        content: v.content,
+        content:
+          v.cacheBoundary && cachePrefix
+            ? [
+                {
+                  type: "text",
+                  text: v.content,
+                  cache_control: { type: "ephemeral" },
+                },
+              ]
+            : v.content,
         ...(v.role === "tool" ? { tool_call_id: v.toolCallId } : {}),
         ...(v.role === "assistant"
           ? {

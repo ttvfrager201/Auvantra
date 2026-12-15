@@ -1,3 +1,4 @@
+import { validatePayload } from "./output-schema";
 import { analyzeEvidence } from "../evidence-analysis";
 import { BudgetExhausted } from "./gateway/types";
 import { validateToolArguments } from "../workflows/tool-contract";
@@ -104,8 +105,12 @@ async function stepRows(tx: Queries, lease: Lease) {
   );
 }
 async function settled(exec: Execution, node: string, outputSchema?: object) {
-  const rows = await exec.db.query<{ item_key: string; value: Json }>(
-    `select e.item_key,
+  const rows = await exec.db.query<{
+    item_key: string;
+    value: Json;
+    effect: string;
+  }>(
+    `select e.item_key,e.effect,
     case when r.artifact_id is null then r.summary else a.content end as value
     from public.rt_effects e join public.rt_receipts r on (r.org_id,r.effect_id)=(e.org_id,e.id)
     left join public.rt_artifacts a on a.org_id=r.org_id and a.run_id=e.run_id and a.id=r.artifact_id
@@ -114,14 +119,8 @@ async function settled(exec: Execution, node: string, outputSchema?: object) {
   );
   if (outputSchema)
     for (const row of rows)
-      validateToolArguments(
-        {
-          type: "object",
-          properties: { value: outputSchema },
-          required: ["value"],
-        },
-        { value: row.value },
-      );
+      if (row.effect === "write")
+        row.value = validatePayload(outputSchema, row.value);
   return new Map(rows.map((r) => [r.item_key, r.value]));
 }
 function assignCursor(args: Record<string, Json>, path: string, cursor: Json) {

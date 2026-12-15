@@ -1,3 +1,7 @@
+import outputFixtures from "./fixtures/tool-responses.json";
+import { FakeComposio } from "./fakes";
+import { capabilities } from "../../src/lib/runtime/alex/router";
+import { workspaceCapabilities } from "../../src/lib/runtime/alex/workspace";
 import test, { type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -111,7 +115,10 @@ const native = (g: Generation, slug: string, args: Json, id = "call") => {
 const control = (name: string, args: Json = {}): ToolCall => ({
   id: "decision",
   name,
-  args,
+  args:
+    name === "finish" && !Object.keys(args ?? {}).length
+      ? { kind: "action_report", text: "Done" }
+      : args,
 });
 type Model = (g: Generation) => Json | ToolCall[];
 async function fixture(
@@ -156,7 +163,19 @@ async function fixture(
         c.tool,
         c.version,
         JSON.stringify(c.schema),
-        JSON.stringify(c.output_schema),
+        JSON.stringify(
+          c.output_schema.$defs
+            ? c.output_schema
+            : {
+                type: "object",
+                properties: {
+                  data: c.output_schema,
+                  successful: { type: "boolean" },
+                  error: { type: ["string", "null"] },
+                },
+                required: ["data", "successful"],
+              },
+        ),
         JSON.stringify(c.effect_hints),
         c.description,
         c.scope,
@@ -205,7 +224,11 @@ async function fixture(
             ? { intent: "ordinary", ...result }
             : result;
         const reply: Reply = {
-          text: actions.length ? "" : JSON.stringify(structured),
+          text: actions.length
+            ? ""
+            : typeof structured === "string"
+              ? structured
+              : JSON.stringify(structured),
           toolCalls: actions,
           finish: actions.length ? "tool_calls" : "stop",
           model: g.model.id,
@@ -1213,4 +1236,336 @@ test("Deleting a conversation removes its chat history and keeps the cancelled r
       .length,
     0,
   );
+});
+
+const outputs: Json[] = [
+  { messages: [{ id: "fixture-message" }] },
+  {
+    messageId: "fixture-message",
+    payload: { body: { data: "fixture body" } },
+    snippet: null,
+  },
+  { values: [["item", "42"]] },
+  { items: [] },
+  { invoices: [{ total: 12.3 }] },
+  [1, 2, 3],
+];
+for (const [i, entry] of outputFixtures.entries()) {
+  test("Confirmed envelope read: " + entry.tool, async (t) => {
+    const item = tool(entry.tool, {}, {}, "retrieve records", entry.toolkit);
+    item.output_schema =
+      entry.output_schema as unknown as CatalogTool["output_schema"];
+    const provider = new FakeComposio();
+    provider.response(item.tool, outputs[i], item.output_schema);
+    const f = await fixture(
+      t,
+      [item],
+      (g) =>
+        g.messages.some((m) => m.role === "tool")
+          ? [
+              control("finish", {
+                kind: "answer",
+                text: "Here are the results.",
+              }),
+            ]
+          : [native(g, item.tool, {})],
+      (c, k) => provider.execute(c, k),
+    );
+    const events = await f.evaluate(
+      await f.start(entry.tool + " records"),
+      "completed",
+    );
+    assert.equal(provider.calls.length, 1);
+    assert.ok(
+      events.some(
+        (e) =>
+          e.data.type === "delta" && e.data.text === "Here are the results.",
+      ),
+    );
+    assert.equal(
+      (await f.db.query("select id from public.rt_receipts")).length,
+      1,
+    );
+    assert.equal(
+      (
+        await f.db.query(
+          "select id from public.rt_events where type='output_schema_warning'",
+        )
+      ).length,
+      0,
+    );
+  });
+}
+test("Single-call T0 answers arithmetic, capabilities and connected apps; second-turn cached tokens reported", async (t) => {
+  const prompts = [
+    "What is 15% of 240",
+    "What can you do",
+    "What apps do I have connected",
+  ];
+  const answers = [
+    "36",
+    "I can look up a record in the connected account.",
+    "Records is connected.",
+  ];
+  let turn = 0;
+  const f = await fixture(t, [lookup], (g) => {
+    assert.equal(g.tools.length, 0);
+    assert.equal(
+      JSON.parse(g.messages[1].content).verifiedWorkspace.accounts[0].toolkit,
+      "records",
+    );
+    return { decision: "discuss", text: answers[turn++] };
+  });
+  const generator = f.services.gateway!.generate.bind(f.services.gateway);
+  let priorPrefix = "";
+  f.services.gateway!.generate = async (g, ...args) => {
+    const result = await generator(g, ...args);
+    const prefix = JSON.stringify(g.messages.slice(0, 2));
+    assert.ok(g.messages[1].cacheBoundary);
+    result.usage.cacheRead = priorPrefix === prefix ? 40 : 0;
+    result.usage.cacheWrite = priorPrefix === prefix ? 0 : 40;
+    priorPrefix = prefix;
+    return result;
+  };
+  for (const [i, prompt] of prompts.entries()) {
+    const l = await f.start(prompt);
+    const frames = await f.evaluate(l, "completed");
+    assert.equal(f.calls.length, i + 1);
+    assert.ok(
+      frames.some((e) => e.data.type === "delta" && e.data.text === answers[i]),
+    );
+    const [tokens] = await f.db.query(
+      "select input_tokens,output_tokens,cached_tokens,cache_write_tokens from public.rt_usage_ledger where run_id=$1 and kind='model' and event_kind='observation'",
+      [l.id],
+    );
+    assert.equal(Number(tokens.cached_tokens), i ? 40 : 0);
+    t.diagnostic(
+      JSON.stringify({ turn: i + 1, source: "fake usage", ...tokens }),
+    );
+  }
+  assert.equal(f.external.length, 0);
+});
+test("Single-call T0 explains how to connect an app with no available accounts", async (t) => {
+  const f = await fixture(t, [], () => ({
+    decision: "capabilities",
+    text: "",
+  }));
+  const frames = await f.evaluate(
+    await f.start("What apps do I have connected?"),
+    "completed",
+  );
+  assert.ok(
+    frames.some(
+      (e) =>
+        e.data.type === "delta" && e.data.text.includes("Open Integrations"),
+    ),
+  );
+  assert.equal(f.calls.length, 1);
+  assert.equal(f.external.length, 0);
+});
+test("Confirmed read with a mismatched payload produces one receipt and one bounded warning", async (t) => {
+  let round = 0;
+  const f = await fixture(
+    t,
+    [lookup],
+    (g) =>
+      round++ ? "Here is the result." : [native(g, "LOOKUP", { id: "a" })],
+    async () => ({ summary: { changed: "customer-private" } }),
+  );
+  const events = await f.evaluate(await f.start("lookup record"), "completed");
+  assert.ok(
+    events.some(
+      (e) => e.data.type === "delta" && e.data.text === "Here is the result.",
+    ),
+  );
+  assert.equal(
+    (await f.db.query("select id from public.rt_receipts")).length,
+    1,
+  );
+  const warnings = await f.db.query(
+    "select data from public.rt_events where type='output_schema_warning'",
+  );
+  assert.equal(warnings.length, 1);
+  assert.ok(!JSON.stringify(warnings).includes("customer-private"));
+});
+test("Unclassified reads retry once and store safe error_detail; failed actions show a plain message", async (t) => {
+  let round = 0;
+  const f = await fixture(
+    t,
+    [lookup],
+    (g) =>
+      round++
+        ? [
+            control("finish", {
+              kind: "action_report",
+              text: "I finished everything!",
+            }),
+          ]
+        : [native(g, "LOOKUP", { id: "a" })],
+    async () => {
+      throw Object.assign(new Error("sensitive customer content"), {
+        code: "UNKNOWN_PRIVATE_DETAIL",
+      });
+    },
+  );
+  const frames = await f.evaluate(await f.start("lookup record"), "partial");
+  const [e] = await f.db.query<{
+    error_class: string;
+    error_detail: { message: string; providerCode: string; requestId: string };
+  }>("select error_class,error_detail from public.rt_effects");
+  assert.equal(e.error_class, "unclassified");
+  assert.ok(e.error_detail.requestId);
+  assert.equal(f.external.length, 2);
+  assert.ok(!JSON.stringify(e).includes("PRIVATE_DETAIL"));
+  const text = frames
+    .filter((x) => x.data.type === "delta")
+    .map((x) => (x.data.type === "delta" ? x.data.text : ""))
+    .join("");
+  assert.equal(text, e.error_detail.message);
+  assert.ok(!text.includes("__call") && !text.includes("finished everything"));
+});
+test("Capability summaries are isolated by workspace, member and current grants", () => {
+  const a = {
+    org: orgA,
+    limits,
+    scopes: [lookup.scope],
+    grants: [
+      {
+        toolkit: lookup.toolkit,
+        tool: lookup.tool,
+        version: "1",
+        account: "private-account",
+      },
+    ],
+  };
+  const build = (org: string, user: string, auth: Authority) =>
+    workspaceCapabilities(
+      org,
+      user,
+      "agent",
+      auth,
+      capabilities([lookup], auth),
+      () => false,
+    );
+  assert.equal(build(orgA, userA, a)[0].label, "private-account");
+  assert.deepEqual(build(orgA, userB, { ...a, grants: [] }), []);
+  assert.deepEqual(build(orgA, userA, { ...a, grants: [] }), []);
+  assert.throws(() => build("other", userA, a));
+});
+
+test("Offline per-turn prompt profile for ordinary workspace questions", async (t) => {
+  const inventory = [
+    "inbox",
+    "sheets",
+    "calendar",
+    "books",
+    "news",
+    "tasks",
+  ].map((kit) =>
+    tool(
+      "LIST_" + kit.toUpperCase(),
+      { cursor: str },
+      { id: str },
+      "List records from the connected account when a cursor is supplied.",
+      kit,
+    ),
+  );
+  const f = await fixture(t, inventory, (g) =>
+    g.tools.length
+      ? [control("finish")]
+      : { decision: "discuss", text: "Fixture answer." },
+  );
+  for (const [turn, objective] of [
+    "What is 15% of 240",
+    "What apps do I have connected?",
+  ].entries()) {
+    const start = f.calls.length;
+    await f.drain(await f.start(objective));
+    const calls = f.calls.slice(start);
+    assert.equal(calls.length, 1);
+    const g = calls[0];
+    const estimate = (x: unknown) =>
+      x == null ? 0 : Math.ceil(Buffer.byteLength(JSON.stringify(x)) / 4);
+    t.diagnostic(
+      "PROMPT_PROFILE " +
+        JSON.stringify({
+          turn: turn + 1,
+          system: estimate(g.messages[0]),
+          workspace: estimate(g.messages.find((m) => m.cacheBoundary)),
+          historyAndInput: estimate(
+            g.messages.slice(1).filter((m) => !m.cacheBoundary),
+          ),
+          tools: estimate(g.tools),
+          responseSchema: estimate(g.schema),
+          declarations: g.tools.length,
+        }),
+    );
+  }
+});
+
+test("Latest five emails uses one Gmail list read across overlapping declarations", async (t) => {
+  const schema = { messages: { type: "array", items: { type: "object" } } };
+  const current = tool(
+    "GMAIL_FETCH_EMAILS",
+    {},
+    schema,
+    "fetch emails in date order",
+    "gmail",
+  );
+  const legacy = tool(
+    "GMAIL_LIST_MESSAGES",
+    {},
+    schema,
+    "Deprecated: lists emails in date order",
+    "gmail",
+  );
+  const f = await fixture(
+    t,
+    [current, legacy],
+    (g) => {
+      if (g.messages.some((m) => m.role === "tool")) {
+        for (const id of ["readA", "readB"])
+          assert.ok(
+            g.messages.some(
+              (m) =>
+                m.role === "tool" &&
+                m.toolCallId === id &&
+                m.content.includes("messages"),
+            ),
+          );
+        return "Five messages found.";
+      }
+      const apps = g.tools.filter((t) => t.name.startsWith("app_"));
+      assert.equal(apps.length, 1);
+      return ["readA", "readB"].map((id) => ({
+        ...native(g, current.tool, {}),
+        id,
+      }));
+    },
+    async () => ({
+      summary: { messages: Array.from({ length: 5 }, (_, id) => ({ id })) },
+    }),
+  );
+  await f.evaluate(await f.start("show my latest 5 emails"), "completed");
+  assert.equal(f.external.length, 1);
+});
+test("list_capabilities returns a filtered page with no external dispatch", async (t) => {
+  let round = 0;
+  const f = await fixture(t, [lookup, create], (g) => {
+    if (!round++)
+      return [
+        control("list_capabilities", { toolkit: lookup.toolkit, page: 1 }),
+      ];
+    const inventory = JSON.parse(g.messages.at(-1)!.content);
+    assert.equal(inventory.total, 2);
+    assert.equal(
+      inventory.capabilities.find(
+        (v: { tool: string }) => v.tool === create.tool,
+      ).approval,
+      true,
+    );
+    return "You can read and create records.";
+  });
+  await f.evaluate(await f.start("lookup record"), "completed");
+  assert.equal(f.external.length, 0);
 });

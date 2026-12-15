@@ -1,4 +1,5 @@
 import type { resolveAndBindAccountIdentifiers } from "../account-identifier-resolver";
+import { PayloadMismatch, validatePayload } from "./output-schema";
 import { validateToolArguments } from "../workflows/tool-contract";
 import type { Db, Queries } from "./db";
 import {
@@ -232,8 +233,21 @@ export async function dispatch(
             services.provider.execute({ ...call, signal }, id),
           );
           // Only the local store may mint artifact handles for provider data.
+          let schemaWarning: string | undefined;
+          let payload = result.summary;
+          if (!write) {
+            try {
+              payload = validatePayload(tool.output_schema, result.summary);
+            } catch (error) {
+              schemaWarning =
+                error instanceof PayloadMismatch
+                  ? error.message
+                  : "The provider output contract could not be validated.";
+            }
+          }
           return {
-            summary: result.summary,
+            schemaWarning,
+            summary: payload,
             providerRef: result.providerRef,
             costMicros: result.costMicros,
           };
@@ -386,15 +400,7 @@ export async function dispatch(
       if (!artifact) throw new Error("Receipt artifact unavailable");
       value = artifact.content;
     }
-    validateToolArguments(
-      {
-        type: "object",
-        properties: { value: tool.output_schema },
-        required: ["value"],
-      },
-      { value },
-    );
-    return value;
+    return write ? validatePayload(tool.output_schema, value) : value;
   } catch (error) {
     if (error instanceof Pause && error.reason === "approval")
       await requestApproval(db, lease, node.id, key, {
