@@ -1,3 +1,5 @@
+import { ShortCache } from "../cache";
+import { span } from "../timing";
 import { LimitsSchema } from "../plan";
 import { connectedIntegrations } from "../../integrations";
 import { getComposio } from "../../composio";
@@ -36,7 +38,7 @@ import {
   reserveBeforeMessagingDispatch,
 } from "./provider-evidence";
 
-async function* catalogPages(
+async function* uncachedCatalogPages(
   config: string,
   toolkit: string,
   query?: string,
@@ -69,6 +71,31 @@ async function* catalogPages(
     if (cursor) seen.add(cursor);
   } while (cursor);
 }
+let billingClient: ReturnType<typeof workerDatabase> | undefined;
+type CatalogPage = AsyncGeneratorValue<ReturnType<typeof uncachedCatalogPages>>;
+type AsyncGeneratorValue<T> = T extends AsyncGenerator<infer V> ? V : never;
+const toolIndex = new ShortCache<CatalogPage[]>(30000, 128);
+async function* catalogPages(
+  config: string,
+  toolkit: string,
+  query?: string,
+  version?: string,
+  tenant?: string,
+) {
+  // Targeted dispatch validation always bypasses the metadata cache.
+  if (query || !tenant) {
+    yield* uncachedCatalogPages(config, toolkit, query, version);
+    return;
+  }
+  const key = JSON.stringify([tenant, config, toolkit]);
+  const pages = await toolIndex.get(key, async () => {
+    const rows: CatalogPage[] = [];
+    for await (const page of uncachedCatalogPages(config, toolkit))
+      rows.push(page);
+    return rows;
+  });
+  yield* pages;
+}
 export async function liveServices(
   db: Db,
   l: Lease,
@@ -86,7 +113,7 @@ export async function liveServices(
     [l.org_id, l.id],
   );
   if (!r) throw new Error("Turn unavailable");
-  const billing = workerDatabase(),
+  const billing = (billingClient ??= workerDatabase()),
     config = automation
       ? await import("../automations/compiler").then(async (m) => {
           const limits = await m.settings(db, l.org_id, true);
@@ -112,31 +139,46 @@ export async function liveServices(
     email: "",
     role: "member",
   };
-  async function verifyMember() {
-    const m = await billing
-      .from("organization_members")
-      .select("user_id")
-      .eq("organization_id", l.org_id)
-      .eq("user_id", viewer.id)
-      .maybeSingle();
-    const a = await billing
-      .from("agents")
-      .select("id")
-      .eq("organization_id", l.org_id)
-      .eq("id", r.agent_id)
-      .eq("status", "active")
-      .is("deleted_at", null)
-      .maybeSingle();
+  async function checkMember() {
+    const [m, a] = await Promise.all([
+      billing
+        .from("organization_members")
+        .select("user_id")
+        .eq("organization_id", l.org_id)
+        .eq("user_id", viewer.id)
+        .maybeSingle(),
+      billing
+        .from("agents")
+        .select("id")
+        .eq("organization_id", l.org_id)
+        .eq("id", r.agent_id)
+        .eq("status", "active")
+        .is("deleted_at", null)
+        .maybeSingle(),
+    ]);
     if (m.error || !m.data || a.error || !a.data)
       throw new Error("Membership or employee access changed");
-    await assertEmployeeAccess(billing, viewer, r.agent_id);
-    await workspaceEntitlement(billing, viewer);
+    await Promise.all([
+      assertEmployeeAccess(billing, viewer, r.agent_id),
+      workspaceEntitlement(billing, viewer),
+    ]);
   }
+  const membership = new ShortCache<void>(1000, 1);
+  const memberKey = JSON.stringify([l.org_id, r.user_id, r.agent_id]);
+  const verifyMember = () =>
+    membership.get(memberKey, () =>
+      span(db, l, "membership_entitlement", checkMember),
+    );
   await verifyMember();
-  const accounts = async () =>
-    process.env.COMPOSIO_API_KEY
-      ? (await connectedIntegrations(viewer)).accounts
-      : [];
+  const accountCache = new ShortCache<
+    Awaited<ReturnType<typeof connectedIntegrations>>["accounts"]
+  >(1000, 1);
+  const accounts = () =>
+    accountCache.get(memberKey, async () =>
+      process.env.COMPOSIO_API_KEY
+        ? (await connectedIntegrations(viewer)).accounts
+        : [],
+    );
   const verified: {
     account: string;
     accountLabel?: string;
@@ -148,48 +190,104 @@ export async function liveServices(
     toolkit: string;
     version: string;
   }[] = [];
-  for (const a of await accounts()) {
-    if (
-      !a.authConfigId ||
-      permissionMode(permissions(), viewer, a.id, r.agent_id) === "block"
-    )
-      continue;
-    await assertApplicationAccess(billing, viewer, a.slug);
-    for await (const page of catalogPages(a.authConfigId, a.slug)) {
-      const rows = page.map((t) => {
-        const output = outputContract(t.output_parameters);
-        return {
-          tool: t.slug,
-          version: t.version,
-          schema: t.input_parameters,
-          output_schema: output.schema,
-          output_shape: output.shape,
-          hints: t.tags ?? [],
-          description: t.description ?? t.name,
-          scope: a.slug + "." + t.slug,
-        };
-      });
-      await db.query(
-        `insert into public.rt_tool_catalog(org_id,toolkit,tool,version,schema,output_schema,output_shape,effect_hints,description,scope)
+  let catalog = await loadCatalog(db, l.org_id);
+  let prepared: Promise<void> | undefined;
+  async function populate(discover: boolean) {
+    const storedCatalog = catalog;
+    const liveAccounts = await accounts();
+    // Account entitlement lookups are independent. Never parallelize effects here.
+    await Promise.all(
+      liveAccounts
+        .filter(
+          (a) =>
+            a.authConfigId &&
+            permissionMode(permissions(), viewer, a.id, r.agent_id) !== "block",
+        )
+        .map((a) => assertApplicationAccess(billing, viewer, a.slug)),
+    );
+    verified.length = 0;
+    for (let offset = 0; offset < liveAccounts.length; offset += 4) {
+      await Promise.all(
+        liveAccounts.slice(offset, offset + 4).map(async (a) => {
+          if (
+            !a.authConfigId ||
+            permissionMode(permissions(), viewer, a.id, r.agent_id) === "block"
+          )
+            return;
+          const existing = storedCatalog.filter(
+            (t) => t.toolkit === a.slug && t.version !== "latest",
+          );
+          if (!discover) {
+            for (const t of existing)
+              verified.push({
+                account: a.id,
+                accountLabel: a.label,
+                config: a.authConfigId,
+                tool: t.tool,
+                toolkit: t.toolkit,
+                version: t.version,
+                input: hash(t.schema),
+                output: hash(t.output_schema),
+                hints: Array.isArray(t.effect_hints)
+                  ? t.effect_hints.filter(
+                      (x): x is string => typeof x === "string",
+                    )
+                  : [],
+              });
+            return;
+          }
+          for await (const page of catalogPages(
+            a.authConfigId,
+            a.slug,
+            undefined,
+            undefined,
+            JSON.stringify([l.org_id, r.user_id, r.agent_id]),
+          )) {
+            const rows = page.map((t) => {
+              const output = outputContract(t.output_parameters);
+              return {
+                tool: t.slug,
+                version: t.version,
+                schema: t.input_parameters,
+                output_schema: output.schema,
+                output_shape: output.shape,
+                hints: t.tags ?? [],
+                description: t.description ?? t.name,
+                scope: a.slug + "." + t.slug,
+              };
+            });
+            await db.query(
+              `insert into public.rt_tool_catalog(org_id,toolkit,tool,version,schema,output_schema,output_shape,effect_hints,description,scope)
         select $1,$2,tool,version,schema,output_schema,output_shape,hints,description,scope from jsonb_to_recordset($3::jsonb) as c(tool text,version text,schema jsonb,output_schema jsonb,output_shape text,hints jsonb,description text,scope text)
         on conflict(org_id,toolkit,tool,version) do nothing`,
-        [l.org_id, a.slug, JSON.stringify(rows)],
+              [l.org_id, a.slug, JSON.stringify(rows)],
+            );
+            for (const t of rows)
+              verified.push({
+                account: a.id,
+                accountLabel: a.label,
+                config: a.authConfigId,
+                tool: t.tool,
+                toolkit: a.slug,
+                version: t.version,
+                input: hash(t.schema as Json),
+                output: hash(t.output_schema as Json),
+                hints: t.hints,
+              });
+          }
+        }),
       );
-      for (const t of rows)
-        verified.push({
-          account: a.id,
-          accountLabel: a.label,
-          config: a.authConfigId,
-          tool: t.tool,
-          toolkit: a.slug,
-          version: t.version,
-          input: hash(t.schema as Json),
-          output: hash(t.output_schema as Json),
-          hints: t.hints,
-        });
     }
+    catalog = await loadCatalog(db, l.org_id);
   }
-  const catalog = await loadCatalog(db, l.org_id);
+  await populate(automation || shadow);
+  const prepareCapabilities = () =>
+    (prepared ??= span(db, l, "tool_retrieval", () => populate(true)).catch(
+      (error) => {
+        prepared = undefined;
+        throw error;
+      },
+    ));
   async function authority(org: string): Promise<Authority> {
     if (org !== l.org_id) throw new Error("Wrong organization");
     await verifyMember();
@@ -245,6 +343,7 @@ export async function liveServices(
     };
   }
   return {
+    prepareCapabilities,
     authority,
     gateway: openRouterTransport(process.env.OPENROUTER_API_KEY ?? ""),
     needsApproval: (a) => requiresSensitiveConfirmation(a.tool),
@@ -283,6 +382,9 @@ export async function liveServices(
     },
     provider: {
       async execute(c, effectIdentity) {
+        accountCache.invalidate(memberKey);
+        membership.invalidate(memberKey);
+        await verifyMember();
         const accountId = c.account!,
           args = c.args as Record<string, Json>,
           write = c.mode === "write";

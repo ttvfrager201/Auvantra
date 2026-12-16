@@ -1,3 +1,5 @@
+import { TurnPool } from "../src/lib/runtime/alex/worker-pool";
+import { span } from "../src/lib/runtime/timing";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { workerDatabase } from "../src/lib/workflows/services";
@@ -22,6 +24,7 @@ async function main() {
   process.on("SIGINT", () => {
     stopped = true;
   });
+  const turns = new TurnPool(4);
   let nextShadowCleanup = 0;
   while (!stopped) {
     if (Date.now() >= nextShadowCleanup) {
@@ -35,12 +38,8 @@ async function main() {
       continue;
     }
     process.send?.("poll-ok");
-    for (const job of result.data as {
-      org_id: string;
-      user_id: string;
-      id: string;
-    }[]) {
-      if (stopped) break;
+    turns.submit(result.data, async (job) => {
+      if (stopped) return;
       const db = memberDb(job.user_id);
       if (
         (
@@ -50,9 +49,9 @@ async function main() {
           )
         ).length
       )
-        continue;
+        return;
       const l = await claimTurn(db, job.org_id, job.id, worker);
-      if (!l) continue;
+      if (!l) return;
       let lost = false;
       const timer = setInterval(
         () =>
@@ -64,13 +63,15 @@ async function main() {
         10000,
       );
       try {
-        const services = await liveServices(db, l);
+        const services = await span(db, l, "services_setup", () =>
+          liveServices(db, l),
+        );
         while (
           !lost &&
           !stopped &&
           (await interactiveTick(db, l, services)) === "running"
         )
-          await delay(25);
+          await delay(0);
       } catch {
         await db
           .transaction(async (tx) => {
@@ -84,9 +85,10 @@ async function main() {
       } finally {
         clearInterval(timer);
       }
-    }
-    if (!stopped) await delay(250);
+    });
+    if (!stopped) await delay(50);
   }
+  await turns.drain();
 }
 main().catch(() => {
   console.error("Runtime chat worker stopped.");

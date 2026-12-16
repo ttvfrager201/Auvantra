@@ -218,6 +218,7 @@ export function route(
     (x) => x.score > 0,
   );
   if (matches.some((x) => x.row.type === "automation")) return "T3";
+  if (!tools.length && !workflows.length) return "T0";
   if (matches[0]?.row.type === "conversation") return "T0";
   if (
     matches.some((x) => x.row.type === "plan") &&

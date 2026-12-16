@@ -380,8 +380,12 @@ test("A2 lookup returns verified evidence in at most two model calls; all calls 
 });
 test("Explicit memory is confirmed from the human's message and committed with the answer", async (t) => {
   const f = await fixture(t, [], (g): Json =>
-    g.schema?.properties && "excerpt" in (g.schema.properties as object)
-      ? { excerpt: "I play piano" }
+    g.schema?.properties && "clauses" in (g.schema.properties as object)
+      ? {
+          clauses: g.messages.at(-1)!.content.includes("preferred instrument")
+            ? []
+            : [1],
+        }
       : { decision: "remember", text: "" },
   );
   await f.evaluate(
@@ -393,7 +397,7 @@ test("Explicit memory is confirmed from the human's message and committed with t
   const recalled = await memories(f.db, f.owner, "piano");
   assert.deepEqual(
     recalled.map((r) => [r.scope, r.text]),
-    [["user", "I play piano"]],
+    [["user", "Please remember that I play piano"]],
   );
   f.owner.conversation = randomUUID();
   await f.evaluate(
@@ -457,8 +461,8 @@ test("Free production ceilings fund conversation, private memory, a tool and a S
         return g.messages.some((m) => m.role === "tool")
           ? [control("finish")]
           : [native(g, "LOOKUP", { id: "abc" })];
-      if (g.schema?.properties && "excerpt" in (g.schema.properties as object))
-        return { excerpt: "I play piano" };
+      if (g.schema?.properties && "clauses" in (g.schema.properties as object))
+        return { clauses: [1] };
       return {
         decision: g.messages.at(-1)?.content.includes("piano")
           ? "remember"
@@ -1296,7 +1300,7 @@ test("A15 long context preserves decisions, recent verbatim roles and bounded hi
   const f = await fixture(
     t,
     [],
-    (g) => {
+    (g): Json | ToolCall[] => {
       if (g.messages[0].content.startsWith("Compress")) {
         compacted++;
         return {
@@ -1315,7 +1319,9 @@ test("A15 long context preserves decisions, recent verbatim roles and bounded hi
             x.role === "assistant" && x.content.includes("latest verbatim"),
         ),
       );
-      return [control("clarify", { field: "the intended report" })];
+      return g.schema
+        ? { decision: "clarify", text: "" }
+        : [control("clarify", { field: "the intended report" })];
     },
     undefined,
     2400,
@@ -1879,4 +1885,249 @@ test("list_capabilities returns a filtered page with no external dispatch", asyn
   });
   await f.evaluate(await f.start("lookup record"), "completed");
   assert.equal(f.external.length, 0);
+});
+
+for (const example of [
+  {
+    input: "my name is Ahmed, remember that I own Auvantra",
+    selected: [1, 2],
+    expected: ["my name is Ahmed", "remember that I own Auvantra"],
+  },
+  {
+    input: "Remember I own Auvantra; I prefer concise replies",
+    selected: [1, 2],
+    expected: ["Remember I own Auvantra", "I prefer concise replies"],
+  },
+  {
+    input: "Remember: I'm the co-founder of Auvantra",
+    selected: [1],
+    expected: ["Remember: I'm the co-founder of Auvantra"],
+  },
+  { input: "Remember", selected: [], expected: [] },
+  { input: "", selected: [], expected: [] },
+])
+  test("Private numbered memory: " + example.input, async (t) => {
+    let extracts = 0;
+    const f = await fixture(t, [], (g): Json => {
+      if (
+        g.schema?.properties &&
+        "clauses" in (g.schema.properties as object)
+      ) {
+        extracts++;
+        return { clauses: example.selected };
+      }
+      return { decision: "remember", text: "" };
+    });
+    const lease = await f.start(example.input);
+    assert.equal(
+      await f.drain(lease),
+      example.expected.length ? "completed" : "blocked",
+    );
+    const rows = await f.db.query<{ text: string; scope: string }>(
+      "select text,scope from public.rt_memory_items where org_id=$1 and source_run=$2 order by id",
+      [orgA, lease.id],
+    );
+    assert.deepEqual(
+      rows.map((r) => r.text).sort(),
+      [...example.expected].sort(),
+    );
+    assert.ok(rows.every((r) => r.scope === "user"));
+    assert.equal(extracts, example.expected.length ? 1 : 2);
+  });
+
+test("Invalid memory clause numbers get one automatic retry", async (t) => {
+  let extracts = 0;
+  const f = await fixture(t, [], (g): Json => {
+    if (g.schema?.properties && "clauses" in (g.schema.properties as object))
+      return { clauses: ++extracts === 1 ? [99] : [1] };
+    return { decision: "remember", text: "" };
+  });
+  assert.equal(
+    await f.drain(await f.start("Remember I own Auvantra")),
+    "completed",
+  );
+  assert.equal(extracts, 2);
+});
+
+test(
+  "Fake gateway latency benchmark",
+  { skip: process.env.RUNTIME_LATENCY_BENCH !== "1" },
+  async (t) => {
+    const { setTimeout: delay } = await import("node:timers/promises");
+    const metrics: Record<string, number[]> = {
+      hey_total: [],
+      hey_first_token: [],
+      read_total: [],
+    };
+    for (const kind of ["hey", "read"]) {
+      const f = await fixture(
+        t,
+        kind === "read" ? [lookup] : [],
+        (g) => {
+          if (g.schema)
+            return { decision: "discuss", text: "Hello! How can I help?" };
+          if (g.messages.some((m) => m.role === "tool"))
+            return "Verified record found.";
+          const name = g.tools.find((x) => x.name.startsWith("app_"))!.name;
+          return [{ id: "lookup", name, args: { id: "42" } }];
+        },
+        async () => {
+          await delay(250);
+          return {
+            summary: { successful: true, data: { id: "42", body: "record" } },
+          };
+        },
+      );
+      const generate = f.services.gateway!.generate.bind(f.services.gateway);
+      let first = 0;
+      f.services.gateway!.generate = async (g, signal, onText) => {
+        const reply = await generate(g, signal);
+        await delay(450);
+        if (g.stream) {
+          onText?.(reply.text.slice(0, -2));
+        }
+        await delay(1350);
+        if (g.stream) onText?.(reply.text.slice(-2));
+        return reply;
+      };
+      for (let sample = 0; sample < 20; sample++) {
+        f.owner.conversation = randomUUID();
+        first = 0;
+        const start = performance.now();
+        const lease = await f.start(
+          kind === "hey" ? "Hey" : "Look up record 42",
+        );
+        const response = stream(
+          f.db,
+          f.owner,
+          lease.id,
+          "0",
+          new Request("http://localhost/runtime-benchmark"),
+        );
+        const delivered = (async () => {
+          const reader = response.body!.getReader();
+          const decoder = new TextDecoder();
+          let buffer = "";
+          for (;;) {
+            const chunk = await reader.read();
+            if (chunk.done) break;
+            buffer += decoder.decode(chunk.value, { stream: true });
+            const lines = buffer.split("\n");
+            buffer = lines.pop()!;
+            for (const line of lines) {
+              const frame = JSON.parse(line);
+              if (frame.type === "delta" && frame.text && !first)
+                first = performance.now();
+            }
+          }
+        })();
+        assert.equal(await f.drain(lease), "completed");
+        await delivered;
+        const total = performance.now() - start;
+        metrics[kind === "hey" ? "hey_total" : "read_total"].push(total);
+        if (kind === "hey")
+          metrics.hey_first_token.push(first ? first - start : total);
+      }
+    }
+    const p95 = (xs: number[]) =>
+      Math.round(
+        [...xs].sort((a, b) => a - b)[Math.ceil(xs.length * 0.95) - 1],
+      );
+    const report = Object.fromEntries(
+      Object.entries(metrics).map(([name, values]) => [
+        name + "_p95_ms",
+        p95(values),
+      ]),
+    );
+    t.diagnostic(
+      JSON.stringify({
+        samples_per_kind: 20,
+        fake_model_first_ms: 450,
+        fake_model_total_ms: 1800,
+        fake_tool_ms: 250,
+        scope:
+          "enqueue, claim, interactive ticks, persistence and in-process HTTP stream consumption; excludes live service setup and network transit",
+        ...report,
+      }),
+    );
+    assert.ok(report.hey_total_p95_ms < 3000);
+    assert.ok(report.hey_first_token_p95_ms < 1500);
+    assert.ok(report.read_total_p95_ms < 10000);
+  },
+);
+
+test("Conversational tokens are visible before completion and final publication has no duplicate", async (t) => {
+  const f = await fixture(t, [], () => ({
+    decision: "discuss",
+    text: "Hello world",
+  }));
+  const original = f.services.gateway!.generate.bind(f.services.gateway);
+  let release!: () => void;
+  const gate = new Promise<void>((r) => {
+    release = r;
+  });
+  f.services.gateway!.generate = async (g, signal, onText) => {
+    const reply = await original(g, signal);
+    onText?.('{"decision":"discuss","text":"Hello');
+    await gate;
+    onText?.(' world"}');
+    return reply;
+  };
+  const lease = await f.start("Hey");
+  assert.ok(
+    (await frames(f.db, f.owner, lease.id, "0")).some(
+      (x) => x.data.type === "activity" && x.data.text === "Alex is responding",
+    ),
+  );
+  await f.once(lease);
+  const pending = f.once(lease);
+  let visible = false;
+  for (let i = 0; i < 100; i++) {
+    const rows = await frames(f.db, f.owner, lease.id, "0");
+    if (rows.some((x) => x.data.type === "delta" && x.data.text === "Hello")) {
+      visible = true;
+      break;
+    }
+    await new Promise((r) => setTimeout(r, 5));
+  }
+  release();
+  assert.equal(await pending, "completed");
+  assert.ok(visible);
+  const rows = await frames(f.db, f.owner, lease.id, "0");
+  assert.equal(
+    rows
+      .filter((x) => x.data.type === "delta")
+      .map((x) => (x.data.type === "delta" ? x.data.text : ""))
+      .join(""),
+    "Hello world",
+  );
+  const firstDelta = rows.find((x) => x.data.type === "delta")!;
+  const reconnected = await frames(f.db, f.owner, lease.id, firstDelta.id);
+  assert.equal(
+    reconnected
+      .filter((x) => x.data.type === "delta")
+      .map((x) => (x.data.type === "delta" ? x.data.text : ""))
+      .join(""),
+    " world",
+  );
+});
+
+test("Malformed private memory selection retries at most once", async (t) => {
+  let extracts = 0;
+  const f = await fixture(t, [], (g): Json => {
+    if (g.schema?.properties && "clauses" in (g.schema.properties as object)) {
+      extracts++;
+      return { clauses: ["one"] };
+    }
+    return { decision: "remember", text: "" };
+  });
+  assert.equal(
+    await f.drain(await f.start("Remember I own Auvantra")),
+    "blocked",
+  );
+  assert.equal(extracts, 2);
+  assert.equal(
+    (await f.db.query("select id from public.rt_memory_items")).length,
+    0,
+  );
 });

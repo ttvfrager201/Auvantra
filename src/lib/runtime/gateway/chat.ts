@@ -59,7 +59,7 @@ async function generate(b: Boundary, g: Generation, signal: AbortSignal) {
   try {
     return await Promise.race([
       b.transport.generate(g, signal, (delta) => {
-        if (!signal.aborted) b.onText?.(delta);
+        if (!signal.aborted && g.stream) b.onText?.(delta);
       }),
       interrupted,
     ]);
@@ -131,6 +131,7 @@ async function attempt(
   const timer = AbortSignal.timeout(p.config.timeoutMs);
   const signal = b.signal ? AbortSignal.any([b.signal, timer]) : timer;
   let observation: Observation;
+  const modelStart = performance.now();
   try {
     signal.throwIfAborted();
     const reply = await generate(b, g, signal);
@@ -174,7 +175,22 @@ async function attempt(
       usage: unknownUsage(),
     };
   }
-  await fenced(b.db, b.lease, (tx) => observe(tx, a, observation));
+  const modelMs = performance.now() - modelStart;
+  await fenced(b.db, b.lease, async (tx) => {
+    await observe(tx, a, observation);
+    await tx.query(
+      `insert into public.rt_events(org_id,run_id,type,data) select $1,$2,'timing',$3 where (select count(*) from public.rt_events where org_id=$1 and run_id=$2 and type='timing')<256`,
+      [
+        b.lease.org_id,
+        b.lease.id,
+        JSON.stringify({
+          stage: "model",
+          ms: Math.round(modelMs * 100) / 100,
+          ok: !observation.fault,
+        }),
+      ],
+    );
+  });
   return observation;
 }
 function valid(r: ChatInput, a: Answer) {
@@ -281,7 +297,8 @@ export async function chat(b: Boundary, r: ChatInput): Promise<Answer> {
     const a = result.answer;
     if (!a) throw new OutcomeUnknown();
     if (valid(r, a)) return a;
-    if (!r.schema || repairs++) throw new ProviderFault("invalid");
+    if (b.singleAttempt || !r.schema || repairs++)
+      throw new ProviderFault("invalid");
     messages.push(
       { role: "assistant", content: a.text, continuation: a.continuation },
       {

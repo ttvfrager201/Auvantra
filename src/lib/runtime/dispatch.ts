@@ -1,3 +1,4 @@
+import { span } from "./timing";
 import type { resolveAndBindAccountIdentifiers } from "../account-identifier-resolver";
 import { PayloadMismatch, validatePayload } from "./output-schema";
 import { validateToolArguments } from "../workflows/tool-contract";
@@ -24,6 +25,7 @@ import {
 } from "./validator";
 
 export interface Services {
+  prepareCapabilities?(): Promise<void>;
   checkAction?(
     action: Action,
     args: Record<string, Json>,
@@ -250,8 +252,10 @@ export async function dispatch(
       },
       {
         async execute(call, id) {
-          const result = await timed(timeout, (signal) =>
-            services.provider.execute({ ...call, signal }, id),
+          const result = await span(db, lease, "tool", () =>
+            timed(timeout, (signal) =>
+              services.provider.execute({ ...call, signal }, id),
+            ),
           );
           // Only the local store may mint artifact handles for provider data.
           let schemaWarning: string | undefined;

@@ -127,10 +127,41 @@ export async function claimTurn(
   id: string,
   worker: string,
 ) {
+  const claimStart = performance.now();
   const [lease] = await db.query<Lease>(
     "select * from public.rt_claim_run($1,$2,$3)",
     [org, worker, id],
   );
+  if (lease) {
+    await db.transaction(async (tx) => {
+      const { lockLease } = await import("../store");
+      await lockLease(tx, lease);
+      await tx.query(
+        "insert into public.rt_events(org_id,run_id,type,data) values($1,$2,'chat',$3)",
+        [
+          org,
+          id,
+          JSON.stringify({ type: "activity", text: "Alex is responding" }),
+        ],
+      );
+      await tx.query(
+        `insert into public.rt_events(org_id,run_id,type,data) select $1,$2,'timing',$3 where (select count(*) from public.rt_events where org_id=$1 and run_id=$2 and type='timing')<256`,
+        [
+          org,
+          id,
+          JSON.stringify({
+            stage: "claim",
+            ms: performance.now() - claimStart,
+            ok: true,
+          }),
+        ],
+      );
+      await tx.query(
+        `insert into public.rt_events(org_id,run_id,type,data) select $1,$2,'timing',jsonb_build_object('stage','job_pickup','ms',greatest(0,extract(epoch from clock_timestamp()-created_at)*1000),'ok',true) from public.rt_runs where org_id=$1 and id=$2 and (select count(*) from public.rt_events where org_id=$1 and run_id=$2 and type='timing')<256`,
+        [org, id],
+      );
+    });
+  }
   return lease;
 }
 export async function turnId(db: Queries, o: Owner, request: string) {

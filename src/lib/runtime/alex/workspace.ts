@@ -11,7 +11,10 @@ type Account = {
   capabilities: CapabilityInfo[];
   available: number;
 };
-const cache = new Map<string, { fingerprint: string; accounts: Account[] }>();
+const cache = new Map<
+  string,
+  { fingerprint: string; accounts: Account[]; until: number }
+>();
 
 export function workspaceCapabilities(
   org: string,
@@ -47,7 +50,8 @@ export function workspaceCapabilities(
   const key = JSON.stringify([org, user, agent]),
     fingerprint = hash([unique, descriptors]);
   const saved = cache.get(key);
-  if (saved?.fingerprint === fingerprint) return saved.accounts;
+  if (saved?.fingerprint === fingerprint && saved.until > Date.now())
+    return saved.accounts;
   const rows = unique.map((a) => {
     const available = descriptors
       .filter((t) => t.account === a.account && t.toolkit === a.toolkit)
@@ -66,7 +70,7 @@ export function workspaceCapabilities(
     };
   });
   if (!saved && cache.size >= 128) cache.delete(cache.keys().next().value!);
-  cache.set(key, { fingerprint, accounts: rows });
+  cache.set(key, { fingerprint, accounts: rows, until: Date.now() + 30000 });
   return rows;
 }
 
