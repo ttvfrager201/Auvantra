@@ -149,6 +149,7 @@ export async function context(
   request: string,
   objective: string,
   limit: number,
+  options: { defer?: boolean; onDeferred?: () => void } = {},
 ): Promise<Message[]> {
   const values = [o.org, o.user, o.conversation, request];
   const history = await b.db.query<History>(
@@ -200,6 +201,14 @@ export async function context(
     })),
     { role: "user", content: objective },
   ];
+  if (options.defer && bytes(messages(history.slice(prior))) > limit) {
+    options.onDeferred?.();
+    const recent = [...history.slice(prior)];
+    while (recent.length && bytes(messages(recent)) > limit) recent.shift();
+    if (bytes(messages(recent)) > limit)
+      throw new Error("Context budget exhausted");
+    return messages(recent);
+  }
   while (bytes(messages(history.slice(prior))) > limit) {
     const remaining = history.slice(prior);
     if (!remaining.length) throw new Error("Context budget exhausted");

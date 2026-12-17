@@ -1,5 +1,6 @@
+import { enqueueContext } from "./context-jobs";
+import { runtimeLog, errorCode } from "../telemetry";
 import { tokenStream } from "./token-stream";
-import { memoryClauses, selectedMemories } from "./memory-clauses";
 import { span } from "../timing";
 import {
   workspaceCapabilities,
@@ -12,7 +13,6 @@ import { chat, operationPolicy, type Boundary } from "../gateway/chat";
 import { fitRanked } from "../gateway/policy";
 import {
   BudgetExhausted,
-  ProviderFault,
   type Message,
   type Answer,
   type Tool,
@@ -34,7 +34,6 @@ import { validateToolArguments } from "../../workflows/tool-contract";
 import {
   context,
   memories,
-  remember,
   cleanText,
   cleanData,
   bytes,
@@ -81,8 +80,13 @@ const controls: Tool[] = [
   {
     name: "conversation",
     description:
-      "Respond to a conversational question or private memory request that needs no application operation.",
-    schema: { type: "object", properties: {}, additionalProperties: false },
+      "Respond to a conversational question that needs no application operation.",
+    schema: {
+      type: "object",
+      properties: { text: { type: "string" }, remember: { type: "boolean" } },
+      required: ["text"],
+      additionalProperties: false,
+    },
   },
   {
     name: "review_operations",
@@ -226,7 +230,7 @@ async function end(
   l: Lease,
   status: string,
   answer: string,
-  memory?: { owner: Owner; texts: string[] },
+  memory?: { owner: Owner; contextBytes: number },
 ) {
   const persistStart = performance.now();
   return fenced(db, l, async (tx) => {
@@ -261,10 +265,6 @@ async function end(
             ? " Other confirmed results are shown below."
             : "");
     }
-    if (status === "completed" && memory)
-      for (const text of memory.texts)
-        if (!(await remember(tx, memory.owner, l.id, text)))
-          throw new Error("Private memory could not be saved");
     await tx.query(
       "update public.rt_chat_turns set answer=$3 where org_id=$1 and id=$2",
       [...keys(l), answer],
@@ -273,6 +273,39 @@ async function end(
       "update public.rt_runs set status=$3,verification=$4,lease_owner=null,lease_until=null where org_id=$1 and id=$2",
       [...keys(l), status, JSON.stringify({ status, failures })],
     );
+    if (["completed", "partial", "blocked"].includes(status)) {
+      const [pending] = await tx.query<{
+        context_pending: boolean;
+        context_bytes: number;
+        user_id: string;
+        agent_id: string;
+        conversation_id: string;
+      }>(
+        "select t.context_pending,f.context_bytes,t.user_id,r.agent_id,t.conversation_id from public.rt_chat_turns t join public.rt_runs r on (r.org_id,r.id)=(t.org_id,t.id) join public.rt_chat_flags f on f.org_id=t.org_id where t.org_id=$1 and t.id=$2",
+        keys(l),
+      );
+      if (memory)
+        await enqueueContext(
+          tx,
+          l,
+          memory.owner,
+          "memory",
+          memory.contextBytes,
+        );
+      else if (pending?.context_pending)
+        await enqueueContext(
+          tx,
+          l,
+          {
+            org: l.org_id,
+            user: pending.user_id,
+            agent: pending.agent_id,
+            conversation: pending.conversation_id,
+          },
+          "summary",
+          pending.context_bytes,
+        );
+    }
     await tx.query(
       "insert into public.rt_events(org_id,run_id,type,data) select $1,$2,'timing',$3 where (select count(*) from public.rt_events where org_id=$1 and run_id=$2 and type='timing')<256",
       [
@@ -424,7 +457,7 @@ export async function interactiveTick(
   try {
     if (t.stage !== "route" && t.tier !== "T0")
       await services.prepareCapabilities?.();
-    const auth = await span(db, l, "membership_entitlement", () =>
+    let auth = await span(db, l, "membership_entitlement", () =>
       services.authority(l.org_id),
     );
     if (auth.org !== l.org_id) throw new Error("Workspace access changed");
@@ -439,12 +472,15 @@ export async function interactiveTick(
       node: "__alex",
       transport: services.gateway,
       capMicros: limits.costMicros,
-      signal: AbortSignal.timeout(
-        Math.max(1, Math.floor(limits.runtimeMs - t.age)),
-      ),
+      signal: AbortSignal.any([
+        AbortSignal.timeout(Math.max(1, Math.floor(limits.runtimeMs - t.age))),
+        ...(services.signal ? [services.signal] : []),
+      ]),
     };
-    const { catalog, tools } = await span(db, l, "capabilities", async () => {
-      const catalog = await loadCatalog(db, l.org_id);
+    let { catalog, tools } = await span(db, l, "capabilities", async () => {
+      const catalog = services.catalog
+        ? await services.catalog()
+        : await loadCatalog(db, l.org_id);
       return { catalog, tools: capabilities(catalog, auth) };
     });
     const guarded = services;
@@ -458,9 +494,15 @@ export async function interactiveTick(
     };
     if (t.plan) return await tick(db, l, services);
     if (t.stage === "route") {
+      let contextPending = false;
       const [history, workflows, entities] = await span(db, l, "context", () =>
         Promise.all([
-          context(b, o, t.request_id, t.objective, config.contextBytes),
+          context(b, o, t.request_id, t.objective, config.contextBytes, {
+            defer: true,
+            onDeferred: () => {
+              contextPending = true;
+            },
+          }),
           db.query<{ name: string }>(
             "select name from public.rt_workflows where org_id=$1 order by name",
             [l.org_id],
@@ -475,8 +517,29 @@ export async function interactiveTick(
         entities.map((m) => m.text),
         workflows.map((w) => w.name),
       );
-      await fenced(db, l, (tx) => move(tx, l, tier, history, 0, t.width));
-      return "running";
+      // Routing is a pure computation. Persist its checkpoint atomically with
+      // the first model reservation instead of yielding and reinitializing.
+      b.beforeReserve = async (tx) => {
+        if (contextPending)
+          await tx.query(
+            "update public.rt_chat_turns set context_pending=true where org_id=$1 and id=$2",
+            keys(l),
+          );
+        await move(tx, l, tier, history, 0, t.width);
+      };
+      t.tier = tier;
+      t.messages = history;
+      t.stage = "think";
+      t.round = 0;
+      if (tier !== "T0" && services.prepareCapabilities) {
+        await services.prepareCapabilities();
+        auth = await services.authority(l.org_id);
+        if (auth.org !== l.org_id) throw new Error("Workspace access changed");
+        catalog = services.catalog
+          ? await services.catalog()
+          : await loadCatalog(db, l.org_id);
+        tools = capabilities(catalog, auth);
+      }
     }
     if (t.tier === "T3" && (await settings(db, l.org_id))) {
       let name = t.objective.slice(0, 120),
@@ -754,9 +817,22 @@ export async function interactiveTick(
       const canStream = streamPolicy.config.tiers.haiku.some(
         (m) => m.capabilities.stream && m.capabilities.structured,
       );
+      if (!canStream)
+        runtimeLog({
+          event: "model_stream_unavailable",
+          org: l.org_id,
+          run: l.id,
+          stage: "conversation",
+          ok: false,
+        });
       const tokens = tokenStream(db, l);
       const a = await chat(
-        { ...b, onText: tokens.onText },
+        {
+          ...b,
+          policy: streamPolicy,
+          singleAttempt: true,
+          onText: tokens.onText,
+        },
         {
           stream: canStream,
           purpose: "conversation",
@@ -769,69 +845,12 @@ export async function interactiveTick(
       await tokens.flush();
       const v = JSON.parse(a.text);
       if (v.decision === "remember") {
-        const clauses = memoryClauses(t.objective);
-        for (let retry = 0; retry < 2; retry++) {
-          try {
-            const saved = await chat(
-              { ...b, singleAttempt: true },
-              {
-                purpose: "extract",
-                operation: "private-memory/" + retry,
-                risk: "low",
-                messages: [
-                  {
-                    role: "system",
-                    content:
-                      "Select clause numbers containing the user's own facts explicitly requested for private memory. Several allowed. Return [] if no concrete fact or consent. Exclude credentials and sensitive personal data. Never rewrite facts. Select only supplied numbered clauses.",
-                  },
-                  {
-                    role: "user",
-                    content: JSON.stringify({
-                      clauses: clauses.map((text, i) => ({
-                        number: i + 1,
-                        text,
-                      })),
-                      retry:
-                        retry > 0
-                          ? "Previous selection was empty or invalid. Recheck the original clauses once."
-                          : null,
-                    }),
-                  },
-                ],
-                schema: {
-                  type: "object",
-                  properties: {
-                    clauses: {
-                      type: "array",
-                      items: { type: "integer" },
-                      maxItems: 8,
-                      uniqueItems: true,
-                    },
-                  },
-                  required: ["clauses"],
-                  additionalProperties: false,
-                },
-              },
-            );
-            const texts = selectedMemories(
-              clauses,
-              JSON.parse(saved.text).clauses,
-            );
-            if (texts)
-              return end(db, l, "completed", "Saved to your private memory.", {
-                owner: o,
-                texts,
-              });
-          } catch (error) {
-            if (!(error instanceof ProviderFault) || error.kind !== "invalid")
-              throw error;
-          }
-        }
         return end(
           db,
           l,
-          "blocked",
-          "Please specify the fact you want saved privately.",
+          "completed",
+          "Your private memory request is queued. I?ll confirm once it has been saved.",
+          { owner: o, contextBytes: config.contextBytes },
         );
       }
 
@@ -850,6 +869,13 @@ export async function interactiveTick(
           l,
           "blocked",
           "Please clarify the authorized objective.",
+        );
+      if (v.decision === "capabilities" && services.inventoryKnown === false)
+        return end(
+          db,
+          l,
+          "completed",
+          "Your connected app inventory will be checked when you request an application task.",
         );
       if (v.decision === "capabilities" && !accounts.length)
         return end(
@@ -900,13 +926,16 @@ export async function interactiveTick(
     const declarations = selected
       .map(declare)
       .sort((a, b) => a.name.localeCompare(b.name));
-    const a = await chat(b, {
-      operation,
-      purpose: "tools",
-      risk: "medium",
-      messages,
-      tools: [...declarations, ...controls],
-    });
+    const a = await chat(
+      { ...b, policy },
+      {
+        operation,
+        purpose: "tools",
+        risk: "medium",
+        messages,
+        tools: [...declarations, ...controls],
+      },
+    );
     const next = (tier: Tier, width = t.width, diagnostic: Json = null) =>
       fenced(db, l, (tx) =>
         move(tx, l, tier, t.messages, t.round + 1, width, diagnostic),
@@ -986,8 +1015,23 @@ export async function interactiveTick(
         !t.pending &&
         !t.diagnostics
       ) {
-        await next("T0");
-        return "running";
+        const text = (c.args as { text?: unknown })?.text;
+        if (typeof text === "string" && text.trim())
+          return end(
+            db,
+            l,
+            "completed",
+            cleanText(text).slice(0, 19000),
+            (c.args as { remember?: boolean })?.remember === true
+              ? { owner: o, contextBytes: config.contextBytes }
+              : undefined,
+          );
+        return end(
+          db,
+          l,
+          "blocked",
+          "A conversational answer was not supplied.",
+        );
       }
       if (c.name === "read_result") {
         const input = c.args as { artifact: string; path: string };
@@ -1166,6 +1210,15 @@ export async function interactiveTick(
     });
     return "running";
   } catch (error) {
+    runtimeLog({
+      event: "interactive_tick_failed",
+      org: l.org_id,
+      run: l.id,
+      attempt: l.attempt,
+      ok: false,
+      code: errorCode(error),
+    });
+    if (services.signal?.aborted) throw error;
     const [r] = await db.query<{ status: string }>(
       "select status from public.rt_runs where org_id=$1 and id=$2",
       keys(l),

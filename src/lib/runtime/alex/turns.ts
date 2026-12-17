@@ -1,3 +1,4 @@
+import { runtimeLog } from "../telemetry";
 import { setTimeout as delay } from "node:timers/promises";
 import type { Db, Queries } from "../db";
 import { LimitsSchema, type Limits } from "../plan";
@@ -234,6 +235,8 @@ export function stream(
     handoff && !sse && request.headers.get("prefer") === "respond-async"
       ? Date.now() + handoff.afterMs
       : Infinity;
+  const streamStart = performance.now();
+  let firstDelta = false;
   let cursor = after;
   let observed = false;
   return new Response(
@@ -245,6 +248,17 @@ export function stream(
             if (batch.length) {
               for (const row of batch) {
                 cursor = row.id;
+                if (!firstDelta && row.data.type === "delta" && row.data.text) {
+                  firstDelta = true;
+                  runtimeLog({
+                    event: "stream_first_delta",
+                    org: o.org,
+                    run: id,
+                    channel: "http",
+                    ok: true,
+                    ms: performance.now() - streamStart,
+                  });
+                }
                 const data = JSON.stringify(row.data);
                 out.enqueue(
                   encoder.encode(

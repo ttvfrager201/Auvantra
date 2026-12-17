@@ -1,3 +1,4 @@
+import { processContextJob } from "../../src/lib/runtime/alex/context-jobs";
 import outputFixtures from "./fixtures/tool-responses.json";
 import { FakeComposio } from "./fakes";
 import { capabilities } from "../../src/lib/runtime/alex/router";
@@ -277,6 +278,18 @@ async function fixture(
     }
     throw new Error("Unbounded run");
   }
+  async function background(source: Lease) {
+    const jobs = await db.query<{ id: string }>(
+      "select id from public.rt_context_jobs where org_id=$1 and source_run=$2",
+      [orgA, source.id],
+    );
+    for (const job of jobs) {
+      const lease = await claimTurn(db, orgA, job.id, "context-worker");
+      assert.ok(lease);
+      await processContextJob(db, lease, services.gateway!);
+    }
+    return jobs.map((j) => j.id);
+  }
   async function evaluate(l: Lease, expected: string, clarification = false) {
     const state = await drain(l);
     assert.equal(state, expected);
@@ -319,6 +332,7 @@ async function fixture(
     once,
     drain,
     evaluate,
+    background,
   };
 }
 const args = (t: CatalogTool, v: Record<string, Json>) => ({
@@ -388,10 +402,11 @@ test("Explicit memory is confirmed from the human's message and committed with t
         }
       : { decision: "remember", text: "" },
   );
-  await f.evaluate(
-    await f.start("Please remember that I play piano"),
-    "completed",
-  );
+  const firstMemory = await f.start("Please remember that I play piano");
+  await f.evaluate(firstMemory, "completed");
+  assert.equal(f.calls.length, 1);
+  assert.equal((await memories(f.db, f.owner, "piano")).length, 0);
+  await f.background(firstMemory);
   assert.equal(f.external.length, 0);
   assert.equal(f.calls.length, 2);
   const recalled = await memories(f.db, f.owner, "piano");
@@ -400,10 +415,9 @@ test("Explicit memory is confirmed from the human's message and committed with t
     [["user", "Please remember that I play piano"]],
   );
   f.owner.conversation = randomUUID();
-  await f.evaluate(
-    await f.start("Please remember my preferred instrument"),
-    "blocked",
-  );
+  const emptyMemory = await f.start("Please remember my preferred instrument");
+  await f.evaluate(emptyMemory, "completed");
+  await f.background(emptyMemory);
   assert.equal((await memories(f.db, f.owner, "piano")).length, 1);
 });
 test("A large irrelevant schema cannot prevent a funded lookup using an intact ranked tool", async (t) => {
@@ -499,7 +513,9 @@ test("Free production ceilings fund conversation, private memory, a tool and a S
     "Plan dependencies then lookup record abc",
   ]) {
     f.owner.conversation = randomUUID();
-    await f.evaluate(await f.start(objective), "completed");
+    const lease = await f.start(objective);
+    await f.evaluate(lease, "completed");
+    await f.background(lease);
   }
   assert.equal(f.external.length, 2);
   assert.ok(
@@ -1312,7 +1328,6 @@ test("A15 long context preserves decisions, recent verbatim roles and bounded hi
           outcomes: [],
         };
       }
-      assert.ok(JSON.stringify(g.messages).includes(preference));
       assert.ok(
         g.messages.some(
           (x) =>
@@ -1347,6 +1362,9 @@ test("A15 long context preserves decisions, recent verbatim roles and bounded hi
     );
   const l = await f.start("reports");
   await f.evaluate(l, "blocked", true);
+  assert.equal(compacted, 0);
+  assert.equal(f.calls.length, 1);
+  await f.background(l);
   assert.ok(compacted > 0);
   const [t1] = await f.db.query<{ messages: Json }>(
     "select messages from public.rt_chat_turns where id=$1",
@@ -1919,10 +1937,9 @@ for (const example of [
       return { decision: "remember", text: "" };
     });
     const lease = await f.start(example.input);
-    assert.equal(
-      await f.drain(lease),
-      example.expected.length ? "completed" : "blocked",
-    );
+    assert.equal(await f.drain(lease), "completed");
+    assert.equal(extracts, 0);
+    await f.background(lease);
     const rows = await f.db.query<{ text: string; scope: string }>(
       "select text,scope from public.rt_memory_items where org_id=$1 and source_run=$2 order by id",
       [orgA, lease.id],
@@ -1946,6 +1963,11 @@ test("Invalid memory clause numbers get one automatic retry", async (t) => {
     await f.drain(await f.start("Remember I own Auvantra")),
     "completed",
   );
+  const [source] = await f.db.query<Lease>(
+    "select * from public.rt_runs where org_id=$1 and kind='interactive'",
+    [orgA],
+  );
+  await f.background(source);
   assert.equal(extracts, 2);
 });
 
@@ -2079,7 +2101,6 @@ test("Conversational tokens are visible before completion and final publication 
       (x) => x.data.type === "activity" && x.data.text === "Alex is responding",
     ),
   );
-  await f.once(lease);
   const pending = f.once(lease);
   let visible = false;
   for (let i = 0; i < 100; i++) {
@@ -2123,11 +2144,56 @@ test("Malformed private memory selection retries at most once", async (t) => {
   });
   assert.equal(
     await f.drain(await f.start("Remember I own Auvantra")),
-    "blocked",
+    "completed",
   );
+  const [source] = await f.db.query<Lease>(
+    "select * from public.rt_runs where org_id=$1 and kind='interactive'",
+    [orgA],
+  );
+  await f.background(source);
   assert.equal(extracts, 2);
   assert.equal(
     (await f.db.query("select id from public.rt_memory_items")).length,
     0,
   );
+});
+
+test("A recalled entity alone does not route ordinary conversation through native tools", async (t) => {
+  const f = await fixture(t, [lookup], () => ({
+    decision: "discuss",
+    text: "Hello Ahmed",
+  }));
+  const first = await f.start("Hey");
+  assert.equal(await f.drain(first), "completed");
+  await remember(f.db, f.owner, first.id, "Ahmed prefers concise answers");
+  f.owner.conversation = randomUUID();
+  const before = f.calls.length;
+  const lease = await f.start("Ahmed");
+  assert.equal(await f.drain(lease), "completed");
+  assert.equal(f.calls.length - before, 1);
+  assert.equal(f.external.length, 0);
+});
+
+test("Memory extraction starts after foreground completion and survives response disconnection", async (t) => {
+  const f = await fixture(t, [], (g): Json =>
+    g.schema?.properties && "clauses" in (g.schema.properties as object)
+      ? { clauses: [1] }
+      : { decision: "remember", text: "" },
+  );
+  const lease = await f.start("Remember that I own Auvantra");
+  assert.equal(await f.drain(lease), "completed");
+  assert.equal(f.calls.length, 1);
+  assert.ok(
+    (await frames(f.db, f.owner, lease.id, "0")).some(
+      (x) => x.data.type === "done",
+    ),
+  );
+  assert.equal((await memories(f.db, f.owner, "Auvantra")).length, 0);
+  const [budget] = await f.db.query<{ cap: number }>(
+    "select (r.budget->>'costMicros')::int cap from public.rt_context_jobs j join public.rt_runs r on (r.org_id,r.id)=(j.org_id,j.id) where j.org_id=$1 and j.source_run=$2",
+    [orgA, lease.id],
+  );
+  assert.equal(budget.cap, limits.costMicros - 2);
+  await f.background(lease);
+  assert.equal((await memories(f.db, f.owner, "Auvantra")).length, 1);
 });

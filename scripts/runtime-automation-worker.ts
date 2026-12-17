@@ -1,3 +1,9 @@
+import { leaseGuard } from "../src/lib/runtime/lease-guard";
+import {
+  runtimeLog,
+  errorCode,
+  withRuntimeTrace,
+} from "../src/lib/runtime/telemetry";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { workerDatabase } from "../src/lib/workflows/services";
@@ -27,6 +33,11 @@ async function main() {
   while (!stopped) {
     const { data, error } = await directory.rpc("rt_automation_jobs");
     if (error) {
+      runtimeLog({
+        event: "automation_poll_failed",
+        ok: false,
+        code: errorCode(error),
+      });
       await delay(2000);
       continue;
     }
@@ -38,74 +49,98 @@ async function main() {
       kind: string;
     }[]) {
       if (stopped) break;
-      try {
-        const db = memberDb(j.user_id);
-        if (
-          (
-            await db.query(
-              "select org_id from public.rt_rollout where org_id=$1 and halted",
-              [j.org_id],
-            )
-          ).length
-        )
-          continue;
-        if (j.kind === "held-event") {
-          await resumeHeldEvent(
-            db,
-            { org: j.org_id, user: j.user_id, agent: "" },
-            j.id,
-          );
-          continue;
-        }
-        if (j.kind === "schedule") {
-          await scheduleDue(
-            db,
-            { org: j.org_id, user: j.user_id, agent: "" },
-            j.id,
-          );
-          continue;
-        }
-        const l = await claimTurn(db, j.org_id, j.id, worker);
-        if (!l) continue;
-        let lost = false;
-        const timer = setInterval(
-          () =>
-            void heartbeat(db, l)
-              .then(() => process.send?.("poll-ok"))
-              .catch(() => {
-                lost = true;
-              }),
-          10000,
-        );
+      await withRuntimeTrace({ org: j.org_id, run: j.id, worker }, async () => {
         try {
-          const services = await liveServices(db, l, true);
-          while (
-            !stopped &&
-            !lost &&
-            (await runTick(db, l, services)) === "running"
+          const db = memberDb(j.user_id);
+          if (
+            (
+              await db.query(
+                "select org_id from public.rt_rollout where org_id=$1 and halted",
+                [j.org_id],
+              )
+            ).length
           )
-            await delay(25);
-        } catch {
-          await db
-            .transaction(async (tx) => {
-              await lockLease(tx, l);
-              await tx.query(
-                "update public.rt_runs set status='blocked',lease_owner=null,lease_until=null where org_id=$1 and id=$2",
-                [l.org_id, l.id],
+            return;
+          if (j.kind === "held-event") {
+            await resumeHeldEvent(
+              db,
+              { org: j.org_id, user: j.user_id, agent: "" },
+              j.id,
+            );
+            return;
+          }
+          if (j.kind === "schedule") {
+            await scheduleDue(
+              db,
+              { org: j.org_id, user: j.user_id, agent: "" },
+              j.id,
+            );
+            return;
+          }
+          const l = await claimTurn(db, j.org_id, j.id, worker);
+          if (!l) return;
+          const guard = leaseGuard(l, async () => {
+            await heartbeat(memberDb(j.user_id, "control"), l);
+            process.send?.("poll-ok");
+          });
+          try {
+            const services = await liveServices(db, l, true);
+            services.signal = guard.signal;
+            while (
+              !stopped &&
+              !guard.signal.aborted &&
+              (await runTick(db, l, services)) === "running"
+            )
+              await delay(25);
+          } catch (error) {
+            runtimeLog({
+              event: "worker_turn_failed",
+              org: l.org_id,
+              run: l.id,
+              attempt: l.attempt,
+              ok: false,
+              code: errorCode(error),
+            });
+            await db
+              .transaction(async (tx) => {
+                await lockLease(tx, l);
+                await tx.query(
+                  "update public.rt_runs set status='blocked',lease_owner=null,lease_until=null where org_id=$1 and id=$2",
+                  [l.org_id, l.id],
+                );
+              })
+              .catch((error) =>
+                runtimeLog({
+                  event: "worker_recovery_failed",
+                  org: l.org_id,
+                  run: l.id,
+                  attempt: l.attempt,
+                  ok: false,
+                  code: errorCode(error),
+                }),
               );
-            })
-            .catch(() => {});
-        } finally {
-          clearInterval(timer);
+          } finally {
+            await guard.stop();
+          }
+        } catch (error) {
+          runtimeLog({
+            event: "automation_job_failed",
+            org: j.org_id,
+            run: j.id,
+            ok: false,
+            code: errorCode(error),
+          });
         }
-      } catch {
-        console.error("Automation polling item deferred.");
-      }
+      });
     }
     await delay(500);
   }
 }
-main().catch(() => {
-  console.error("Automation worker stopped.");
+main().catch((error) => {
+  runtimeLog({
+    event: "automation_worker_failed",
+    ok: false,
+    code: errorCode(error),
+  });
   process.exitCode = 1;
 });

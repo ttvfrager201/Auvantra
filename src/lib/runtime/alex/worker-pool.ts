@@ -1,3 +1,4 @@
+import { runtimeLog, errorCode } from "../telemetry";
 export interface ChatJob {
   org_id: string;
   user_id: string;
@@ -32,7 +33,15 @@ export class TurnPool {
       const job = groups.get(org)![0];
       const done = Promise.resolve()
         .then(() => run(job))
-        .catch(() => {})
+        .catch((error) =>
+          runtimeLog({
+            event: "worker_job_failed",
+            org: job.org_id,
+            run: job.id,
+            ok: false,
+            code: errorCode(error),
+          }),
+        )
         .finally(() => {
           this.active.delete(job.id);
         });

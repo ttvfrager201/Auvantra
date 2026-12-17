@@ -1,3 +1,4 @@
+import { runtimeLog, errorCode } from "../telemetry";
 import type { Db } from "../db";
 import { lockLease, type Lease } from "../store";
 import { cleanText } from "./context";
@@ -26,7 +27,11 @@ export function conversationPrefix(input: string): string {
       }
     }
     // Incomplete escape/unicode sequences are withheld until the next chunk.
-    for (let end = input.length; end > start; end--) {
+    for (
+      let end = input.length;
+      end > Math.max(start, input.length - 6);
+      end--
+    ) {
       try {
         return {
           text: JSON.parse(input.slice(start, end) + '"'),
@@ -62,29 +67,21 @@ export function conversationPrefix(input: string): string {
 
 export function tokenStream(db: Db, lease: Lease) {
   let buffer = "",
+    desired = "",
     emitted = "",
     count = 0;
-  let pending = Promise.resolve();
-  return {
-    onText(delta: string) {
-      if (buffer.length + delta.length > 24000) return;
-      buffer += delta;
-      const text = conversationPrefix(buffer).slice(0, 19000);
-      if (
-        count >= 128 ||
-        !text.startsWith(emitted) ||
-        text === emitted ||
-        cleanText(text) !== text
-      )
-        return;
-      const suffix = text.slice(emitted.length);
-      emitted = text;
-      count++;
-      pending = pending.then(() =>
-        db.transaction(async (tx) => {
+  let writing: Promise<void> | undefined;
+  let failure: unknown;
+  const drain = () => {
+    if (writing || failure || desired === emitted || count >= 64) return;
+    writing = (async () => {
+      while (desired !== emitted && count < 64) {
+        const next = desired,
+          suffix = next.slice(emitted.length);
+        await db.transaction(async (tx) => {
           await lockLease(tx, lease);
           await tx.query(
-            `insert into public.rt_events(org_id,run_id,type,data) values($1,$2,'chat',$3)`,
+            "insert into public.rt_events(org_id,run_id,type,data) values($1,$2,'chat',$3)",
             [
               lease.org_id,
               lease.id,
@@ -95,11 +92,40 @@ export function tokenStream(db: Db, lease: Lease) {
               }),
             ],
           );
-        }),
-      );
-      // Attach a handler immediately; flush still propagates lease loss.
-      void pending.catch(() => {});
+        });
+        emitted = next;
+        count++;
+      }
+    })()
+      .catch((error) => {
+        failure = error;
+        runtimeLog({
+          event: "stream_write_failed",
+          org: lease.org_id,
+          run: lease.id,
+          ok: false,
+          code: errorCode(error),
+        });
+      })
+      .finally(() => {
+        writing = undefined;
+      });
+  };
+  return {
+    onText(delta: string) {
+      if (buffer.length + delta.length > 24000 || failure) return;
+      buffer += delta;
+      const text = conversationPrefix(buffer).slice(0, 19000);
+      if (!text.startsWith(desired) || cleanText(text) !== text) return;
+      desired = text;
+      drain();
     },
-    flush: () => pending,
+    async flush() {
+      do {
+        drain();
+        await writing;
+      } while (!failure && desired !== emitted && count < 64);
+      if (failure) throw failure;
+    },
   };
 }

@@ -134,6 +134,15 @@ export async function harness(
       "utf8",
     ),
   );
+  await lite.exec(
+    await readFile(
+      new URL(
+        "../../supabase/migrations/20261216235733_runtime_v2_worker_recovery_context.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
   const db = pgliteDb(lite);
   await db.query("insert into auth.users values($1),($2)", [userA, userB]);
   await db.query("insert into public.organizations values ($1,1),($2,1)", [

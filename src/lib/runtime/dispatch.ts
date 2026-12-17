@@ -25,6 +25,9 @@ import {
 } from "./validator";
 
 export interface Services {
+  signal?: AbortSignal;
+  inventoryKnown?: boolean;
+  catalog?(): Promise<CatalogTool[]>;
   prepareCapabilities?(): Promise<void>;
   checkAction?(
     action: Action,
@@ -254,7 +257,15 @@ export async function dispatch(
         async execute(call, id) {
           const result = await span(db, lease, "tool", () =>
             timed(timeout, (signal) =>
-              services.provider.execute({ ...call, signal }, id),
+              services.provider.execute(
+                {
+                  ...call,
+                  signal: services.signal
+                    ? AbortSignal.any([signal, services.signal])
+                    : signal,
+                },
+                id,
+              ),
             ),
           );
           // Only the local store may mint artifact handles for provider data.

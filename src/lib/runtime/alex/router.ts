@@ -48,15 +48,17 @@ export function ranked<T>(
     .sort((a, b) => b.score - a.score);
 }
 export function capabilities(catalog: CatalogTool[], auth: Authority) {
+  const indexed = new Map(
+    catalog.map((t) => [JSON.stringify([t.toolkit, t.tool, t.version]), t]),
+  );
+  const scopes = new Set(auth.scopes);
   return auth.grants
     .flatMap((grant) => {
-      const tool = catalog.find(
-        (t) =>
-          t.toolkit === grant.toolkit &&
-          t.tool === grant.tool &&
-          t.version === grant.version &&
-          auth.scopes.includes(t.scope),
+      const candidate = indexed.get(
+        JSON.stringify([grant.toolkit, grant.tool, grant.version]),
       );
+      const tool =
+        candidate && scopes.has(candidate.scope) ? candidate : undefined;
       if (!tool) return [];
       return [
         {
@@ -230,7 +232,6 @@ export function route(
       (x) =>
         x.row.type === "tool" ||
         x.row.type === "workflow" ||
-        x.row.type === "entity" ||
         (x.row.type === "followup" && history.length && tools.length),
     )
   )

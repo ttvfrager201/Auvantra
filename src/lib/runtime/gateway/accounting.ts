@@ -1,3 +1,4 @@
+import { flushTimings } from "../timing";
 import type { Db, Queries } from "../db";
 import { lockLease, type Lease } from "../store";
 import { tokenCredits } from "../../usage-reservations";
@@ -357,6 +358,8 @@ export async function reconcileBilling(
 export function fenced<T>(db: Db, l: Lease, work: (tx: Queries) => Promise<T>) {
   return db.transaction(async (tx) => {
     await lockLease(tx, l);
-    return work(tx);
+    const result = await work(tx);
+    await flushTimings(tx, db, l);
+    return result;
   });
 }

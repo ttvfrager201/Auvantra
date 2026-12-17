@@ -1,5 +1,6 @@
+import { runtimeLog } from "../telemetry";
 import { validateToolArguments } from "../../workflows/tool-contract";
-import type { Db } from "../db";
+import type { Db, Queries } from "../db";
 import type { Lease } from "../store";
 import { hash, type Json } from "../effects";
 import {
@@ -41,6 +42,8 @@ export interface Boundary {
   signal?: AbortSignal;
   capMicros?: number;
   singleAttempt?: boolean;
+  policy?: Policy;
+  beforeReserve?(tx: Queries): Promise<void>;
   onText?: (s: string) => void;
 }
 
@@ -83,8 +86,9 @@ async function attempt(
       "The estimated maximum charge exceeds the operation spending cap",
     );
   const dispatchHash = hash(JSON.parse(JSON.stringify(g)) as Json);
-  const a = await fenced(b.db, b.lease, (tx) =>
-    reserve(tx, b.lease, i, p, {
+  const a = await fenced(b.db, b.lease, async (tx) => {
+    await b.beforeReserve?.(tx);
+    return reserve(tx, b.lease, i, p, {
       kind: "model",
       upper: bound.upper,
       tokens: bound.tokens,
@@ -93,8 +97,8 @@ async function attempt(
       dispatchHash,
       endpoint: g.model.endpoint,
       cap: b.capMicros,
-    }),
-  );
+    });
+  });
   // Reconstruct the same choice after budget degradation or a fallback.
   if (
     a.dispatch_hash !== dispatchHash ||
@@ -176,6 +180,15 @@ async function attempt(
     };
   }
   const modelMs = performance.now() - modelStart;
+  runtimeLog({
+    event: "provider_latency",
+    org: b.lease.org_id,
+    run: b.lease.id,
+    attempt: b.lease.attempt,
+    operation: "model",
+    ms: modelMs,
+    ok: !observation.fault,
+  });
   await fenced(b.db, b.lease, async (tx) => {
     await observe(tx, a, observation);
     await tx.query(
@@ -224,7 +237,10 @@ export async function chat(b: Boundary, r: ChatInput): Promise<Answer> {
   const digest = hash(JSON.parse(JSON.stringify(r)) as Json);
   const identity = { node: b.node, operation: r.operation, ordinal: 1, digest };
   const first = await existing(b.db, b.lease, identity);
-  const p = await loadPolicy(b.db, b.lease.org_id, first?.policy_version);
+  const p =
+    b.policy && (!first || b.policy.version === first.policy_version)
+      ? b.policy
+      : await loadPolicy(b.db, b.lease.org_id, first?.policy_version);
   let tier = tierFor(r, p.config),
     modelIndex = 0,
     repairs = 0,

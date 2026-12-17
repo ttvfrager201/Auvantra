@@ -75,6 +75,38 @@ let billingClient: ReturnType<typeof workerDatabase> | undefined;
 type CatalogPage = AsyncGeneratorValue<ReturnType<typeof uncachedCatalogPages>>;
 type AsyncGeneratorValue<T> = T extends AsyncGenerator<infer V> ? V : never;
 const toolIndex = new ShortCache<CatalogPage[]>(30000, 128);
+type Accounts = Awaited<ReturnType<typeof connectedIntegrations>>["accounts"];
+const inventories = new ShortCache<Accounts>(30000, 128);
+const memberships = new ShortCache<void>(5000, 128);
+type Catalog = Awaited<ReturnType<typeof loadCatalog>>;
+type IndexedTool = {
+  tool: Catalog[number];
+  input: string;
+  output: string;
+  effect: ReturnType<typeof classification>;
+};
+const catalogs = new ShortCache<Catalog>(30000, 64);
+const indexes = new WeakMap<Catalog, Map<string, IndexedTool>>();
+function indexCatalog(catalog: Catalog) {
+  let index = indexes.get(catalog);
+  if (!index) {
+    index = new Map(
+      catalog.map((tool) => [
+        toolKey(tool),
+        {
+          tool,
+          input: hash(tool.schema),
+          output: hash(tool.output_schema),
+          effect: classification(tool),
+        },
+      ]),
+    );
+    indexes.set(catalog, index);
+  }
+  return index;
+}
+const toolKey = (t: { toolkit: string; tool: string; version: string }) =>
+  JSON.stringify([t.toolkit, t.tool, t.version]);
 async function* catalogPages(
   config: string,
   toolkit: string,
@@ -96,11 +128,19 @@ async function* catalogPages(
   });
   yield* pages;
 }
+export interface LivePorts {
+  verifyAccess?(): Promise<void>;
+  accounts?(): Promise<Accounts>;
+  applicationAccess?(toolkit: string): Promise<void>;
+  permission?(account: string): ReturnType<typeof permissionMode>;
+  gateway?: Services["gateway"];
+}
 export async function liveServices(
   db: Db,
   l: Lease,
   automation = false,
   shadow = false,
+  ports: LivePorts = {},
 ): Promise<Services> {
   const [r] = await db.query<{
     user_id: string;
@@ -113,7 +153,9 @@ export async function liveServices(
     [l.org_id, l.id],
   );
   if (!r) throw new Error("Turn unavailable");
-  const billing = (billingClient ??= workerDatabase()),
+  const billing = ports.verifyAccess
+      ? undefined
+      : (billingClient ??= workerDatabase()),
     config = automation
       ? await import("../automations/compiler").then(async (m) => {
           const limits = await m.settings(db, l.org_id, true);
@@ -139,15 +181,20 @@ export async function liveServices(
     email: "",
     role: "member",
   };
+  const mode = (account: string) =>
+    ports.permission
+      ? ports.permission(account)
+      : permissionMode(permissions(), viewer, account, r.agent_id);
   async function checkMember() {
+    if (ports.verifyAccess) return ports.verifyAccess();
     const [m, a] = await Promise.all([
-      billing
+      billing!
         .from("organization_members")
         .select("user_id")
         .eq("organization_id", l.org_id)
         .eq("user_id", viewer.id)
         .maybeSingle(),
-      billing
+      billing!
         .from("agents")
         .select("id")
         .eq("organization_id", l.org_id)
@@ -159,26 +206,27 @@ export async function liveServices(
     if (m.error || !m.data || a.error || !a.data)
       throw new Error("Membership or employee access changed");
     await Promise.all([
-      assertEmployeeAccess(billing, viewer, r.agent_id),
-      workspaceEntitlement(billing, viewer),
+      assertEmployeeAccess(billing!, viewer, r.agent_id),
+      workspaceEntitlement(billing!, viewer),
     ]);
   }
-  const membership = new ShortCache<void>(1000, 1);
+  const membership = memberships;
   const memberKey = JSON.stringify([l.org_id, r.user_id, r.agent_id]);
   const verifyMember = () =>
     membership.get(memberKey, () =>
       span(db, l, "membership_entitlement", checkMember),
     );
   await verifyMember();
-  const accountCache = new ShortCache<
-    Awaited<ReturnType<typeof connectedIntegrations>>["accounts"]
-  >(1000, 1);
+  const accountCache = inventories;
   const accounts = () =>
     accountCache.get(memberKey, async () =>
-      process.env.COMPOSIO_API_KEY
-        ? (await connectedIntegrations(viewer)).accounts
-        : [],
+      ports.accounts
+        ? ports.accounts()
+        : process.env.COMPOSIO_API_KEY
+          ? (await connectedIntegrations(viewer)).accounts
+          : [],
     );
+  let liveAccounts: Accounts = accountCache.peek(memberKey) ?? [];
   const verified: {
     account: string;
     accountLabel?: string;
@@ -190,34 +238,44 @@ export async function liveServices(
     toolkit: string;
     version: string;
   }[] = [];
-  let catalog = await loadCatalog(db, l.org_id);
+  let catalog: Awaited<ReturnType<typeof loadCatalog>> = [];
+  let catalogByKey = new Map<
+    string,
+    {
+      tool: (typeof catalog)[number];
+      input: string;
+      output: string;
+      effect: ReturnType<typeof classification>;
+    }
+  >();
   let prepared: Promise<void> | undefined;
   async function populate(discover: boolean) {
+    if (!catalog.length)
+      catalog = await catalogs.get(l.org_id, () => loadCatalog(db, l.org_id));
+    catalogByKey = indexCatalog(catalog);
     const storedCatalog = catalog;
-    const liveAccounts = await accounts();
+    liveAccounts = discover
+      ? await accounts()
+      : (accountCache.peek(memberKey) ?? []);
     // Account entitlement lookups are independent. Never parallelize effects here.
     await Promise.all(
       liveAccounts
-        .filter(
-          (a) =>
-            a.authConfigId &&
-            permissionMode(permissions(), viewer, a.id, r.agent_id) !== "block",
-        )
-        .map((a) => assertApplicationAccess(billing, viewer, a.slug)),
+        .filter((a) => a.authConfigId && mode(a.id) !== "block")
+        .map((a) =>
+          ports.applicationAccess
+            ? ports.applicationAccess(a.slug)
+            : assertApplicationAccess(billing!, viewer, a.slug),
+        ),
     );
     verified.length = 0;
     for (let offset = 0; offset < liveAccounts.length; offset += 4) {
       await Promise.all(
         liveAccounts.slice(offset, offset + 4).map(async (a) => {
-          if (
-            !a.authConfigId ||
-            permissionMode(permissions(), viewer, a.id, r.agent_id) === "block"
-          )
-            return;
+          if (!a.authConfigId || mode(a.id) === "block") return;
           const existing = storedCatalog.filter(
             (t) => t.toolkit === a.slug && t.version !== "latest",
           );
-          if (!discover) {
+          if (existing.length || !discover) {
             for (const t of existing)
               verified.push({
                 account: a.id,
@@ -226,8 +284,8 @@ export async function liveServices(
                 tool: t.tool,
                 toolkit: t.toolkit,
                 version: t.version,
-                input: hash(t.schema),
-                output: hash(t.output_schema),
+                input: catalogByKey.get(toolKey(t))!.input,
+                output: catalogByKey.get(toolKey(t))!.output,
                 hints: Array.isArray(t.effect_hints)
                   ? t.effect_hints.filter(
                       (x): x is string => typeof x === "string",
@@ -278,9 +336,15 @@ export async function liveServices(
         }),
       );
     }
-    catalog = await loadCatalog(db, l.org_id);
+    if (discover && !storedCatalog.length)
+      catalog = await loadCatalog(db, l.org_id);
+    catalogByKey = indexCatalog(catalog);
   }
-  await populate(automation || shadow);
+  if (automation || shadow) await populate(true);
+  else if (liveAccounts.length && catalogs.peek(l.org_id)) {
+    catalog = catalogs.peek(l.org_id)!;
+    await populate(false);
+  }
   const prepareCapabilities = () =>
     (prepared ??= span(db, l, "tool_retrieval", () => populate(true)).catch(
       (error) => {
@@ -291,61 +355,50 @@ export async function liveServices(
   async function authority(org: string): Promise<Authority> {
     if (org !== l.org_id) throw new Error("Wrong organization");
     await verifyMember();
-    const live = await accounts();
+    const live = liveAccounts;
+    const modes = new Map(live.map((a) => [a.id, mode(a.id)]));
+    const bindings = new Map(
+      live
+        .filter((a) => a.authConfigId && modes.get(a.id) !== "block")
+        .map((a) => [a.id, a]),
+    );
+    const scopes = new Set<string>();
     const grants = verified.filter((g) => {
-      const t = catalog.find(
-        (x) =>
-          x.tool === g.tool &&
-          x.toolkit === g.toolkit &&
-          x.version === g.version,
-      );
-      const mode = permissionMode(permissions(), viewer, g.account, r.agent_id);
-      return (
-        t &&
-        hash(t.schema) === g.input &&
-        hash(t.output_schema) === g.output &&
-        classification(t) === classification({ ...t, effect_hints: g.hints }) &&
-        live.some(
-          (a) =>
-            a.id === g.account &&
-            a.authConfigId === g.config &&
-            a.slug === g.toolkit,
-        ) &&
-        mode !== "block" &&
-        (mode !== "read" || classification(t) === "READ")
-      );
+      const metadata = catalogByKey.get(toolKey(g)),
+        account = bindings.get(g.account);
+      const valid =
+        !!metadata &&
+        metadata.input === g.input &&
+        metadata.output === g.output &&
+        metadata.effect ===
+          classification({ ...metadata.tool, effect_hints: g.hints }) &&
+        account?.authConfigId === g.config &&
+        account.slug === g.toolkit &&
+        (modes.get(g.account) !== "read" || metadata.effect === "READ");
+      if (valid) scopes.add(metadata!.tool.scope);
+      return valid;
     });
     return {
       org,
-      accounts: live
-        .filter(
-          (a) =>
-            a.authConfigId &&
-            permissionMode(permissions(), viewer, a.id, r.agent_id) !== "block",
-        )
-        .map((a) => ({
-          account: a.id,
-          toolkit: a.slug,
-          label: a.label || a.slug,
-        })),
+      accounts: [...bindings.values()].map((a) => ({
+        account: a.id,
+        toolkit: a.slug,
+        label: a.label || a.slug,
+      })),
       limits: config!.limits,
       grants,
-      scopes: catalog
-        .filter((t) =>
-          grants.some(
-            (g) =>
-              g.tool === t.tool &&
-              g.toolkit === t.toolkit &&
-              g.version === t.version,
-          ),
-        )
-        .map((t) => t.scope),
+      scopes: [...scopes],
     };
   }
+
   return {
     prepareCapabilities,
+    catalog: async () => catalog,
+    inventoryKnown: accountCache.peek(memberKey) !== undefined,
     authority,
-    gateway: openRouterTransport(process.env.OPENROUTER_API_KEY ?? ""),
+    gateway:
+      ports.gateway ??
+      openRouterTransport(process.env.OPENROUTER_API_KEY ?? ""),
     needsApproval: (a) => requiresSensitiveConfirmation(a.tool),
     resolveIdentifiers: async (opts) => {
       const handler = getHandlerForTool(opts.toolkit, opts.toolSlug);
@@ -354,6 +407,10 @@ export async function liveServices(
       );
       const ids = new Set<string>();
       if (fields.length) {
+        accountCache.invalidate(memberKey);
+        membership.invalidate(memberKey);
+        await verifyMember();
+        liveAccounts = await accounts();
         if (
           !(await authority(l.org_id)).grants.some(
             (g) => g.account === opts.accountId && g.tool === opts.toolSlug,
@@ -385,6 +442,7 @@ export async function liveServices(
         accountCache.invalidate(memberKey);
         membership.invalidate(memberKey);
         await verifyMember();
+        liveAccounts = await accounts();
         const accountId = c.account!,
           args = c.args as Record<string, Json>,
           write = c.mode === "write";
@@ -424,7 +482,7 @@ export async function liveServices(
             classification(stored)
         )
           throw new ToolError(403, true);
-        await assertApplicationAccess(billing, viewer, c.toolkit);
+        await assertApplicationAccess(billing!, viewer, c.toolkit);
         if (isSheetValueReader(tool)) assertSheetReadScope(r.objective, args);
         if (requiresMailConfirmation(c.tool)) {
           if (
@@ -465,7 +523,7 @@ export async function liveServices(
           }
         }
         await reserveBeforeMessagingDispatch(
-          billing,
+          billing!,
           viewer,
           c.tool,
           args,

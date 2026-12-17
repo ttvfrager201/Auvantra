@@ -78,13 +78,20 @@ export async function claim(
   return run ?? null;
 }
 
+export class LeaseLost extends Error {
+  constructor() {
+    super("Run lease lost");
+    this.name = "LeaseLost";
+  }
+}
+
 export async function lockLease(tx: Queries, lease: Lease) {
   const rows = await tx.query(
     `select id from public.rt_runs where org_id=$1 and id=$2 and lease_owner=$3 and attempt=$4
      and status='running' and lease_until > clock_timestamp() for update`,
     [lease.org_id, lease.id, lease.lease_owner, lease.attempt],
   );
-  if (!rows.length) throw new Error("Run lease lost");
+  if (!rows.length) throw new LeaseLost();
 }
 
 export async function heartbeat(db: Db, lease: Lease) {
