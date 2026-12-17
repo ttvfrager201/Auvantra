@@ -455,8 +455,14 @@ export async function interactiveTick(
     },
   };
   try {
-    if (t.stage !== "route" && t.tier !== "T0")
-      await services.prepareCapabilities?.();
+    if (
+      t.stage !== "route" &&
+      t.tier !== "T0" &&
+      services.prepareCapabilities
+    ) {
+      await services.prepareCapabilities();
+      services.inventoryKnown = true;
+    }
     let auth = await span(db, l, "membership_entitlement", () =>
       services.authority(l.org_id),
     );
@@ -510,9 +516,13 @@ export async function interactiveTick(
           memories(db, o, t.objective),
         ]),
       );
+      const routingTools =
+        tools.length || !services.routingIndex
+          ? tools
+          : await services.routingIndex();
       const tier = route(
         t.objective,
-        tools,
+        routingTools,
         history.slice(0, -1).map((m) => m.content),
         entities.map((m) => m.text),
         workflows.map((w) => w.name),
@@ -533,6 +543,7 @@ export async function interactiveTick(
       t.round = 0;
       if (tier !== "T0" && services.prepareCapabilities) {
         await services.prepareCapabilities();
+        services.inventoryKnown = true;
         auth = await services.authority(l.org_id);
         if (auth.org !== l.org_id) throw new Error("Workspace access changed");
         catalog = services.catalog
@@ -801,7 +812,10 @@ export async function interactiveTick(
       {
         role: "user",
         content: JSON.stringify({
-          verifiedWorkspace: capabilityPage(accounts),
+          verifiedWorkspace:
+            services.inventoryKnown === false
+              ? { state: "not_loaded" }
+              : { state: "loaded", ...capabilityPage(accounts) },
         }),
         cacheBoundary: true,
       },

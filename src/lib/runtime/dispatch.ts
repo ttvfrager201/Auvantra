@@ -27,6 +27,9 @@ import {
 export interface Services {
   signal?: AbortSignal;
   inventoryKnown?: boolean;
+  routingIndex?(): Promise<
+    Pick<CatalogTool, "toolkit" | "tool" | "description">[]
+  >;
   catalog?(): Promise<CatalogTool[]>;
   prepareCapabilities?(): Promise<void>;
   checkAction?(

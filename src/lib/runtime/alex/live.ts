@@ -86,6 +86,9 @@ type IndexedTool = {
   effect: ReturnType<typeof classification>;
 };
 const catalogs = new ShortCache<Catalog>(30000, 64);
+const routingIndexes = new ShortCache<
+  Pick<Catalog[number], "toolkit" | "tool" | "description">[]
+>(30000, 128);
 const indexes = new WeakMap<Catalog, Map<string, IndexedTool>>();
 function indexCatalog(catalog: Catalog) {
   let index = indexes.get(catalog);
@@ -393,6 +396,14 @@ export async function liveServices(
 
   return {
     prepareCapabilities,
+    // Organization metadata selects a tier, never an account or a grant.
+    routingIndex: () =>
+      routingIndexes.get(l.org_id, () =>
+        db.query<Pick<Catalog[number], "toolkit" | "tool" | "description">>(
+          "select distinct on (toolkit,tool) toolkit,tool,description from public.rt_tool_catalog where org_id=$1 and version<>'latest' order by toolkit,tool,version desc",
+          [l.org_id],
+        ),
+      ),
     catalog: async () => catalog,
     inventoryKnown: accountCache.peek(memberKey) !== undefined,
     authority,

@@ -76,3 +76,16 @@ Apply `supabase/migrations/20261216235733_runtime_v2_worker_recovery_context.sql
 The production model policy currently declares streaming unsupported. This patch does not override that policy or claim that the configured endpoint supports structured streaming. Validate the endpoint contract and explicitly update its capability policy through the normal operational process before expecting live token streaming. The worker logs `model_stream_unavailable` while it remains disabled.
 
 After rollout, measure real request-to-delta and total times, authentication/admission latency, queue delay, control-pool waits and renewal failures, catalog-cache cold starts, outbox backlog/concurrency, and the precise reason for zero-model partial outcomes. The first-output target remains unmet locally and all production after timings remain unverified. Memory confirmation is appended to conversation history and a private activity event; delivery of that later update to an already-closed client stream was not verified.
+
+
+## Follow-up: cold application routing
+
+A subsequent report of a clear email-send request receiving ?Please clarify the authorized objective? exposed a regression in the lazy initialization change. A cold service had no account inventory or full catalog in memory, so the deterministic router saw no tools and entered T0. The model then saw a false empty workspace and could ask for clarification.
+
+The correction loads a short-lived, organization-scoped index of toolkit/tool descriptions from the persisted catalog for routing only. It loads no schemas or Composio accounts for a greeting. A matching application request enters T1, then performs the existing account, entitlement and permission preparation before offering native tools. Routing hints never create grants. Inventory data is explicitly `not_loaded` until successful preparation, then marked `loaded`.
+
+The fake email regression traps a T0 clarification, verifies that the clear request instead reaches native Gmail approval, checks zero sends before approval, and confirms exactly one fake send/receipt afterward. A second case verifies that a greeting remains one call without application preparation and that hints cannot authorize an unavailable operation. No real email was sent.
+
+Validation: `npm run typecheck` and `npm run build` passed; `npm run test:runtime` passed 158 of 159 tests, with one opt-in benchmark skipped; `npm run test:runtime:golden` passed 59 of 60, with the same benchmark skipped. The focused cold-routing tests also passed. No additional migration, flags, spending limits or billing changes are included.
+
+The reported budget message is a separate admission guard: settled costs plus outstanding upper-bound reservations plus the next call?s maximum reservation must fit the effective billing-period AI ceiling. Code ceilings are $0.25/free, $0.95/starter, $1.95/pro and $4.95/business; the configured routing policy can impose a lower cap. This can reject a request before actual settled spending reaches the ceiling. Exact live spending/holds were not verified because the Supabase CLI continued rejecting its saved token. Limits and unknown-charge reservations were not cleared or increased.

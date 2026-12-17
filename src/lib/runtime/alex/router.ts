@@ -186,7 +186,7 @@ export function retrieve(
 export type Tier = "T0" | "T1" | "T2" | "T3";
 export function route(
   objective: string,
-  tools: Capability[],
+  tools: Pick<Capability, "toolkit" | "tool" | "description">[],
   history: string[],
   entities: string[],
   workflows: string[],

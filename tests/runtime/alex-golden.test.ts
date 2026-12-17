@@ -2197,3 +2197,143 @@ test("Memory extraction starts after foreground completion and survives response
   await f.background(lease);
   assert.equal((await memories(f.db, f.owner, "Auvantra")).length, 1);
 });
+
+test("Cold email send loads native Gmail tools, obtains approval and returns a receipt", async (t) => {
+  const send = tool(
+    "GMAIL_SEND_EMAIL",
+    { recipient_email: str, subject: str, body: str },
+    { id: str },
+    "send an email message to a recipient",
+    "gmail",
+    true,
+  );
+  const f = await fixture(
+    t,
+    [send],
+    (g) =>
+      g.schema
+        ? { decision: "clarify", text: "" }
+        : g.messages.some((m) => m.role === "tool")
+          ? [control("finish")]
+          : [
+              native(g, "GMAIL_SEND_EMAIL", {
+                recipient_email: "recipient@example.com",
+                subject: "Thank you",
+                body: "Thank you.",
+              }),
+            ],
+    async () => ({
+      summary: { successful: true, data: { id: "fake-mail-1" } },
+    }),
+  );
+  let ready = false,
+    preparations = 0;
+  const { loadCatalog } = await import("../../src/lib/runtime/validator");
+  f.services.inventoryKnown = false;
+  f.services.catalog = async () => (ready ? loadCatalog(f.db, orgA) : []);
+  f.services.authority = async () =>
+    ready ? f.auth : { ...f.auth, accounts: [], grants: [], scopes: [] };
+  f.services.routingIndex = async () => [
+    {
+      toolkit: "gmail",
+      tool: "GMAIL_SEND_EMAIL",
+      description: send.description,
+    },
+  ];
+  f.services.prepareCapabilities = async () => {
+    if (!ready) {
+      ready = true;
+      preparations++;
+    }
+  };
+  const lease = await f.start(
+    "send a email to recipient@example.com saying thank you",
+  );
+  assert.equal(await f.drain(lease), "blocked");
+  assert.equal(preparations, 1);
+  assert.equal(f.external.length, 0);
+  assert.equal(f.calls.length, 1);
+  assert.ok(f.calls[0].tools.some((t) => t.name.startsWith("app_")));
+  assert.equal(
+    JSON.parse(f.calls[0].messages.find((m) => m.cacheBoundary)!.content)
+      .verifiedWorkspace.state,
+    "loaded",
+  );
+  const [approval] = await f.db.query<{ id: string; action_hash: string }>(
+    "select id,action_hash from public.rt_approvals where org_id=$1 and run_id=$2 and status='pending'",
+    [orgA, lease.id],
+  );
+  assert.ok(
+    approval,
+    "a clear send request must reach approval instead of generic clarification",
+  );
+  await approveAction(f.db, orgA, lease.id, approval.id, approval.action_hash);
+  const replacement = (await claimTurn(
+    f.db,
+    orgA,
+    lease.id,
+    "approved-worker",
+  ))!;
+  await f.evaluate(replacement, "completed");
+  assert.equal(f.external.length, 1);
+  assert.equal(
+    (
+      await f.db.query(
+        "select r.id from public.rt_receipts r join public.rt_effects e on (e.org_id,e.id)=(r.org_id,r.effect_id) where e.org_id=$1 and e.run_id=$2",
+        [orgA, lease.id],
+      )
+    ).length,
+    1,
+  );
+});
+
+test("Cold routing hints do not cause tool setup for a greeting or grant an unauthorized operation", async (t) => {
+  const f = await fixture(t, [], () => ({
+    decision: "discuss",
+    text: "Hello",
+  }));
+  let preparations = 0;
+  f.services.inventoryKnown = false;
+  f.services.catalog = async () => [];
+  f.services.routingIndex = async () => [
+    {
+      toolkit: "gmail",
+      tool: "GMAIL_SEND_EMAIL",
+      description: "send an email message",
+    },
+  ];
+  f.services.prepareCapabilities = async () => {
+    preparations++;
+  };
+  assert.equal(await f.drain(await f.start("Hey")), "completed");
+  assert.equal(preparations, 0);
+  assert.equal(f.calls.length, 1);
+  assert.equal(f.external.length, 0);
+  f.owner.conversation = randomUUID();
+  f.services.gateway!.generate = async (g) => ({
+    text: "",
+    toolCalls: [control("clarify", { field: "an authorized mail account" })],
+    finish: "tool_calls",
+    model: g.model.id,
+    provider: "fake",
+    executionId: randomUUID(),
+    usage: {
+      input: 100,
+      output: 20,
+      cacheRead: 0,
+      cacheWrite: 0,
+      reasoning: 0,
+    },
+    reportedMicros: 2,
+  });
+  assert.equal(
+    await f.drain(await f.start("send an email message")),
+    "blocked",
+  );
+  assert.equal(preparations, 1);
+  assert.equal(f.external.length, 0);
+  assert.equal(
+    (await f.db.query("select id from public.rt_effects")).length,
+    0,
+  );
+});
